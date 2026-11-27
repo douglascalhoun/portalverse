@@ -9,6 +9,7 @@ import {
   FLOOR_2_Y,
   FLOOR_3_Y,
   PEDESTRIAN_HALF_WIDTH,
+  SPIRE_FLOORS,
   addRoomWallColliders,
   computePlayerBoundaryFactor,
   createStationCollider,
@@ -97,7 +98,7 @@ describe('Neo-Tokyo day/night cycle, dynamic rain, and shop schedules', () => {
   });
 
   it('gives each of the 4 shops distinct schedule activities across periods', () => {
-    expect(EASTER_EGGS).toHaveLength(7);
+    expect(EASTER_EGGS).toHaveLength(8);
     expect(getShopSchedule('noodles', 'MIDNIGHT').status).toBe('RUSH');
     expect(getShopSchedule('optics', 'HAZY_DAY').status).toBe('OPEN');
     expect(getShopSchedule('analog', 'PREDAWN').status).toBe('RUSH');
@@ -251,7 +252,7 @@ describe('multi-story stairs, solid interior walls, Sims AI engine, and Block 32
     // Portals along X=0 remain completely clear of boundary dematerialization!
     expect(computePlayerBoundaryFactor(0, ENTRANCE_Z).shouldTeleport).toBe(false);
     expect(computePlayerBoundaryFactor(0, EXIT_Z).shouldTeleport).toBe(false);
-    expect(computePlayerBoundaryFactor(26, 0).dematerialize01).toBeGreaterThan(0.3);
+    expect(computePlayerBoundaryFactor(29.5, 0).dematerialize01).toBeGreaterThan(0.3);
 
     let warped = false;
     const col = createStationCollider([], [], {
@@ -282,5 +283,41 @@ describe('multi-story stairs, solid interior walls, Sims AI engine, and Block 32
       0,
     );
     expect(line).toContain('pirate transmitter');
+  });
+
+  it('supports walking smoothly up all 6 weaving staircases of The Static Spire from 1F Casino to 7F Cloud Nine Rooftop (37.4m)', () => {
+    // 1F Casino floor
+    let y = stationHeight(15.2, 18.5, 0.14);
+    expect(y).toBeCloseTo(SPIRE_FLOORS[0], 2);
+
+    // S1: 1F -> 2F Moss Balcony (X: 15.2 -> 6.6 along Z=18.5)
+    for (let x = 15.2; x >= 6.6; x -= 0.4) y = stationHeight(x, 18.5, y);
+    y = stationHeight(5.8, 18.5, y);
+    expect(y).toBeCloseTo(SPIRE_FLOORS[1], 2);
+
+    // S2: 2F -> 3F Teahouse (Exterior South Fire Escape X: 5.8 -> 15.6 along Z=28.2)
+    for (let x = 5.8; x <= 15.6; x += 0.4) y = stationHeight(x, 28.2, y);
+    y = stationHeight(15.6, 28.2, y);
+    expect(y).toBeCloseTo(SPIRE_FLOORS[2], 2);
+
+    // S3: 3F -> 4F Clockwork Pigeon Roost (Exterior East Gallery Z: 26.4 -> 18.0 along X=17.2)
+    for (let z = 26.4; z >= 18.0; z -= 0.4) y = stationHeight(17.2, z, y);
+    y = stationHeight(17.2, 18.0, y);
+    expect(y).toBeCloseTo(SPIRE_FLOORS[3], 2);
+
+    // S4: 4F -> 5F Midnight Vinyl Library (Exterior North Neon Bridge X: 15.6 -> 7.0 along Z=16.6)
+    for (let x = 15.6; x >= 7.0; x -= 0.4) y = stationHeight(x, 16.6, y);
+    y = stationHeight(7.0, 16.6, y);
+    expect(y).toBeCloseTo(SPIRE_FLOORS[4], 2);
+
+    // S5: 5F -> 6F Cloud Bonsai Bridge (Exterior West Cloud Stair Z: 18.4 -> 26.6 along X=5.6)
+    for (let z = 18.4; z <= 26.6; z += 0.4) y = stationHeight(5.6, z, y);
+    y = stationHeight(5.6, 26.6, y);
+    expect(y).toBeCloseTo(SPIRE_FLOORS[5], 2);
+
+    // S6: 6F -> 7F Cloud Nine Super Chill Rooftop Deck (Warm Cedar Stair X: 7.2 -> 15.6 along Z=26.4)
+    for (let x = 7.2; x <= 15.6; x += 0.4) y = stationHeight(x, 26.4, y);
+    y = stationHeight(11.4, 22.4, y);
+    expect(y).toBeCloseTo(SPIRE_FLOORS[6], 2);
   });
 });

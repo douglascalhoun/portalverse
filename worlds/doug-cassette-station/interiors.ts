@@ -103,10 +103,11 @@ export function buildInteriorsAndLivingCity(
   };
 
   // =========================================================================
-  // 1. WALKABLE ILLUMINATED STEEL STAIRCASES (Matching STAIR_RAMPS in terrain.ts!)
+  // 1. WALKABLE ILLUMINATED STEEL STAIRCASES (First 3: NW Loft/Roof & NE Synth Arcade!)
   // =========================================================================
-  for (let idx = 0; idx < STAIR_RAMPS.length; idx++) {
-    const r = STAIR_RAMPS[idx];
+  const localRamps = STAIR_RAMPS.slice(0, 3);
+  for (let idx = 0; idx < localRamps.length; idx++) {
+    const r = localRamps[idx];
     const stepCount = 14;
     const spanX = r.maxX - r.minX;
     const spanZ = r.maxZ - r.minZ;

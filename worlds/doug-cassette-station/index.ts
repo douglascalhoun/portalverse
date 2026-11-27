@@ -22,6 +22,8 @@ import {
   FLOOR_2_Y,
   FLOOR_3_Y,
   NOODLE_BAR_POS,
+  SPIRE_CENTER,
+  SPIRE_FLOORS,
   TROLLEY_TRACK_Z,
   computePlayerBoundaryFactor,
   createStationCollider,
@@ -38,6 +40,7 @@ import {
 } from './worldState';
 import { detectIPhoneMode } from './iphoneMode';
 import { buildInteriorsAndLivingCity } from './interiors';
+import { buildOuterCityAndStaticSpire } from './skySpire';
 import type { NarrativeProgress } from './simsEngine';
 
 /**
@@ -103,6 +106,8 @@ export default defineRoom('doug-cassette-station', {
 
     const city = await buildNeoTokyoCorner(root, res, blenderAssets, street.material, perf);
     const interiors = buildInteriorsAndLivingCity(root, res, city.solids, perf);
+    await ctx.breathe();
+    const skySpire = buildOuterCityAndStaticSpire(root, res, blenderAssets, city.solids, perf);
 
     // 3D Wireframe Polygon Cage that materializes around the player near the Block 32 simulation boundary!
     const playerDematMat = res.mat(new THREE.MeshBasicMaterial({
@@ -139,6 +144,7 @@ export default defineRoom('doug-cassette-station', {
 
     // Living street population: shopkeepers, diners, commuters, future-punks, bio-hybrids & scooters
     const streetLife = buildStreetLife(root, res, blenderAssets, perf);
+    const allNpcs: TalkableNpc[] = [...streetLife.npcs, ...skySpire.npcs];
 
     // Floating Holographic Koi drifting high between the Neo-Tokyo corner towers (3 on iPhone, 7 on Desktop)
     const koiBodyGeo = res.geo(new THREE.SphereGeometry(0.24, perf.isIPhone ? 7 : 10, perf.isIPhone ? 6 : 8));
@@ -224,6 +230,20 @@ export default defineRoom('doug-cassette-station', {
       }
       const playerPos = ctx.player?.position;
       if (!playerPos) return;
+      // 7th-Floor Cloud Nine Summit Rooftop Fire-Pit -> Ultra-Chill Vibe!
+      if (playerPos.y > SPIRE_FLOORS[6] - 1.5 && Math.hypot(playerPos.x - SPIRE_CENTER.x, playerPos.z - SPIRE_CENTER.z) < 6.5) {
+        skySpire.triggerRooftopChill();
+        activeAudio?.playEasterEggChime();
+        activeHud?.showToast('☁️ CLOUD NINE ROOFTOP — Warm embers drift toward the static sky. Stay awhile.');
+        return;
+      }
+      // 1st-Floor Lucky Static Casino -> Spin Neon Slots & Jackpot Wheel!
+      if (playerPos.y < 2.5 && Math.hypot(playerPos.x - SPIRE_CENTER.x, playerPos.z - SPIRE_CENTER.z) < 5.5) {
+        const msg = skySpire.triggerCasinoSpin();
+        activeAudio?.playVendingJingle();
+        activeHud?.showToast(msg);
+        return;
+      }
       // 3rd-Floor Rooftop Pirate Broadcast Console -> Pulse the Static Sky!
       if (playerPos.y > FLOOR_3_Y - 1.2 && Math.hypot(playerPos.x - -10.2, playerPos.z - -12.8) < 3.6) {
         interiors.triggerSignalPulse();
@@ -420,9 +440,10 @@ export default defineRoom('doug-cassette-station', {
       }
       redrawBusSign(trolleyStatusLabel(trolleyState), cycle.clockLabel, cycle.weather.replace('_', ' '));
 
-      // 3. Street Life (Sims AI Residents, Shopkeepers, Commuters, Scooters) + Living Interiors & Patrol Spinner
+      // 3. Street Life (Sims AI Residents, Shopkeepers, Commuters, Scooters) + Interiors + Static Spire 7 Biomes
       streetLife.update(safeDt, elapsed, cycle, trolleyState);
       interiors.update(safeDt, elapsed);
+      skySpire.update(safeDt, elapsed);
 
       // 4. Falling Raindrops (scaled cleanly with rainIntensity & iPhone Eco Saver!)
       rainFrameTick++;
@@ -567,10 +588,10 @@ export default defineRoom('doug-cassette-station', {
           }
         }
 
-        // Find nearest talkable NPC in 3D (so 2F Lounge & Ground NPCs don't overlap vertically!)
+        // Find nearest talkable NPC in 3D across street + all 7 Static Spire biomes!
         let nearest: TalkableNpc | null = null;
         let bestDist = 3.2;
-        for (const npc of streetLife.npcs) {
+        for (const npc of allNpcs) {
           const p = npc.getPosition();
           const d = Math.hypot(playerPos.x - p.x, (playerPos.y - p.y) * 1.4, playerPos.z - p.z);
           if (d < bestDist) {
@@ -594,7 +615,11 @@ export default defineRoom('doug-cassette-station', {
           activeHud?.setNearbyInteractLabel(`💬 ${nearest.name}`);
         } else {
           activeHud?.setDialogue(null, '', '', 0, 0);
-          if (playerPos.y > FLOOR_3_Y - 1.2 && Math.hypot(playerPos.x - -10.2, playerPos.z - -12.8) < 3.6) {
+          if (playerPos.y > SPIRE_FLOORS[6] - 1.5 && Math.hypot(playerPos.x - SPIRE_CENTER.x, playerPos.z - SPIRE_CENTER.z) < 6.5) {
+            activeHud?.setNearbyInteractLabel('🔥 Chill Vibe');
+          } else if (playerPos.y < 2.5 && Math.hypot(playerPos.x - SPIRE_CENTER.x, playerPos.z - SPIRE_CENTER.z) < 5.5) {
+            activeHud?.setNearbyInteractLabel('🎰 Spin');
+          } else if (playerPos.y > FLOOR_3_Y - 1.2 && Math.hypot(playerPos.x - -10.2, playerPos.z - -12.8) < 3.6) {
             activeHud?.setNearbyInteractLabel('📡 Pulse Sky');
           } else if (playerPos.y > FLOOR_2_Y - 1.0 && playerPos.y < FLOOR_3_Y - 1.0 && Math.hypot(playerPos.x - -10.2, playerPos.z - -13.9) < 3.4) {
             activeHud?.setNearbyInteractLabel('🔍 Scan Esper');

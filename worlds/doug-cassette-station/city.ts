@@ -910,7 +910,7 @@ export async function buildNeoTokyoCorner(
     { x: -21.8, z: -15.4, sy: 1.05, rotY: 0, vSign: ['龍麺', '#fb7185', '#fde047'] },
     { x: 21.8, z: -16.8, sy: 1.12, rotY: Math.PI, vSign: ['義体', '#22d3ee', '#34d399'] },
     { x: -21.0, z: 15.2, sy: 0.96, rotY: 0, vSign: ['記憶', '#f472b6', '#22d3ee'] },
-    { x: 21.0, z: 15.2, sy: 1.02, rotY: Math.PI, vSign: ['月光', '#fde047', '#f43f5e'] },
+    { x: 24.5, z: 22.0, sy: 1.02, rotY: Math.PI, vSign: ['月光', '#fde047', '#f43f5e'] },
     { x: -34.2, z: -14.2, sy: 0.92, rotY: 0 },
     { x: -34.2, z: 14.2, sy: 1.0, rotY: Math.PI },
     { x: 34.2, z: -14.2, sy: 0.98, rotY: Math.PI },
@@ -1091,6 +1091,10 @@ export async function buildNeoTokyoCorner(
       const beacon = new THREE.Mesh(res.geo(new THREE.OctahedronGeometry(0.26, 0)), pinkNeonMat);
       beacon.position.y = 0.95;
       g.add(beacon);
+    } else if (egg.id === 'cloud-nine-cassette') {
+      const tape = new THREE.Mesh(res.geo(new THREE.BoxGeometry(0.42, 0.25, 0.08)), amberNeonMat);
+      tape.position.y = 0.78;
+      g.add(tape);
     } else {
       const furMat = res.mat(new THREE.MeshStandardMaterial({ color: '#fef3c7', roughness: 0.82 }));
       const patchMat = res.mat(new THREE.MeshStandardMaterial({ color: '#f97316', roughness: 0.82 }));

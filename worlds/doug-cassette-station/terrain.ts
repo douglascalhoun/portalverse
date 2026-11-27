@@ -19,11 +19,19 @@ export const CROSS_ROAD_HALF_WIDTH = 5.8;
 export const FLOOR_2_Y = 4.4;
 export const FLOOR_3_Y = 8.6;
 
+/** Static Spire (Tallest Megatower reaching toward the Static Sky: 7 distinct walkable biomes!) */
+export const SPIRE_MIN_X = 6.4;
+export const SPIRE_MAX_X = 16.4;
+export const SPIRE_MIN_Z = 17.4;
+export const SPIRE_MAX_Z = 27.4;
+export const SPIRE_CENTER = { x: 11.4, z: 22.4 } as const;
+export const SPIRE_FLOORS = [0.14, 6.4, 12.6, 18.8, 25.0, 31.2, 37.4] as const;
+
 /** Block 32 Polygon Dematerialization Boundary (East-West boulevard edges; N-S portals remain clear!) */
-export const BOUNDARY_WARN_X = 22.0;
-export const BOUNDARY_TELEPORT_X = 30.2;
-export const BOUNDARY_WARN_Z_OFFROAD = 31.0;
-export const BOUNDARY_TELEPORT_Z_OFFROAD = 39.5;
+export const BOUNDARY_WARN_X = 25.0;
+export const BOUNDARY_TELEPORT_X = 33.8;
+export const BOUNDARY_WARN_Z_OFFROAD = 33.5;
+export const BOUNDARY_TELEPORT_Z_OFFROAD = 41.0;
 export const BOUNDARY_RESPAWN_POS: readonly [number, number] = [0, 6.2];
 
 /** Perpendicular East-West traffic & trolley lanes (all perpendicular to the player's Z path!). */
@@ -119,6 +127,16 @@ export const EASTER_EGGS: ReadonlyArray<{
     z: -11.4,
     color: '#fb7185',
   },
+  {
+    id: 'cloud-nine-cassette',
+    name: 'Cloud Nine Summit Tape',
+    location: 'by the fire-pit atop the 7th-Floor Static Spire Rooftop',
+    lore: '"You made it above the acid rain. Stay awhile — listen to the sky hum in B-major."',
+    x: 11.4,
+    y: SPIRE_FLOORS[6],
+    z: 22.4,
+    color: '#fde047',
+  },
 ];
 
 export interface WalkableDeck {
@@ -159,13 +177,26 @@ export const WALKABLE_DECKS: ReadonlyArray<WalkableDeck> = [
   { minX: 7.4, maxX: 14.8, minZ: -18.4, maxZ: -11.1, topY: FLOOR_2_Y },
   // NE 2nd Floor top stair landing
   { minX: 13.2, maxX: 14.8, minZ: -11.2, maxZ: -9.55, topY: FLOOR_2_Y },
+
+  // --- THE STATIC SPIRE (7 Walkable Biome Floors reaching toward the Static Sky!) ---
+  // 2F (Y = 6.4): Moss & Firefly Terrarium + West/South exterior balcony
+  { minX: 4.8, maxX: 16.4, minZ: 17.4, maxZ: 29.0, topY: SPIRE_FLOORS[1] },
+  // 3F (Y = 12.6): Kowloon Lantern Teahouse & Koi Pond + South/East exterior balconies
+  { minX: 6.4, maxX: 18.1, minZ: 17.4, maxZ: 29.0, topY: SPIRE_FLOORS[2] },
+  // 4F (Y = 18.8): Clockwork Drone & Pigeon Roost + East/North exterior catwalks
+  { minX: 6.4, maxX: 18.1, minZ: 15.8, maxZ: 27.4, topY: SPIRE_FLOORS[3] },
+  // 5F (Y = 25.0): Midnight Vinyl & Floating Library Loft + North/West exterior balconies
+  { minX: 4.8, maxX: 16.4, minZ: 15.8, maxZ: 27.4, topY: SPIRE_FLOORS[4] },
+  // 6F (Y = 31.2): Cloud-Breaker Bonsai & Butterfly Mist Bridge + West balcony
+  { minX: 4.8, maxX: 16.4, minZ: 17.4, maxZ: 27.4, topY: SPIRE_FLOORS[5] },
+  // 7F SUMMIT (Y = 37.4): Cloud Nine Super Chill Rooftop Sanctuary!
+  { minX: 5.4, maxX: 17.4, minZ: 16.4, maxZ: 28.4, topY: SPIRE_FLOORS[6] },
 ];
 
 /**
- * Walkable Multi-Story Staircase Ramps (smooth continuous elevation matching visual steel treads):
- * 1. NW Exterior Stair (Ground 0.14 -> 2F 4.40) along South wall of White Dragon Noodle Bar
- * 2. NW Upper Stair (2F 4.40 -> 3F 8.60) along West catwalk up to Rooftop Broadcast Deck
- * 3. NE Exterior Stair (Ground 0.14 -> 2F 4.40) beside Kuro's Clinic up to 2F Synth Arcade Lounge
+ * Walkable Multi-Story Staircase Ramps (smooth continuous elevation matching visual treads):
+ * 1..3: NW Loft/Roof & NE Synth Arcade staircases
+ * 4..9: The 6 weaving indoor/exterior staircases of THE STATIC SPIRE (1F Casino -> 7F Chill Rooftop!)
  */
 export const STAIR_RAMPS: ReadonlyArray<StairRamp> = [
   {
@@ -200,6 +231,78 @@ export const STAIR_RAMPS: ReadonlyArray<StairRamp> = [
     endCoord: 13.2,
     startY: 0.14,
     endY: FLOOR_2_Y,
+  },
+  // S1: 1F Lucky Static Casino -> 2F Moss & Firefly Balcony (Indoor North gallery, climbing West)
+  {
+    minX: 6.6,
+    maxX: 15.6,
+    minZ: 17.6,
+    maxZ: 19.4,
+    axis: 'x',
+    startCoord: 15.2,
+    endCoord: 7.0,
+    startY: SPIRE_FLOORS[0],
+    endY: SPIRE_FLOORS[1],
+  },
+  // S2: 2F Moss Balcony -> 3F Kowloon Teahouse (Exterior South Fire Escape, climbing East)
+  {
+    minX: 5.4,
+    maxX: 15.8,
+    minZ: 27.4,
+    maxZ: 29.0,
+    axis: 'x',
+    startCoord: 5.8,
+    endCoord: 15.4,
+    startY: SPIRE_FLOORS[1],
+    endY: SPIRE_FLOORS[2],
+  },
+  // S3: 3F Teahouse -> 4F Clockwork Pigeon Roost (Exterior East Gallery, climbing North)
+  {
+    minX: 16.4,
+    maxX: 18.1,
+    minZ: 17.8,
+    maxZ: 26.8,
+    axis: 'z',
+    startCoord: 26.4,
+    endCoord: 18.2,
+    startY: SPIRE_FLOORS[2],
+    endY: SPIRE_FLOORS[3],
+  },
+  // S4: 4F Clockwork Roost -> 5F Midnight Vinyl Library (Exterior North Neon Bridge, climbing West)
+  {
+    minX: 6.8,
+    maxX: 16.0,
+    minZ: 15.8,
+    maxZ: 17.4,
+    axis: 'x',
+    startCoord: 15.6,
+    endCoord: 7.2,
+    startY: SPIRE_FLOORS[3],
+    endY: SPIRE_FLOORS[4],
+  },
+  // S5: 5F Vinyl Library -> 6F Cloud Bonsai Bridge (Exterior West Cloud-Edge Stair, climbing South)
+  {
+    minX: 4.8,
+    maxX: 6.4,
+    minZ: 18.0,
+    maxZ: 26.8,
+    axis: 'z',
+    startCoord: 18.4,
+    endCoord: 26.4,
+    startY: SPIRE_FLOORS[4],
+    endY: SPIRE_FLOORS[5],
+  },
+  // S6: 6F Cloud Bonsai Bridge -> 7F Cloud Nine Chill Rooftop (Warm Cedar Summit Stair, climbing East)
+  {
+    minX: 6.8,
+    maxX: 15.8,
+    minZ: 25.5,
+    maxZ: 27.3,
+    axis: 'x',
+    startCoord: 7.2,
+    endCoord: 15.4,
+    startY: SPIRE_FLOORS[5],
+    endY: SPIRE_FLOORS[6],
   },
 ];
 
