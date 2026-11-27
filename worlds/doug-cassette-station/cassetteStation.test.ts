@@ -9,6 +9,7 @@ import {
   FLOOR_2_Y,
   FLOOR_3_Y,
   PEDESTRIAN_HALF_WIDTH,
+  SIT_SPOTS,
   SPIRE_FLOORS,
   addRoomWallColliders,
   computePlayerBoundaryFactor,
@@ -319,5 +320,30 @@ describe('multi-story stairs, solid interior walls, Sims AI engine, and Block 32
     for (let x = 7.2; x <= 15.6; x += 0.4) y = stationHeight(x, 26.4, y);
     y = stationHeight(11.4, 22.4, y);
     expect(y).toBeCloseTo(SPIRE_FLOORS[6], 2);
+  });
+
+  it('connects all 2F roofs seamlessly via sky-bridges, overpass, connector ramp, sit-able balconies, and trolley ride override', () => {
+    // Walk across North Glass Sky-Bridge (NW Loft -> NE 2F Arcade) at Y = 4.4
+    expect(stationHeight(0, -13.1, FLOOR_2_Y)).toBeCloseTo(FLOOR_2_Y, 2);
+    // Walk South along East Boulevard Elevated Overpass (NE Arcade -> SE Gekko 2F Terrace) directly over trolley tracks!
+    expect(stationHeight(12.2, 0, FLOOR_2_Y)).toBeCloseTo(FLOOR_2_Y, 2);
+    expect(stationHeight(10.6, 12.2, FLOOR_2_Y)).toBeCloseTo(FLOOR_2_Y, 2);
+    // Walk West across South Lantern Sky-Bridge to SW Analog Ghost 2F Listening Balcony!
+    expect(stationHeight(0, 12.2, FLOOR_2_Y)).toBeCloseTo(FLOOR_2_Y, 2);
+    expect(stationHeight(-10.5, 12.2, FLOOR_2_Y)).toBeCloseTo(FLOOR_2_Y, 2);
+    // Walk South up the glass connector sky-ramp from SE Gekko 2F (4.4) -> Static Spire 2F Moss Balcony (6.4)!
+    let rampY = FLOOR_2_Y;
+    for (let z = 15.7; z <= 17.5; z += 0.3) rampY = stationHeight(11.1, z, rampY);
+    rampY = stationHeight(11.1, 17.5, rampY);
+    expect(rampY).toBeCloseTo(SPIRE_FLOORS[1], 2);
+
+    // Plenty of scenic sit-able balconies across Ground, 2F Sky-Bridges, and Static Spire
+    expect(SIT_SPOTS.length).toBeGreaterThanOrEqual(12);
+
+    // Collider overrideMove carries a seated trolley passenger smoothly with the moving tram!
+    const col = createStationCollider([], [], {
+      overrideMove: () => [-12.5, -2.5],
+    });
+    expect(col.move([7.4, 0.22, -3.2], [7.4, 0.22, -3.2], 0.35, 1.8)).toEqual([-12.5, -2.5]);
   });
 });

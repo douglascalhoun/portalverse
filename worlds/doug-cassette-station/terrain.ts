@@ -178,9 +178,23 @@ export const WALKABLE_DECKS: ReadonlyArray<WalkableDeck> = [
   // NE 2nd Floor top stair landing
   { minX: 13.2, maxX: 14.8, minZ: -11.2, maxZ: -9.55, topY: FLOOR_2_Y },
 
+  // --- INTER-BUILDING SKY-BRIDGES & 2F BALCONY TERRACES (Seamless elevated city loop!) ---
+  // North Glass Sky-Bridge: NW Deckard's 2F Loft <-> NE 2F Synth Arcade (Y = 4.4)
+  { minX: -6.3, maxX: 7.6, minZ: -14.3, maxZ: -11.9, topY: FLOOR_2_Y },
+  // East Boulevard Elevated Overpass: NE 2F Synth Arcade <-> SE Gekko 2F Rooftop Bistro (over trolley!)
+  { minX: 10.9, maxX: 13.5, minZ: -11.2, maxZ: 8.7, topY: FLOOR_2_Y },
+  // SE Gekko 2F Rooftop Bistro Balcony Terrace (above Gekko Mart 24H)
+  { minX: 7.2, maxX: 14.0, minZ: 8.5, maxZ: 15.9, topY: FLOOR_2_Y },
+  // South Lantern Sky-Bridge: SE Gekko 2F Terrace <-> SW Analog Ghost 2F Listening Balcony
+  { minX: -7.5, maxX: 7.5, minZ: 10.9, maxZ: 13.5, topY: FLOOR_2_Y },
+  // SW Analog Ghost 2F Rooftop Listening Balcony & Terrace
+  { minX: -14.0, maxX: -7.1, minZ: 8.5, maxZ: 15.9, topY: FLOOR_2_Y },
+  // SW 2F top stair landing
+  { minX: -14.2, maxX: -12.4, minZ: 7.0, maxZ: 8.7, topY: FLOOR_2_Y },
+
   // --- THE STATIC SPIRE (7 Walkable Biome Floors reaching toward the Static Sky!) ---
   // 2F (Y = 6.4): Moss & Firefly Terrarium + West/South exterior balcony
-  { minX: 4.8, maxX: 16.4, minZ: 17.4, maxZ: 29.0, topY: SPIRE_FLOORS[1] },
+  { minX: 4.8, maxX: 16.4, minZ: 17.3, maxZ: 29.0, topY: SPIRE_FLOORS[1] },
   // 3F (Y = 12.6): Kowloon Lantern Teahouse & Koi Pond + South/East exterior balconies
   { minX: 6.4, maxX: 18.1, minZ: 17.4, maxZ: 29.0, topY: SPIRE_FLOORS[2] },
   // 4F (Y = 18.8): Clockwork Drone & Pigeon Roost + East/North exterior catwalks
@@ -195,8 +209,9 @@ export const WALKABLE_DECKS: ReadonlyArray<WalkableDeck> = [
 
 /**
  * Walkable Multi-Story Staircase Ramps (smooth continuous elevation matching visual treads):
- * 1..3: NW Loft/Roof & NE Synth Arcade staircases
- * 4..9: The 6 weaving indoor/exterior staircases of THE STATIC SPIRE (1F Casino -> 7F Chill Rooftop!)
+ * 0..2: NW Loft/Roof & NE Synth Arcade staircases
+ * 3..8: The 6 weaving indoor/exterior staircases of THE STATIC SPIRE (1F Casino -> 7F Chill Rooftop!)
+ * 9..10: SW Analog Ghost 2F exterior stair + SE Gekko 2F Terrace -> Spire 2F Moss Balcony sky-ramp!
  */
 export const STAIR_RAMPS: ReadonlyArray<StairRamp> = [
   {
@@ -304,6 +319,54 @@ export const STAIR_RAMPS: ReadonlyArray<StairRamp> = [
     startY: SPIRE_FLOORS[5],
     endY: SPIRE_FLOORS[6],
   },
+  // SW Exterior Stair: Ground (0.14) -> SW Analog Ghost 2F Listening Balcony (4.4)
+  {
+    minX: -13.6,
+    maxX: -7.2,
+    minZ: 7.1,
+    maxZ: 8.6,
+    axis: 'x',
+    startCoord: -7.4,
+    endCoord: -13.2,
+    startY: 0.14,
+    endY: FLOOR_2_Y,
+  },
+  // SE Connector Sky-Ramp: SE Gekko 2F Rooftop Bistro (4.4) -> Static Spire 2F Moss Balcony (6.4)
+  {
+    minX: 9.8,
+    maxX: 12.4,
+    minZ: 15.6,
+    maxZ: 17.6,
+    axis: 'z',
+    startCoord: 15.7,
+    endCoord: 17.4,
+    startY: FLOOR_2_Y,
+    endY: SPIRE_FLOORS[1],
+  },
+];
+
+/** Scenic sit-able balconies, benches, noodle stools & rooftop cushions across the city! */
+export interface SitSpot {
+  id: string;
+  name: string;
+  x: number;
+  y: number;
+  z: number;
+}
+
+export const SIT_SPOTS: ReadonlyArray<SitSpot> = [
+  { id: 'noodle-stool', name: 'White Dragon Counter Stool', x: -7.45, y: 0.14, z: -11.9 },
+  { id: 'bus-bench', name: 'Line 09 Bus Shelter Bench', x: 7.4, y: 0.14, z: -7.9 },
+  { id: 'loft-sofa', name: 'Deckard\'s 2F Rain Loft Sofa', x: -8.2, y: FLOOR_2_Y, z: -9.6 },
+  { id: 'north-bridge-bench', name: 'North Sky-Bridge Balcony Bench', x: 0.6, y: FLOOR_2_Y, z: -12.6 },
+  { id: 'arcade-balcony', name: '2F Synth Arcade Overlook Bench', x: 8.2, y: FLOOR_2_Y, z: -14.8 },
+  { id: 'east-overpass-bench', name: 'East Overpass Trolley-Watch Bench', x: 11.7, y: FLOOR_2_Y, z: -1.4 },
+  { id: 'gekko-terrace-bench', name: 'Gekko 2F Bistro Balcony', x: 8.1, y: FLOOR_2_Y, z: 12.2 },
+  { id: 'south-bridge-bench', name: 'South Lantern Sky-Bridge Bench', x: 0.0, y: FLOOR_2_Y, z: 12.8 },
+  { id: 'analog-balcony-sofa', name: 'Analog Ghost 2F Listening Balcony', x: -8.3, y: FLOOR_2_Y, z: 12.2 },
+  { id: 'spire-moss-bench', name: 'Spire 2F Moss & Firefly Balcony', x: 5.5, y: SPIRE_FLOORS[1], z: 22.4 },
+  { id: 'spire-cloud-bench', name: 'Spire 6F Cloud-Breaker Balcony', x: 11.4, y: SPIRE_FLOORS[5], z: 18.4 },
+  { id: 'cloud-nine-cushion', name: 'Cloud Nine Fire-Pit Cushion', x: 13.1, y: SPIRE_FLOORS[6], z: 23.4 },
 ];
 
 function smoothstep(e0: number, e1: number, x: number): number {
@@ -464,6 +527,12 @@ export function computePlayerBoundaryFactor(x: number, z: number): {
 
 export interface StationColliderOptions {
   onBoundaryTeleport?: () => void;
+  /**
+   * Optional dynamic override invoked before static wall resolution:
+   * handles seated balcony/stool anchoring AND carrying the player inside the
+   * moving Electro-Punk Trolley until Block 32 polygon warp!
+   */
+  overrideMove?: (from: Readonly<Vec3Tuple>, to: Readonly<Vec3Tuple>, radius: number) => [number, number] | null;
 }
 
 export function createStationCollider(
@@ -475,6 +544,11 @@ export function createStationCollider(
     move(from: Readonly<Vec3Tuple>, to: Readonly<Vec3Tuple>, radius: number, height: number): [number, number] {
       const feetY = to[1];
       const headY = feetY + height;
+
+      if (options.overrideMove) {
+        const overridden = options.overrideMove(from, to, radius);
+        if (overridden) return overridden;
+      }
 
       // Block 32 Simulation Boundary: dematerialize into polygons and warp back to Sector 9 crosswalk!
       const boundary = computePlayerBoundaryFactor(to[0], to[2]);

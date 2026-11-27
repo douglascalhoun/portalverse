@@ -823,28 +823,15 @@ export async function buildNeoTokyoCorner(
   await breathe();
 
   // =========================================================================
-  // 6. BLENDER HERO: ELECTRO-PUNK TROLLEY (`electro_trolley.glb`) + WIREFRAME DISSOLVE
+  // 6. BOARDABLE WALK-IN ELECTRO-PUNK TROLLEY WITH INTERIOR SEATS & POLYGON DISSOLVE!
+  //    (Doors slide open on North side at NE Bus Stop -> walk inside -> sit & ride -> warp!)
   // =========================================================================
   const trolleyGroup = new THREE.Group();
   trolleyGroup.position.set(34.5, 0, TROLLEY_TRACK_Z);
 
-  const trolleySolid = assets.trolley.scene.clone(true);
+  const trolleySolid = new THREE.Group();
+  const trolleyWire = new THREE.Group();
   const tSolidMats: THREE.Material[] = [];
-  trolleySolid.traverse(child => {
-    const mesh = child as THREE.Mesh;
-    if (!mesh.isMesh) return;
-    const cloned = (mesh.material as THREE.Material).clone();
-    cloned.transparent = true;
-    if (cloned instanceof THREE.MeshStandardMaterial) cloned.envMapIntensity = 1.65;
-    res.mat(cloned);
-    mesh.material = cloned;
-    tSolidMats.push(cloned);
-  });
-  const doorLeft = trolleySolid.getObjectByName('DoorLeft') ?? null;
-  const doorRight = trolleySolid.getObjectByName('DoorRight') ?? null;
-  trolleyGroup.add(trolleySolid);
-
-  // Matching translucent glowing cyan polygon-wireframe dissolve shell!
   const tWireMat = res.mat(new THREE.MeshBasicMaterial({
     color: '#22d3ee',
     wireframe: true,
@@ -853,13 +840,104 @@ export async function buildNeoTokyoCorner(
     blending: THREE.AdditiveBlending,
     depthWrite: false,
   }));
-  const trolleyWire = assets.trolley.scene.clone(true);
-  trolleyWire.scale.setScalar(1.012);
-  trolleyWire.traverse(child => {
-    const mesh = child as THREE.Mesh;
-    if (mesh.isMesh) mesh.material = tWireMat;
-  });
-  trolleyGroup.add(trolleyWire);
+
+  const makeTMat = (spec: THREE.MeshStandardMaterialParameters) => {
+    const m = res.mat(new THREE.MeshStandardMaterial({ ...spec, transparent: true, envMapIntensity: 1.55 }));
+    tSolidMats.push(m);
+    return m;
+  };
+  const tHullMat = makeTMat({ color: '#1b2338', roughness: 0.34, metalness: 0.78 });
+  const tFloorMat = makeTMat({ color: '#2b2421', roughness: 0.68, metalness: 0.2 });
+  const tSeatMat = makeTMat({ color: '#9f1239', roughness: 0.48, metalness: 0.08 });
+  const tGlassMat = makeTMat({ color: '#7dd3fc', roughness: 0.1, opacity: 0.26, side: THREE.DoubleSide });
+  const tCyanMat = makeTMat({ color: '#a5f3fc', emissive: '#22d3ee', emissiveIntensity: 2.2 });
+  const tPinkMat = makeTMat({ color: '#fbcfe8', emissive: '#f43f5e', emissiveIntensity: 2.1 });
+  const tWarmMat = makeTMat({ color: '#fef3c7', emissive: '#fbbf24', emissiveIntensity: 1.9 });
+  const tChromeMat = makeTMat({ color: '#cbd5e1', roughness: 0.16, metalness: 0.92 });
+
+  const addTPart = (
+    parent: THREE.Object3D,
+    wireParent: THREE.Object3D,
+    geo: THREE.BufferGeometry,
+    mat: THREE.Material,
+    x: number,
+    y: number,
+    z: number,
+  ) => {
+    const m = new THREE.Mesh(geo, mat);
+    m.position.set(x, y, z);
+    parent.add(m);
+    const wm = new THREE.Mesh(geo, tWireMat);
+    wm.position.set(x, y, z);
+    wm.scale.setScalar(1.015);
+    wireParent.add(wm);
+    return m;
+  };
+
+  // Floor chassis (walkable cabin deck at Y = 0.20m), roof, front/back end bulkheads, bogies & pantograph
+  addTPart(trolleySolid, trolleyWire, res.geo(new THREE.BoxGeometry(8.8, 0.2, 2.65)), tFloorMat, 0, 0.12, 0);
+  addTPart(trolleySolid, trolleyWire, res.geo(new THREE.BoxGeometry(8.9, 0.22, 2.7)), tHullMat, 0, 2.98, 0);
+  // Bright interior cabin ceiling light strip
+  addTPart(trolleySolid, trolleyWire, res.geo(new THREE.BoxGeometry(7.2, 0.06, 0.28)), tWarmMat, 0, 2.84, 0);
+  // Neon exterior crimson & cyan trim stripes
+  addTPart(trolleySolid, trolleyWire, res.geo(new THREE.BoxGeometry(8.96, 0.1, 2.74)), tPinkMat, 0, 0.42, 0);
+  addTPart(trolleySolid, trolleyWire, res.geo(new THREE.BoxGeometry(8.96, 0.08, 2.74)), tCyanMat, 0, 2.88, 0);
+  // West (front) & East (rear) armored noses with panoramic windshields + glowing driver console
+  addTPart(trolleySolid, trolleyWire, res.geo(new THREE.BoxGeometry(0.22, 1.1, 2.65)), tHullMat, -4.35, 0.72, 0);
+  addTPart(trolleySolid, trolleyWire, res.geo(new THREE.BoxGeometry(0.08, 1.55, 2.35)), tGlassMat, -4.35, 2.02, 0);
+  addTPart(trolleySolid, trolleyWire, res.geo(new THREE.BoxGeometry(0.62, 0.92, 1.5)), tHullMat, -3.75, 0.68, 0);
+  addTPart(trolleySolid, trolleyWire, res.geo(new THREE.BoxGeometry(0.18, 0.22, 0.9)), tCyanMat, -3.55, 1.2, 0);
+  addTPart(trolleySolid, trolleyWire, res.geo(new THREE.BoxGeometry(0.22, 1.1, 2.65)), tHullMat, 4.35, 0.72, 0);
+  addTPart(trolleySolid, trolleyWire, res.geo(new THREE.BoxGeometry(0.08, 1.55, 2.35)), tGlassMat, 4.35, 2.02, 0);
+  // South wall (solid lower hull + panoramic window!)
+  addTPart(trolleySolid, trolleyWire, res.geo(new THREE.BoxGeometry(8.6, 1.05, 0.14)), tHullMat, 0, 0.72, 1.26);
+  addTPart(trolleySolid, trolleyWire, res.geo(new THREE.BoxGeometry(8.2, 1.55, 0.06)), tGlassMat, 0, 2.02, 1.26);
+  // North wall (facing NE Bus Stop!) split cleanly around WIDE 2.4m walk-in doorway (x in [-1.2, +1.2])!
+  addTPart(trolleySolid, trolleyWire, res.geo(new THREE.BoxGeometry(3.1, 1.05, 0.14)), tHullMat, -2.75, 0.72, -1.26);
+  addTPart(trolleySolid, trolleyWire, res.geo(new THREE.BoxGeometry(3.1, 1.05, 0.14)), tHullMat, 2.75, 0.72, -1.26);
+  addTPart(trolleySolid, trolleyWire, res.geo(new THREE.BoxGeometry(2.9, 1.55, 0.06)), tGlassMat, -2.75, 2.02, -1.26);
+  addTPart(trolleySolid, trolleyWire, res.geo(new THREE.BoxGeometry(2.9, 1.55, 0.06)), tGlassMat, 2.75, 2.02, -1.26);
+  // Illuminated Cyan Boarding Threshold Strip right at the open North doorway!
+  addTPart(trolleySolid, trolleyWire, res.geo(new THREE.BoxGeometry(2.4, 0.06, 0.24)), tCyanMat, 0, 0.22, -1.26);
+
+  // 6 Padded Crimson Interior Passenger Seats (3 along South window, 3 along North wings!) + Grab Rails
+  for (const sx of [-2.4, 0, 2.4]) {
+    addTPart(trolleySolid, trolleyWire, res.geo(new THREE.BoxGeometry(1.55, 0.44, 0.56)), tSeatMat, sx, 0.44, 0.88);
+    addTPart(trolleySolid, trolleyWire, res.geo(new THREE.BoxGeometry(1.55, 0.52, 0.14)), tSeatMat, sx, 0.86, 1.12);
+  }
+  for (const sx of [-2.6, 2.6]) {
+    addTPart(trolleySolid, trolleyWire, res.geo(new THREE.BoxGeometry(1.85, 0.44, 0.56)), tSeatMat, sx, 0.44, -0.88);
+    addTPart(trolleySolid, trolleyWire, res.geo(new THREE.BoxGeometry(1.85, 0.52, 0.14)), tSeatMat, sx, 0.86, -1.12);
+  }
+  // Overhead Chrome Grab-Bars & Hanging Passenger Straps inside the cabin!
+  const grabGeo = res.geo(new THREE.CylinderGeometry(0.025, 0.025, 7.6, 8).rotateZ(Math.PI / 2));
+  addTPart(trolleySolid, trolleyWire, grabGeo, tChromeMat, 0, 2.52, -0.52);
+  addTPart(trolleySolid, trolleyWire, grabGeo, tChromeMat, 0, 2.52, 0.52);
+  for (const px of [-2.8, -1.4, 0, 1.4, 2.8]) {
+    addTPart(trolleySolid, trolleyWire, res.geo(new THREE.CylinderGeometry(0.014, 0.014, 0.34, 6)), tCyanMat, px, 2.34, 0.52);
+  }
+  // Rooftop HVAC + Diamond Scissor Pantograph touching catenary wire at Y = 4.3m
+  addTPart(trolleySolid, trolleyWire, res.geo(new THREE.BoxGeometry(2.8, 0.42, 1.6)), tHullMat, -1.8, 3.25, 0);
+  addTPart(trolleySolid, trolleyWire, res.geo(new THREE.BoxGeometry(1.4, 1.15, 0.12)), tChromeMat, 0, 3.68, 0);
+  addTPart(trolleySolid, trolleyWire, res.geo(new THREE.BoxGeometry(0.16, 0.08, 1.5)), tCyanMat, 0, 4.26, 0);
+
+  // Real Bi-Parting Sliding Glass Boarding Doors on the North Side (`DoorLeft` & `DoorRight`)!
+  const doorLeft = new THREE.Group();
+  doorLeft.position.set(-0.6, 1.52, -1.24);
+  const dlGlass = new THREE.Mesh(res.geo(new THREE.BoxGeometry(1.18, 2.48, 0.08)), tGlassMat);
+  const dlTrim = new THREE.Mesh(res.geo(new THREE.BoxGeometry(0.08, 2.48, 0.1)), tCyanMat);
+  dlTrim.position.x = 0.56;
+  doorLeft.add(dlGlass, dlTrim);
+
+  const doorRight = new THREE.Group();
+  doorRight.position.set(0.6, 1.52, -1.24);
+  const drGlass = new THREE.Mesh(res.geo(new THREE.BoxGeometry(1.18, 2.48, 0.08)), tGlassMat);
+  const drTrim = new THREE.Mesh(res.geo(new THREE.BoxGeometry(0.08, 2.48, 0.1)), tCyanMat);
+  drTrim.position.x = -0.56;
+  doorRight.add(drGlass, drTrim);
+
+  trolleySolid.add(doorLeft, doorRight);
+  trolleyGroup.add(trolleySolid, trolleyWire);
 
   // Sweeping soft-faded volumetric headlight beams projecting westward (-X) across the wet crosswalk!
   const coneFadeTex = res.tex(createVolumetricConeTex());
@@ -894,7 +972,9 @@ export async function buildNeoTokyoCorner(
     applyDissolve(f: DissolveFactors) {
       trolleyGroup.visible = f.visible;
       trolleySolid.visible = f.solidOpacity > 0.02;
-      for (const m of tSolidMats) m.opacity = f.solidOpacity;
+      for (const m of tSolidMats) {
+        m.opacity = m === tGlassMat ? f.solidOpacity * 0.26 : f.solidOpacity;
+      }
       trolleyWire.visible = f.wireOpacity > 0.02;
       tWireMat.opacity = f.wireOpacity;
       tBeamMat.opacity = f.solidOpacity * 0.24;

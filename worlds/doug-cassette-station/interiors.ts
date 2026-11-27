@@ -209,10 +209,11 @@ export function buildInteriorsAndLivingCity(
   addBoxVisual(loftGroup, 8.2, 1.05, 0.22, -10.2, loftY + 0.52, -7.65, interiorWallMat);
   addBoxVisual(loftGroup, 8.2, 0.75, 0.22, -10.2, loftY + 3.62, -7.65, interiorWallMat);
   addBoxVisual(loftGroup, 7.6, 2.2, 0.06, -10.2, loftY + 2.15, -7.65, glassPaneMat);
-  // East wall with huge Blade Runner Venetian-blind rain window overlooking Shibuya crosswalk
-  addBoxVisual(loftGroup, 0.22, 1.05, 7.65, -6.18, loftY + 0.52, -11.4, interiorWallMat);
+  // East wall with Blade Runner rain window + open North Sky-Bridge doorway (Z in [-14.2, -12.0])!
+  addBoxVisual(loftGroup, 0.22, 1.05, 4.45, -6.18, loftY + 0.52, -9.8, interiorWallMat);
   addBoxVisual(loftGroup, 0.22, 0.75, 7.65, -6.18, loftY + 3.62, -11.4, interiorWallMat);
-  addBoxVisual(loftGroup, 0.06, 2.2, 7.1, -6.18, loftY + 2.15, -11.4, glassPaneMat);
+  addBoxVisual(loftGroup, 0.06, 2.2, 4.35, -6.18, loftY + 2.15, -9.8, glassPaneMat);
+  addBoxVisual(loftGroup, 0.26, 0.08, 2.3, -6.18, loftY + 2.85, -13.1, cyanGlowMat);
   // West wall split cleanly around doorway Z in [-12.6, -10.2]
   addBoxVisual(loftGroup, 0.24, 4.0, 2.55, -14.18, loftY + 2.0, -13.92, interiorWallMat);
   addBoxVisual(loftGroup, 0.24, 4.0, 2.55, -14.18, loftY + 2.0, -8.88, interiorWallMat);
@@ -227,7 +228,10 @@ export function buildInteriorsAndLivingCity(
     minY: loftY,
     maxY: loftY + 4.0,
     thickness: 0.26,
-    doors: [{ side: 'west', center: -11.4, width: 2.3 }],
+    doors: [
+      { side: 'west', center: -11.4, width: 2.3 },
+      { side: 'east', center: -13.1, width: 2.3 },
+    ],
   });
 
   // Loft Furniture & Lived-In Noir Props!
@@ -374,16 +378,17 @@ export function buildInteriorsAndLivingCity(
   addBoxVisual(loungeGroup, 7.2, 0.22, 7.3, 11.0, loftY - 0.11, -14.75, darkFabricMat);
   addBoxVisual(loungeGroup, 1.8, 0.2, 1.8, 13.9, loftY - 0.1, -10.35, steelMat);
 
-  // Perimeter Walls with wide South Doorway from NE stairs (Z = -11.1, X in [12.0, 14.2]) & Panoramic West Windows!
+  // Perimeter Walls with wide South Doorway (connects to BOTH NE stairs AND East Boulevard Overpass!) & West North Sky-Bridge Doorway!
   addBoxVisual(loungeGroup, 7.2, 4.0, 0.24, 11.0, loftY + 2.0, -18.3, interiorWallMat);
   addBoxVisual(loungeGroup, 0.24, 4.0, 7.3, 14.5, loftY + 2.0, -14.75, interiorWallMat);
-  addBoxVisual(loungeGroup, 4.6, 4.0, 0.24, 9.7, loftY + 2.0, -11.18, interiorWallMat);
-  addBoxVisual(loungeGroup, 2.5, 1.15, 0.24, 13.25, loftY + 3.42, -11.18, interiorWallMat);
-  addBoxVisual(loungeGroup, 2.4, 0.07, 0.28, 13.25, loftY + 2.82, -11.18, emeraldGlowMat);
-  // West panoramic window looking down at the Shibuya crosswalk & White Dragon!
-  addBoxVisual(loungeGroup, 0.22, 1.0, 7.3, 7.48, loftY + 0.5, -14.75, interiorWallMat);
+  addBoxVisual(loungeGroup, 3.6, 4.0, 0.24, 9.2, loftY + 2.0, -11.18, interiorWallMat);
+  addBoxVisual(loungeGroup, 3.5, 1.15, 0.24, 12.75, loftY + 3.42, -11.18, interiorWallMat);
+  addBoxVisual(loungeGroup, 3.4, 0.07, 0.28, 12.75, loftY + 2.82, -11.18, emeraldGlowMat);
+  // West panoramic window split cleanly for North Glass Sky-Bridge entry (Z in [-14.2, -12.0])!
+  addBoxVisual(loungeGroup, 0.22, 1.0, 4.2, 7.48, loftY + 0.5, -16.25, interiorWallMat);
   addBoxVisual(loungeGroup, 0.22, 0.8, 7.3, 7.48, loftY + 3.6, -14.75, interiorWallMat);
-  addBoxVisual(loungeGroup, 0.06, 2.2, 6.8, 7.48, loftY + 2.1, -14.75, glassPaneMat);
+  addBoxVisual(loungeGroup, 0.06, 2.2, 4.1, 7.48, loftY + 2.1, -16.25, glassPaneMat);
+  addBoxVisual(loungeGroup, 0.26, 0.08, 2.3, 7.48, loftY + 2.85, -13.1, cyanGlowMat);
 
   addRoomWallColliders(solids.boxes, {
     minX: 7.36,
@@ -393,7 +398,10 @@ export function buildInteriorsAndLivingCity(
     minY: loftY,
     maxY: loftY + 4.0,
     thickness: 0.26,
-    doors: [{ side: 'south', center: 13.1, width: 2.2 }],
+    doors: [
+      { side: 'south', center: 12.7, width: 3.3 },
+      { side: 'west', center: -13.1, width: 2.3 },
+    ],
   });
 
   // 3 Glowing Cyber-Arcade Cabinets along North Wall
@@ -418,7 +426,142 @@ export function buildInteriorsAndLivingCity(
   addBoxVisual(loungeGroup, 1.1, 0.08, 3.28, 13.42, loftY + 1.05, -14.8, pinkGlowMat);
   addBoxVisual(loungeGroup, 4.8, 0.08, 0.18, 11.0, loftY + 3.85, -14.8, cyanGlowMat);
   addBoxVisual(loungeGroup, 0.18, 0.08, 4.8, 11.0, loftY + 3.85, -14.8, pinkGlowMat);
+  // Scenic Overlook Bench by West Window
+  addBoxVisual(loungeGroup, 0.65, 0.48, 2.1, 8.15, loftY + 0.24, -15.6, velvetSofaMat);
   solids.boxes.push({ minX: 12.85, maxX: 14.05, minZ: -16.45, maxZ: -13.15, minY: loftY, maxY: loftY + 1.2 });
+
+  // =========================================================================
+  // 4B. CONNECTED 2F SKY-BRIDGES, ELEVATED OVERPASS, BALCONY TERRACES & SW STAIR!
+  //     (Connects NW Deckard Loft <-> NE Arcade <-> SE Gekko 2F Bistro <-> SW Analog 2F <-> Static Spire 2F!)
+  // =========================================================================
+  const skyNet = new THREE.Group();
+  skyNet.name = 'sector-9-skybridge-network';
+  root.add(skyNet);
+
+  // 1. North Glass Sky-Bridge (NW Deckard Loft <-> NE 2F Synth Arcade across North avenue)
+  addBoxVisual(skyNet, 13.8, 0.22, 2.3, 0.65, loftY - 0.11, -13.1, steelMat);
+  addBoxVisual(skyNet, 13.8, 1.15, 0.08, 0.65, loftY + 0.58, -14.2, glassPaneMat);
+  addBoxVisual(skyNet, 13.8, 1.15, 0.08, 0.65, loftY + 0.58, -12.0, glassPaneMat);
+  addBoxVisual(skyNet, 13.8, 0.07, 0.1, 0.65, loftY + 1.18, -12.0, cyanGlowMat);
+  addBoxVisual(skyNet, 13.8, 0.07, 0.1, 0.65, loftY + 1.18, -14.2, pinkGlowMat);
+  // Panoramic Balcony Bench right over the Shibuya Crosswalk!
+  addBoxVisual(skyNet, 2.2, 0.45, 0.62, 0.6, loftY + 0.22, -12.45, warmWoodMat);
+  solids.boxes.push(
+    { minX: -6.2, maxX: 7.5, minZ: -14.32, maxZ: -14.08, minY: loftY, maxY: loftY + 1.3 },
+    { minX: -6.2, maxX: 7.5, minZ: -12.12, maxZ: -11.88, minY: loftY, maxY: loftY + 1.3 },
+  );
+
+  // 2. East Boulevard Elevated Overpass (NE 2F Arcade <-> SE Gekko 2F Terrace directly over Trolley & Scooters!)
+  addBoxVisual(skyNet, 2.4, 0.22, 19.7, 12.2, loftY - 0.11, -1.25, steelMat);
+  addBoxVisual(skyNet, 0.08, 1.15, 19.7, 11.02, loftY + 0.58, -1.25, glassPaneMat);
+  addBoxVisual(skyNet, 0.08, 1.15, 19.7, 13.38, loftY + 0.58, -1.25, glassPaneMat);
+  addBoxVisual(skyNet, 0.1, 0.07, 19.7, 11.02, loftY + 1.18, -1.25, amberGlowMat);
+  addBoxVisual(skyNet, 0.1, 0.07, 19.7, 13.38, loftY + 1.18, -1.25, cyanGlowMat);
+  // Trolley-Watch Overlook Bench facing West down the neon boulevard!
+  addBoxVisual(skyNet, 0.58, 0.46, 2.2, 11.45, loftY + 0.23, -1.4, warmWoodMat);
+  solids.boxes.push(
+    { minX: 10.92, maxX: 11.15, minZ: -11.1, maxZ: 8.6, minY: loftY, maxY: loftY + 1.3 },
+    { minX: 13.25, maxX: 13.48, minZ: -11.1, maxZ: 8.6, minY: loftY, maxY: loftY + 1.3 },
+  );
+
+  // 3. SE Gekko 2F Rooftop Bistro Balcony Terrace (X: 7.2..14.0, Z: 8.6..15.8, Y = 4.4)
+  addBoxVisual(skyNet, 6.8, 0.22, 7.2, 10.6, loftY - 0.11, 12.2, warmWoodMat);
+  addBoxVisual(skyNet, 0.1, 1.1, 7.2, 13.92, loftY + 0.55, 12.2, glassPaneMat);
+  addBoxVisual(skyNet, 0.12, 0.07, 7.2, 13.92, loftY + 1.12, 12.2, amberGlowMat);
+  // Cozy Bistro Balcony Tables, Lanterns & Sit Bench overlooking the intersection!
+  addBoxVisual(skyNet, 0.65, 0.46, 2.4, 7.85, loftY + 0.23, 12.2, velvetSofaMat);
+  addBoxVisual(skyNet, 1.1, 0.78, 1.1, 10.6, loftY + 0.39, 10.6, steelMat);
+  addBoxVisual(skyNet, 1.1, 0.78, 1.1, 10.6, loftY + 0.39, 13.8, steelMat);
+  for (const lz of [9.6, 12.2, 14.8]) {
+    const lOrb = new THREE.Mesh(res.geo(new THREE.SphereGeometry(0.22, 8, 6)), amberGlowMat);
+    lOrb.position.set(10.6, loftY + 2.8, lz);
+    skyNet.add(lOrb);
+  }
+  addRoomWallColliders(solids.boxes, {
+    minX: 7.2,
+    maxX: 14.0,
+    minZ: 8.55,
+    maxZ: 15.85,
+    minY: loftY,
+    maxY: loftY + 1.3,
+    thickness: 0.22,
+    doors: [
+      { side: 'north', center: 12.2, width: 2.3 },
+      { side: 'west', center: 12.2, width: 2.4 },
+      { side: 'south', center: 11.1, width: 2.5 },
+    ],
+  });
+
+  // 4. South Lantern Sky-Bridge (SE Gekko 2F Terrace <-> SW Analog Ghost 2F Listening Balcony!)
+  addBoxVisual(skyNet, 14.8, 0.22, 2.4, 0.0, loftY - 0.11, 12.2, warmWoodMat);
+  addBoxVisual(skyNet, 14.8, 1.12, 0.08, 0.0, loftY + 0.56, 11.05, glassPaneMat);
+  addBoxVisual(skyNet, 14.8, 1.12, 0.08, 0.0, loftY + 0.56, 13.35, glassPaneMat);
+  addBoxVisual(skyNet, 14.8, 0.07, 0.1, 0.0, loftY + 1.14, 11.05, pinkGlowMat);
+  addBoxVisual(skyNet, 14.8, 0.07, 0.1, 0.0, loftY + 1.14, 13.35, amberGlowMat);
+  addBoxVisual(skyNet, 2.2, 0.45, 0.6, 0.0, loftY + 0.22, 12.9, velvetSofaMat);
+  for (let bx = -5.5; bx <= 5.5; bx += 2.75) {
+    const sl = new THREE.Mesh(res.geo(new THREE.SphereGeometry(0.2, 8, 6)), bx % 2 === 0 ? pinkGlowMat : amberGlowMat);
+    sl.position.set(bx, loftY + 2.65, 12.2);
+    skyNet.add(sl);
+  }
+  solids.boxes.push(
+    { minX: -7.4, maxX: 7.4, minZ: 10.92, maxZ: 11.16, minY: loftY, maxY: loftY + 1.3 },
+    { minX: -7.4, maxX: 7.4, minZ: 13.24, maxZ: 13.48, minY: loftY, maxY: loftY + 1.3 },
+  );
+
+  // 5. SW Analog Ghost 2F Rooftop Listening Balcony (X: -13.8..-7.2, Z: 8.6..15.8, Y = 4.4)
+  addBoxVisual(skyNet, 6.8, 0.22, 7.2, -10.5, loftY - 0.11, 12.2, darkFabricMat);
+  addBoxVisual(skyNet, 1.8, 0.2, 1.6, -13.3, loftY - 0.1, 7.85, steelMat);
+  addBoxVisual(skyNet, 0.65, 0.48, 2.4, -8.1, loftY + 0.24, 12.2, velvetSofaMat); // Listening Sofa overlooking South avenue!
+  addBoxVisual(skyNet, 1.6, 0.9, 1.1, -11.4, loftY + 0.45, 13.8, steelMat); // Rooftop tape deck & glowing CRT projector
+  addBoxVisual(skyNet, 1.4, 0.6, 0.1, -11.4, loftY + 1.25, 14.3, pinkGlowMat);
+  addRoomWallColliders(solids.boxes, {
+    minX: -13.9,
+    maxX: -7.15,
+    minZ: 8.55,
+    maxZ: 15.85,
+    minY: loftY,
+    maxY: loftY + 1.3,
+    thickness: 0.22,
+    doors: [
+      { side: 'east', center: 12.2, width: 2.4 },
+      { side: 'north', center: -13.1, width: 2.2 },
+    ],
+  });
+
+  // 6. Render the 2 New Connector Stair Ramps (STAIR_RAMPS[9]: SW Stair & STAIR_RAMPS[10]: Gekko 2F -> Spire 2F Ramp!)
+  const extraRamps = STAIR_RAMPS.slice(9);
+  for (let idx = 0; idx < extraRamps.length; idx++) {
+    const r = extraRamps[idx];
+    const stepCount = idx === 0 ? 14 : 8;
+    const spanX = r.maxX - r.minX;
+    const spanZ = r.maxZ - r.minZ;
+    const rcx = (r.minX + r.maxX) * 0.5;
+    const rcz = (r.minZ + r.maxZ) * 0.5;
+    const gMat = idx === 0 ? pinkGlowMat : emeraldGlowMat;
+    for (let i = 0; i < stepCount; i++) {
+      const t = (i + 0.5) / stepCount;
+      const sy = r.startY + (r.endY - r.startY) * t;
+      if (r.axis === 'x') {
+        const sx = r.startCoord + (r.endCoord - r.startCoord) * t;
+        const tw = Math.abs(r.endCoord - r.startCoord) / stepCount + 0.06;
+        addBoxVisual(skyNet, tw, 0.14, spanZ - 0.12, sx, sy - 0.07, rcz, steelMat);
+        addBoxVisual(skyNet, 0.05, 0.04, spanZ - 0.18, sx + Math.sign(r.startCoord - r.endCoord) * (tw * 0.44), sy, rcz, gMat);
+      } else {
+        const sz = r.startCoord + (r.endCoord - r.startCoord) * t;
+        const td = Math.abs(r.endCoord - r.startCoord) / stepCount + 0.06;
+        addBoxVisual(skyNet, spanX - 0.12, 0.14, td, rcx, sy - 0.07, sz, glassPaneMat);
+        addBoxVisual(skyNet, spanX - 0.18, 0.04, 0.05, rcx, sy, sz + Math.sign(r.startCoord - r.endCoord) * (td * 0.44), gMat);
+      }
+    }
+  }
+  const swStairTex = makeSignTex(res, 256, 84, '#180822', '#f472b6', [
+    { text: '▲ 2F LISTENING DECK', color: '#f472b6', size: 20, y: 30 },
+    { text: 'SKY-BRIDGES TO ALL ROOFS', color: '#fde047', size: 15, y: 60 },
+  ], sScale);
+  const swStairSign = new THREE.Mesh(res.geo(new THREE.PlaneGeometry(1.85, 0.65)), res.mat(new THREE.MeshBasicMaterial({ map: swStairTex, side: THREE.DoubleSide })));
+  swStairSign.position.set(-7.15, 2.35, 7.15);
+  skyNet.add(swStairSign);
 
   // =========================================================================
   // 5. LIVING ANIMATED WINDOWS ON SURROUNDING MEGABUILDING TOWERS!

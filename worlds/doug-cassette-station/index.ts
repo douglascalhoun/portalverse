@@ -17,17 +17,20 @@ import { buildStreetLife, type TalkableNpc } from './characters';
 import { createNeoTokyoAudio, createNeoTokyoHud, type NeoTokyoAudio, type NeoTokyoHud } from './audioHud';
 import {
   ANALOG_SHOP_POS,
+  BOUNDARY_RESPAWN_POS,
   CONBINI_POS,
   EASTER_EGGS,
   FLOOR_2_Y,
   FLOOR_3_Y,
   NOODLE_BAR_POS,
+  SIT_SPOTS,
   SPIRE_CENTER,
   SPIRE_FLOORS,
   TROLLEY_TRACK_Z,
   computePlayerBoundaryFactor,
   createStationCollider,
   stationHeight,
+  type SitSpot,
 } from './terrain';
 import {
   computeDissolveFactors,
@@ -68,7 +71,29 @@ export default defineRoom('doug-cassette-station', {
     ctx.scene.background = new THREE.Color('#101122');
     const fog = new THREE.FogExp2('#131126', 0.015);
     ctx.scene.fog = fog;
-    ctx.setTerrainHeight(stationHeight);
+    const trolleyState = createTrolleyState(9);
+    let prevTrolleyX = trolleyState.x;
+    let ridingTrolley = false;
+    let seatedInTrolley = false;
+    let trolleySeatOffsetX = 0;
+    let trolleySeatOffsetZ = 0.72;
+    let boardedNoticeShown = false;
+    let seatedSpot: SitSpot | null = null;
+    let sitLockGrace = 0;
+
+    // Terrain height includes the elevated 0.22m cabin deck inside the boardable Electro-Punk Trolley!
+    ctx.setTerrainHeight((x, z, fromY) => {
+      const base = stationHeight(x, z, fromY);
+      if (
+        (fromY === undefined || fromY < 1.8) &&
+        trolleyState.phase !== 'OFFSCREEN' &&
+        Math.abs(x - trolleyState.x) < 4.25 &&
+        Math.abs(z - TROLLEY_TRACK_Z) < 1.2
+      ) {
+        return Math.max(base, 0.22);
+      }
+      return base;
+    });
 
     const res = createResourceBag();
     const rand = seededRandom(204909);
@@ -134,9 +159,78 @@ export default defineRoom('doug-cassette-station', {
     ctx.setCollider(createStationCollider(city.solids.boxes, city.solids.cylinders, {
       onBoundaryTeleport: () => {
         dematFlash = 1.0;
+        ridingTrolley = false;
+        seatedInTrolley = false;
+        seatedSpot = null;
         narrative.teleportedFromBoundary = true;
         activeAudio?.playDematerializeWarp();
         activeHud?.showToast('⬡ BLOCK 32 BOUNDARY — Dematerialized into polygons & re-constructed at Sector 9!');
+      },
+      overrideMove: (from, to, radius) => {
+        const moveDist = Math.hypot(to[0] - from[0], to[2] - from[2]);
+
+        // 1. Seated on any scenic balcony bench, noodle stool, or rooftop cushion
+        if (seatedSpot) {
+          if (sitLockGrace <= 0 && moveDist > 0.14) {
+            seatedSpot = null;
+            return null;
+          }
+          return [seatedSpot.x, seatedSpot.z];
+        }
+
+        // 2. Riding inside the moving Electro-Punk Trolley!
+        if (ridingTrolley) {
+          // Hit the western polygon boundary while riding -> ZAP back to Sector 9 crosswalk!
+          if (trolleyState.phase === 'OFFSCREEN' || trolleyState.x <= -32.0) {
+            ridingTrolley = false;
+            seatedInTrolley = false;
+            dematFlash = 1.0;
+            narrative.teleportedFromBoundary = true;
+            activeAudio?.playDematerializeWarp();
+            activeHud?.showToast('⚡ TROLLEY CROSSED BLOCK 32 — Faded to polygons & zapped back to Sector 9!');
+            return [BOUNDARY_RESPAWN_POS[0], BOUNDARY_RESPAWN_POS[1]];
+          }
+          if (seatedInTrolley) {
+            if (sitLockGrace <= 0 && moveDist > 0.16 && trolleyState.phase === 'BOARDING') {
+              seatedInTrolley = false;
+            } else {
+              return [trolleyState.x + trolleySeatOffsetX, TROLLEY_TRACK_Z + trolleySeatOffsetZ];
+            }
+          }
+          // Carry standing passenger cleanly along with the moving streetcar inside its cabin walls!
+          const stepX = to[0] - from[0];
+          const stepZ = to[2] - from[2];
+          const carriedX = from[0] + (trolleyState.x - prevTrolleyX) + stepX;
+          const carriedZ = from[2] + stepZ;
+          const localX = Math.max(-3.2, Math.min(3.85, carriedX - trolleyState.x));
+          const localZ = Math.max(-0.86, Math.min(0.86, carriedZ - TROLLEY_TRACK_Z));
+          return [trolleyState.x + localX, TROLLEY_TRACK_Z + localZ];
+        }
+
+        // 3. Boarding & exterior cabin collision while the Electro-Punk Trolley is stopped at Sector 9!
+        if (trolleyState.phase === 'BOARDING' && to[1] < 2.6) {
+          const lxFrom = from[0] - trolleyState.x;
+          const lzFrom = from[2] - TROLLEY_TRACK_Z;
+          const lxTo = to[0] - trolleyState.x;
+          const lzTo = to[2] - TROLLEY_TRACK_Z;
+          const insideFrom = Math.abs(lxFrom) < 4.15 && Math.abs(lzFrom) < 1.18;
+          const inOpenDoorway = trolleyState.doorOpen > 0.35 && Math.abs(lxTo) < 1.08 && lzTo < -0.5;
+          if (insideFrom && !inOpenDoorway) {
+            // Keep passenger inside trolley walls unless exiting through the open North sliding doorway!
+            const clampedX = Math.max(-3.2, Math.min(3.85, lxTo));
+            const clampedZ = Math.max(-0.88, Math.min(0.88, lzTo));
+            return [trolleyState.x + clampedX, TROLLEY_TRACK_Z + clampedZ];
+          }
+          // Prevent walking through solid South/East/West walls of the stopped trolley from outside
+          if (!insideFrom && !inOpenDoorway && Math.abs(lxTo) < 4.35 + radius && Math.abs(lzTo) < 1.28 + radius) {
+            if (Math.abs(lzFrom) >= 1.22) {
+              return [to[0], TROLLEY_TRACK_Z + Math.sign(lzFrom) * (1.28 + radius)];
+            }
+            return [trolleyState.x + Math.sign(lxFrom || 1) * (4.35 + radius), to[2]];
+          }
+        }
+
+        return null;
       },
     }));
 
@@ -194,7 +288,6 @@ export default defineRoom('doug-cassette-station', {
     root.add(rainMesh);
 
     // Runtime simulation state (strictly instance-local!)
-    const trolleyState = createTrolleyState(14);
     const foundEggs = new Set<string>();
     const npcLineIndex = new Map<string, number>();
     let activeNpc: TalkableNpc | null = null;
@@ -220,8 +313,38 @@ export default defineRoom('doug-cassette-station', {
     let liveFps = 0;
     const dummy = new THREE.Object3D();
 
+    const findNearestSitSpot = (px: number, py: number, pz: number): SitSpot | null => {
+      let best: SitSpot | null = null;
+      let bestD = 2.4;
+      for (const s of SIT_SPOTS) {
+        const d = Math.hypot(px - s.x, (py - s.y) * 1.5, pz - s.z);
+        if (d < bestD) {
+          bestD = d;
+          best = s;
+        }
+      }
+      return best;
+    };
+
+    const isInsideTrolleyCabin = (px: number, py: number, pz: number): boolean =>
+      trolleyState.phase !== 'OFFSCREEN' &&
+      py < 1.8 &&
+      Math.abs(px - trolleyState.x) < 4.15 &&
+      Math.abs(pz - TROLLEY_TRACK_Z) < 1.18;
+
     const triggerTalkOrInteract = () => {
       activeAudio?.unlock();
+      // Stand up if already seated!
+      if (seatedSpot) {
+        seatedSpot = null;
+        activeHud?.showToast('Stood up.');
+        return;
+      }
+      if (seatedInTrolley && trolleyState.phase === 'BOARDING') {
+        seatedInTrolley = false;
+        activeHud?.showToast('Stood up inside the Electro-Punk Trolley.');
+        return;
+      }
       if (activeNpc) {
         const cur = npcLineIndex.get(activeNpc.id) ?? 0;
         npcLineIndex.set(activeNpc.id, (cur + 1) % activeNpc.lines.length);
@@ -230,6 +353,25 @@ export default defineRoom('doug-cassette-station', {
       }
       const playerPos = ctx.player?.position;
       if (!playerPos) return;
+      // Sit inside the Electro-Punk Trolley & ride away!
+      if (isInsideTrolleyCabin(playerPos.x, playerPos.y, playerPos.z)) {
+        seatedInTrolley = true;
+        sitLockGrace = 0.45;
+        trolleySeatOffsetX = Math.max(-2.6, Math.min(2.6, playerPos.x - trolleyState.x));
+        trolleySeatOffsetZ = playerPos.z >= TROLLEY_TRACK_Z ? 0.78 : -0.78;
+        activeAudio?.playTrolleyBell();
+        activeHud?.showToast('🪑 Seated on Line 09 Electro-Punk Trolley — Hold tight for departure toward Block 32!');
+        return;
+      }
+      // Sit on any nearby balcony bench, stool, sofa, or Cloud Nine rooftop cushion!
+      const nearSeat = findNearestSitSpot(playerPos.x, playerPos.y, playerPos.z);
+      if (nearSeat) {
+        seatedSpot = nearSeat;
+        sitLockGrace = 0.45;
+        activeAudio?.playDialogueBlip();
+        activeHud?.showToast(`🪑 Seated at ${nearSeat.name} — Look around & enjoy the view! Move or press [T] to stand.`);
+        return;
+      }
       // 7th-Floor Cloud Nine Summit Rooftop Fire-Pit -> Ultra-Chill Vibe!
       if (playerPos.y > SPIRE_FLOORS[6] - 1.5 && Math.hypot(playerPos.x - SPIRE_CENTER.x, playerPos.z - SPIRE_CENTER.z) < 6.5) {
         skySpire.triggerRooftopChill();
@@ -418,11 +560,33 @@ export default defineRoom('doug-cassette-station', {
         city.shopSignMats[sid].color.setRGB(lum, lum, lum);
       }
 
-      // 2. Step Rare Electro-Punk Trolley running PERPENDICULAR (East -> West along X) + Polygon Dissolve!
+      // 2. Step Boardable Electro-Punk Trolley running PERPENDICULAR (East -> West along X) + Polygon Dissolve!
+      prevTrolleyX = trolleyState.x;
+      if (sitLockGrace > 0) sitLockGrace = Math.max(0, sitLockGrace - safeDt);
       stepTrolley(trolleyState, safeDt);
       city.trolley.group.position.set(trolleyState.x, 0, TROLLEY_TRACK_Z);
-      if (city.trolley.doorLeft) city.trolley.doorLeft.position.x = -0.44 - trolleyState.doorOpen * 0.62;
-      if (city.trolley.doorRight) city.trolley.doorRight.position.x = 0.44 + trolleyState.doorOpen * 0.62;
+      if (city.trolley.doorLeft) city.trolley.doorLeft.position.x = -0.60 - trolleyState.doorOpen * 1.18;
+      if (city.trolley.doorRight) city.trolley.doorRight.position.x = 0.60 + trolleyState.doorOpen * 1.18;
+
+      if (trolleyState.arrivedEvent) {
+        boardedNoticeShown = false;
+      }
+      if (playerPos && trolleyState.phase === 'BOARDING' && isInsideTrolleyCabin(playerPos.x, playerPos.y, playerPos.z)) {
+        if (!boardedNoticeShown) {
+          boardedNoticeShown = true;
+          activeHud?.showToast('🚋 Inside Line 09 Electro-Punk Trolley! Press [T] / tap 🪑 Sit to ride away!');
+        }
+      }
+      if (trolleyState.departedEvent && playerPos && (seatedInTrolley || isInsideTrolleyCabin(playerPos.x, playerPos.y, playerPos.z))) {
+        ridingTrolley = true;
+        activeAudio?.playTrolleyBell();
+        activeHud?.showToast('🚋 Doors locked! Riding Line 09 Westward toward the Block 32 Polygon Boundary...');
+      }
+      if (trolleyState.phase === 'OFFSCREEN') {
+        ridingTrolley = false;
+        seatedInTrolley = false;
+      }
+
       const trolleyDissolve = trolleyState.phase === 'OFFSCREEN'
         ? { solidOpacity: 0, wireOpacity: 0, visible: false }
         : computeDissolveFactors(trolleyState.x);
@@ -539,16 +703,18 @@ export default defineRoom('doug-cassette-station', {
           activeHud?.showToast('Entered Deckard\'s 2nd-Floor Rain Loft — inspect the Esper Terminal or climb to 3F Roof!');
         }
 
-        // Block 32 Boundary Polygon Dematerialization Visuals around the player!
-        const boundary = computePlayerBoundaryFactor(playerPos.x, playerPos.z);
-        const shellOp = Math.max(boundary.dematerialize01 * 0.88, dematFlash * 0.85);
+        // Block 32 Boundary Polygon Dematerialization Visuals (works both on foot AND while riding the trolley!)
+        const boundary = computePlayerBoundaryFactor(ridingTrolley ? trolleyState.x : playerPos.x, playerPos.z);
+        const rideFade = ridingTrolley ? Math.max(0, Math.min(1, (-trolleyState.x - 21.0) / 11.0)) : 0;
+        const effectiveDemat = Math.max(boundary.dematerialize01, rideFade);
+        const shellOp = Math.max(effectiveDemat * 0.88, dematFlash * 0.85);
         playerDematShell.visible = shellOp > 0.03;
         if (playerDematShell.visible) {
           playerDematShell.position.set(playerPos.x, playerPos.y + 1.25, playerPos.z);
           playerDematShell.rotation.set(elapsed * 1.4, elapsed * 2.1, 0);
           playerDematMat.opacity = shellOp;
         }
-        activeHud?.setDematerializeOverlay(boundary.dematerialize01, dematFlash);
+        activeHud?.setDematerializeOverlay(effectiveDemat, dematFlash);
 
         // Order steaming noodles at White Dragon counter!
         if (noodleCooldown <= 0 && playerPos.y < 2.0 && Math.hypot(playerPos.x - (NOODLE_BAR_POS.x + 2.6), playerPos.z - NOODLE_BAR_POS.z) < 2.2) {
@@ -615,7 +781,14 @@ export default defineRoom('doug-cassette-station', {
           activeHud?.setNearbyInteractLabel(`💬 ${nearest.name}`);
         } else {
           activeHud?.setDialogue(null, '', '', 0, 0);
-          if (playerPos.y > SPIRE_FLOORS[6] - 1.5 && Math.hypot(playerPos.x - SPIRE_CENTER.x, playerPos.z - SPIRE_CENTER.z) < 6.5) {
+          const nearSeat = findNearestSitSpot(playerPos.x, playerPos.y, playerPos.z);
+          if (seatedSpot || (seatedInTrolley && trolleyState.phase === 'BOARDING')) {
+            activeHud?.setNearbyInteractLabel('🧍 Stand');
+          } else if (isInsideTrolleyCabin(playerPos.x, playerPos.y, playerPos.z) && !seatedInTrolley) {
+            activeHud?.setNearbyInteractLabel('🪑 Sit & Ride');
+          } else if (nearSeat) {
+            activeHud?.setNearbyInteractLabel('🪑 Sit');
+          } else if (playerPos.y > SPIRE_FLOORS[6] - 1.5 && Math.hypot(playerPos.x - SPIRE_CENTER.x, playerPos.z - SPIRE_CENTER.z) < 6.5) {
             activeHud?.setNearbyInteractLabel('🔥 Chill Vibe');
           } else if (playerPos.y < 2.5 && Math.hypot(playerPos.x - SPIRE_CENTER.x, playerPos.z - SPIRE_CENTER.z) < 5.5) {
             activeHud?.setNearbyInteractLabel('🎰 Spin');

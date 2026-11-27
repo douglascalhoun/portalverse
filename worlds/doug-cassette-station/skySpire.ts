@@ -110,58 +110,155 @@ export function buildOuterCityAndStaticSpire(
   // =========================================================================
   // PART A: EXTENDED OUTWARD MULTI-STORY SHOPS & POLYGON-FADING OUTER SKYLINE
   // =========================================================================
-  // 1. Mid-ring glowing small corner & boulevard micro-shops (solid collisions!)
-  const extraShops: Array<{ x: number; z: number; w: number; h: number; d: number; title: string; sub: string; c1: string; c2: string; face: 'N' | 'S' | 'E' | 'W' }> = [
+  // 1. Mid-ring WALK-IN furnished street micro-shops (real open doorways, solid perimeter walls & themed interiors!)
+  const extraShops: Array<{
+    x: number;
+    z: number;
+    w: number;
+    h: number;
+    d: number;
+    title: string;
+    sub: string;
+    c1: string;
+    c2: string;
+    face: 'N' | 'S' | 'E' | 'W';
+    kind: 'laundry' | 'umbrella' | 'tattoo' | 'pod' | 'izakaya' | 'vinyl' | 'bonsai' | 'drone';
+  }> = [
     // Flanking South Pedestrian Avenue (West side opposite Static Spire)
-    { x: -10.4, z: 22.4, w: 6.2, h: 8.4, d: 7.4, title: '洗濯 CYBER LAUNDRY', sub: '24H COIN WASH • DRY', c1: '#38bdf8', c2: '#e0f2fe', face: 'E' },
-    { x: -10.4, z: 30.2, w: 6.0, h: 7.2, d: 5.8, title: '傘屋 UMBRELLA FIX', sub: 'NEON RIBS • RAIN GEAR', c1: '#f472b6', c2: '#fde047', face: 'E' },
+    { x: -10.4, z: 22.4, w: 6.2, h: 8.4, d: 7.4, title: '洗濯 CYBER LAUNDRY', sub: 'WALK IN • 24H WASH', c1: '#38bdf8', c2: '#e0f2fe', face: 'E', kind: 'laundry' },
+    { x: -10.4, z: 30.2, w: 6.0, h: 7.2, d: 5.8, title: '傘屋 UMBRELLA FIX', sub: 'WALK IN • NEON RIBS', c1: '#f472b6', c2: '#fde047', face: 'E', kind: 'umbrella' },
     // Flanking North Pedestrian Avenue toward Exit Portal
-    { x: -10.4, z: -22.2, w: 6.2, h: 9.2, d: 6.6, title: '刺青 KOI INK', sub: 'BIO-GLOW TATTOO', c1: '#fb7185', c2: '#22d3ee', face: 'E' },
-    { x: 10.6, z: -23.4, w: 6.2, h: 8.8, d: 6.4, title: '旅館 POD HOTEL 09', sub: 'SLEEP CAPSULES ¥2400', c1: '#fde047', c2: '#34d399', face: 'W' },
-    // Extending East-West Boulevard Outward (solid near inner ring, fading to polygons further out!)
-    { x: -20.5, z: -9.8, w: 6.4, h: 6.4, d: 5.4, title: '居酒屋 SYNTH IZAKAYA', sub: 'YAKITORI • SAKE', c1: '#f59e0b', c2: '#fb7185', face: 'S' },
-    { x: 20.5, z: -9.8, w: 6.4, h: 6.8, d: 5.4, title: '音響 LO-FI VINYL', sub: 'IMPORT TAPES • SYNTH', c1: '#a855f7', c2: '#22d3ee', face: 'S' },
-    { x: -20.5, z: 9.8, w: 6.4, h: 6.2, d: 5.4, title: '植物 BONSAI BIO-LAB', sub: 'GLOW MOSS • SPORES', c1: '#34d399', c2: '#fde047', face: 'N' },
-    { x: 20.5, z: 9.8, w: 6.4, h: 6.6, d: 5.4, title: '部品 DRONE PARTS', sub: 'GYRO • ROTOR • OPTICS', c1: '#22d3ee', c2: '#f472b6', face: 'N' },
+    { x: -10.4, z: -22.2, w: 6.2, h: 9.2, d: 6.6, title: '刺青 KOI INK', sub: 'WALK IN • BIO TATTOO', c1: '#fb7185', c2: '#22d3ee', face: 'E', kind: 'tattoo' },
+    { x: 10.6, z: -23.4, w: 6.2, h: 8.8, d: 6.4, title: '旅館 POD HOTEL 09', sub: 'WALK IN • SLEEP PODS', c1: '#fde047', c2: '#34d399', face: 'W', kind: 'pod' },
+    // Extending East-West Boulevard Outward (all open walk-in street interiors!)
+    { x: -20.5, z: -9.8, w: 6.4, h: 6.4, d: 5.4, title: '居酒屋 SYNTH IZAKAYA', sub: 'WALK IN • YAKITORI', c1: '#f59e0b', c2: '#fb7185', face: 'S', kind: 'izakaya' },
+    { x: 20.5, z: -9.8, w: 6.4, h: 6.8, d: 5.4, title: '音響 LO-FI VINYL', sub: 'WALK IN • TAPES', c1: '#a855f7', c2: '#22d3ee', face: 'S', kind: 'vinyl' },
+    { x: -20.5, z: 9.8, w: 6.4, h: 6.2, d: 5.4, title: '植物 BONSAI BIO-LAB', sub: 'WALK IN • GLOW MOSS', c1: '#34d399', c2: '#fde047', face: 'N', kind: 'bonsai' },
+    { x: 20.5, z: 9.8, w: 6.4, h: 6.6, d: 5.4, title: '部品 DRONE PARTS', sub: 'WALK IN • GYRO LAB', c1: '#22d3ee', c2: '#f472b6', face: 'N', kind: 'drone' },
   ];
 
   for (const sh of extraShops) {
     const sy = stationHeight(sh.x, sh.z);
-    addBox(root, sh.w, sh.h, sh.d, sh.x, sy + sh.h * 0.5, sh.z, concreteMat);
-    // Illuminated shopfront window & glowing neon strip
+    const hw = sh.w * 0.5;
+    const hd = sh.d * 0.5;
+    const wallH = 3.8;
+    const upperH = Math.max(1.2, sh.h - wallH);
+    const shopGlow = res.mat(new THREE.MeshBasicMaterial({ color: sh.c1 }));
+    const floorMat = res.mat(new THREE.MeshStandardMaterial({ color: '#141a2a', roughness: 0.55 }));
+
+    // Walk-in ground room shell: floor, ceiling/upper story block, 3 solid back/side walls & split doorway front!
+    addBox(root, sh.w - 0.1, 0.08, sh.d - 0.1, sh.x, sy + 0.04, sh.z, floorMat);
+    addBox(root, sh.w, upperH, sh.d, sh.x, sy + wallH + upperH * 0.5, sh.z, concreteMat);
+    // Warm glowing interior ceiling light strip
+    addBox(root, sh.w * 0.55, 0.07, 0.24, sh.x, sy + wallH - 0.14, sh.z, shopGlow);
+
+    const doorSide: 'north' | 'south' | 'east' | 'west' =
+      sh.face === 'N' ? 'north' : sh.face === 'S' ? 'south' : sh.face === 'E' ? 'east' : 'west';
+
+    if (sh.face !== 'N') addBox(root, sh.w, wallH, 0.24, sh.x, sy + wallH * 0.5, sh.z - hd + 0.12, concreteMat);
+    if (sh.face !== 'S') addBox(root, sh.w, wallH, 0.24, sh.x, sy + wallH * 0.5, sh.z + hd - 0.12, concreteMat);
+    if (sh.face !== 'W') addBox(root, 0.24, wallH, sh.d, sh.x - hw + 0.12, sy + wallH * 0.5, sh.z, concreteMat);
+    if (sh.face !== 'E') addBox(root, 0.24, wallH, sh.d, sh.x + hw - 0.12, sy + wallH * 0.5, sh.z, concreteMat);
+
+    // Split front wall around wide 2.5m glowing open doorway!
+    const doorW = 2.5;
+    if (sh.face === 'E' || sh.face === 'W') {
+      const fx = sh.face === 'E' ? sh.x + hw - 0.12 : sh.x - hw + 0.12;
+      const wing = Math.max(0.4, (sh.d - doorW) * 0.5);
+      addBox(root, 0.24, wallH, wing, fx, sy + wallH * 0.5, sh.z - hd + wing * 0.5, concreteMat);
+      addBox(root, 0.24, wallH, wing, fx, sy + wallH * 0.5, sh.z + hd - wing * 0.5, concreteMat);
+      addBox(root, 0.28, 0.08, doorW, fx, sy + 2.85, sh.z, shopGlow);
+    } else {
+      const fz = sh.face === 'S' ? sh.z + hd - 0.12 : sh.z - hd + 0.12;
+      const wing = Math.max(0.4, (sh.w - doorW) * 0.5);
+      addBox(root, wing, wallH, 0.24, sh.x - hw + wing * 0.5, sy + wallH * 0.5, fz, concreteMat);
+      addBox(root, wing, wallH, 0.24, sh.x + hw - wing * 0.5, sy + wallH * 0.5, fz, concreteMat);
+      addBox(root, doorW, 0.08, 0.28, sh.x, sy + 2.85, fz, shopGlow);
+    }
+
+    // Distinct Interior Micro-Environment Props inside EACH shop!
+    const bx = sh.face === 'E' ? sh.x - hw + 1.0 : sh.face === 'W' ? sh.x + hw - 1.0 : sh.x;
+    const bz = sh.face === 'S' ? sh.z - hd + 1.0 : sh.face === 'N' ? sh.z + hd - 1.0 : sh.z;
+    if (sh.kind === 'laundry') {
+      for (let d = -1; d <= 1; d++) {
+        addBox(root, 0.9, 1.15, 1.05, bx, sy + 0.58, sh.z + d * 1.35, chromeMat);
+        const drum = new THREE.Mesh(res.geo(new THREE.TorusGeometry(0.32, 0.06, 8, 14).rotateY(Math.PI / 2)), cyanGlow);
+        drum.position.set(bx + 0.48, sy + 0.64, sh.z + d * 1.35);
+        root.add(drum);
+      }
+    } else if (sh.kind === 'umbrella') {
+      addBox(root, 0.9, 0.88, 2.8, bx, sy + 0.44, sh.z, cedarMat);
+      for (let u = -1; u <= 1; u++) {
+        const canopy = new THREE.Mesh(res.geo(new THREE.ConeGeometry(0.52, 0.22, 10, 1, true)), u === 0 ? pinkGlow : cyanGlow);
+        canopy.position.set(sh.x, sy + 2.55, sh.z + u * 1.3);
+        root.add(canopy);
+      }
+    } else if (sh.kind === 'tattoo') {
+      addBox(root, 1.4, 0.55, 0.85, sh.x - 0.4, sy + 0.32, sh.z, darkSteelMat);
+      addBox(root, 0.16, 1.8, 3.2, bx - 0.2, sy + 1.7, sh.z, pinkGlow);
+    } else if (sh.kind === 'pod') {
+      for (let p = -1; p <= 1; p++) {
+        addBox(root, 1.2, 0.95, 1.35, bx, sy + 0.55, sh.z + p * 1.55, darkSteelMat);
+        addBox(root, 1.2, 0.95, 1.35, bx, sy + 1.75, sh.z + p * 1.55, darkSteelMat);
+        addBox(root, 0.08, 0.5, 0.9, bx - 0.62, sy + 1.75, sh.z + p * 1.55, goldGlow);
+      }
+    } else if (sh.kind === 'izakaya') {
+      addBox(root, 3.8, 0.95, 0.85, sh.x, sy + 0.48, bz + 0.4, cedarMat);
+      addBox(root, 2.4, 0.12, 0.4, sh.x, sy + 1.0, bz + 0.4, goldGlow);
+    } else if (sh.kind === 'vinyl') {
+      addBox(root, 3.6, 0.9, 0.9, sh.x, sy + 0.45, bz + 0.4, cedarMat);
+      const disc = new THREE.Mesh(res.geo(new THREE.CylinderGeometry(0.42, 0.42, 0.06, 16)), violetGlow);
+      disc.position.set(sh.x, sy + 0.94, bz + 0.4);
+      root.add(disc);
+    } else if (sh.kind === 'bonsai') {
+      addBox(root, 3.4, 0.82, 1.0, sh.x, sy + 0.41, bz - 0.4, concreteMat);
+      const tree = new THREE.Mesh(res.geo(new THREE.IcosahedronGeometry(0.55, 1)), emeraldGlow);
+      tree.position.set(sh.x, sy + 1.38, bz - 0.4);
+      root.add(tree);
+    } else {
+      addBox(root, 3.4, 0.88, 0.95, sh.x, sy + 0.44, bz - 0.4, darkSteelMat);
+      const chassis = new THREE.Mesh(res.geo(new THREE.TorusGeometry(0.45, 0.07, 8, 16).rotateX(Math.PI / 2)), cyanGlow);
+      chassis.position.set(sh.x, sy + 1.45, bz - 0.4);
+      root.add(chassis);
+    }
+
+    // Glowing Street Signboard above doorway
     const signTex = makeBiomeSign(res, 256, 96, '#0b1020', sh.c1, [
       { text: sh.title, color: sh.c1, size: 22, y: 34 },
       { text: sh.sub, color: sh.c2, size: 15, y: 68 },
     ], sScale);
     const signMesh = new THREE.Mesh(res.geo(new THREE.PlaneGeometry(4.2, 1.4)), res.mat(new THREE.MeshBasicMaterial({ map: signTex })));
-    const winMesh = new THREE.Mesh(res.geo(new THREE.PlaneGeometry(4.0, 2.0)), res.mat(new THREE.MeshBasicMaterial({ color: sh.c1, transparent: true, opacity: 0.28 })));
     if (sh.face === 'E') {
-      signMesh.position.set(sh.x + sh.w * 0.5 + 0.08, sy + 3.8, sh.z);
+      signMesh.position.set(sh.x + hw + 0.08, sy + 4.2, sh.z);
       signMesh.rotation.y = Math.PI / 2;
-      winMesh.position.set(sh.x + sh.w * 0.5 + 0.06, sy + 1.5, sh.z);
-      winMesh.rotation.y = Math.PI / 2;
     } else if (sh.face === 'W') {
-      signMesh.position.set(sh.x - sh.w * 0.5 - 0.08, sy + 3.8, sh.z);
+      signMesh.position.set(sh.x - hw - 0.08, sy + 4.2, sh.z);
       signMesh.rotation.y = -Math.PI / 2;
-      winMesh.position.set(sh.x - sh.w * 0.5 - 0.06, sy + 1.5, sh.z);
-      winMesh.rotation.y = -Math.PI / 2;
     } else if (sh.face === 'S') {
-      signMesh.position.set(sh.x, sy + 3.8, sh.z + sh.d * 0.5 + 0.08);
-      winMesh.position.set(sh.x, sy + 1.5, sh.z + sh.d * 0.5 + 0.06);
+      signMesh.position.set(sh.x, sy + 4.2, sh.z + hd + 0.08);
     } else {
-      signMesh.position.set(sh.x, sy + 3.8, sh.z - sh.d * 0.5 - 0.08);
+      signMesh.position.set(sh.x, sy + 4.2, sh.z - hd - 0.08);
       signMesh.rotation.y = Math.PI;
-      winMesh.position.set(sh.x, sy + 1.5, sh.z - sh.d * 0.5 - 0.06);
-      winMesh.rotation.y = Math.PI;
     }
-    root.add(signMesh, winMesh);
+    root.add(signMesh);
 
-    solids.boxes.push({
-      minX: sh.x - sh.w * 0.5,
-      maxX: sh.x + sh.w * 0.5,
-      minZ: sh.z - sh.d * 0.5,
-      maxZ: sh.z + sh.d * 0.5,
+    // Solid perimeter walls with open doorway on Ground Floor + solid upper-story block!
+    addRoomWallColliders(solids.boxes, {
+      minX: sh.x - hw,
+      maxX: sh.x + hw,
+      minZ: sh.z - hd,
+      maxZ: sh.z + hd,
       minY: 0,
+      maxY: sy + wallH,
+      thickness: 0.28,
+      doors: [{ side: doorSide, center: sh.face === 'E' || sh.face === 'W' ? sh.z : sh.x, width: doorW }],
+    });
+    solids.boxes.push({
+      minX: sh.x - hw,
+      maxX: sh.x + hw,
+      minZ: sh.z - hd,
+      maxZ: sh.z + hd,
+      minY: sy + wallH,
       maxY: sy + sh.h,
     });
   }
@@ -316,7 +413,7 @@ export function buildOuterCityAndStaticSpire(
   };
 
   // Helper to build all 6 Weaving Static Spire Staircases (indices 3..8 of STAIR_RAMPS)
-  const spireRamps = STAIR_RAMPS.slice(3);
+  const spireRamps = STAIR_RAMPS.slice(3, 9);
   const stairStyles: Array<{ treadMat: THREE.Material; edgeMat: THREE.Material; label: string; sub: string; col: string }> = [
     { treadMat: casinoCarpetMat, edgeMat: goldGlow, label: '▲ 2F MOSS BALCONY', sub: 'FIREFLIES & FROGS', col: '#fde047' },
     { treadMat: rustyIronMat, edgeMat: emeraldGlow, label: '▲ 3F TEAHOUSE', sub: 'KOI POND & CATS', col: '#34d399' },
@@ -525,9 +622,13 @@ export function buildOuterCityAndStaticSpire(
   addBox(spire, 0.14, 0.08, 11.6, 4.82, y2 + 1.08, cz + 0.8, emeraldGlow);
   solids.boxes.push({ minX: 4.7, maxX: 4.95, minZ: 17.4, maxZ: 29.0, minY: y2, maxY: y2 + 1.3 });
 
-  // Open-air terrarium interior walls (North/East solid, West open to balcony, South open to S2 fire escape!)
-  addBox(spire, 10.0, 5.8, 0.24, cx, y2 + 2.9, SPIRE_MIN_Z, concreteMat);
+  // Open-air terrarium interior walls (North has wide entry from SE Gekko 2F Sky-Ramp! West open to balcony, South open to S2!)
+  addBox(spire, 3.6, 5.8, 0.24, 8.2, y2 + 2.9, SPIRE_MIN_Z, concreteMat);
+  addBox(spire, 3.8, 5.8, 0.24, 14.5, y2 + 2.9, SPIRE_MIN_Z, concreteMat);
+  addBox(spire, 2.8, 0.1, 0.28, 11.2, y2 + 2.95, SPIRE_MIN_Z, emeraldGlow);
   addBox(spire, 0.24, 5.8, 10.0, SPIRE_MAX_X, y2 + 2.9, cz, concreteMat);
+  // Sit-able Moss Balcony Overlook Bench on West Edge
+  addBox(spire, 0.6, 0.45, 2.2, 5.45, y2 + 0.22, cz, cedarMat);
   addRoomWallColliders(solids.boxes, {
     minX: SPIRE_MIN_X - 0.12,
     maxX: SPIRE_MAX_X + 0.12,
@@ -539,6 +640,7 @@ export function buildOuterCityAndStaticSpire(
     doors: [
       { side: 'west', center: 22.4, width: 9.2 },
       { side: 'south', center: 7.4, width: 3.0 },
+      { side: 'north', center: 11.2, width: 2.6 },
     ],
   });
 
@@ -832,6 +934,8 @@ export function buildOuterCityAndStaticSpire(
   addBox(spire, 0.1, 1.05, 10.0, SPIRE_MAX_X, y6 + 0.52, cz, glassMat);
   addBox(spire, 10.0, 0.08, 0.12, cx, y6 + 1.08, SPIRE_MIN_Z, blossomGlow);
   addBox(spire, 0.12, 0.08, 10.0, SPIRE_MAX_X, y6 + 1.08, cz, cyanGlow);
+  // Sit-able Cloud-Breaker Mist Bench overlooking the neon city!
+  addBox(spire, 2.2, 0.45, 0.62, cx, y6 + 0.22, SPIRE_MIN_Z + 0.8, cedarMat);
   addRoomWallColliders(solids.boxes, {
     minX: SPIRE_MIN_X - 0.12,
     maxX: SPIRE_MAX_X + 0.12,

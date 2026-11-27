@@ -159,8 +159,8 @@ export type TrolleyPhase = 'OFFSCREEN' | 'APPROACHING' | 'BOARDING' | 'DEPARTING
 export const TROLLEY_STOP_X = 7.4;
 export const TROLLEY_SPAWN_X = 34.5;
 export const TROLLEY_DESPAWN_X = -34.5;
-export const TROLLEY_INTERVAL_SECONDS = 42;
-export const TROLLEY_BOARDING_SECONDS = 8.5;
+export const TROLLEY_INTERVAL_SECONDS = 26;
+export const TROLLEY_BOARDING_SECONDS = 11.0;
 
 export interface TrolleyState {
   phase: TrolleyPhase;
