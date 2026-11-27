@@ -10,6 +10,7 @@ import {
   NOODLE_BAR_POS,
   OPTICS_SHOP_POS,
   TROLLEY_TRACK_Z,
+  addRoomWallColliders,
   stationHeight,
   type SolidBox,
   type SolidCylinder,
@@ -502,12 +503,19 @@ export async function buildNeoTokyoCorner(
   noodleGroup.add(playerNoodleBowl);
 
   root.add(noodleGroup);
-  solids.boxes.push({ minX: NOODLE_BAR_POS.x - 3.0, maxX: NOODLE_BAR_POS.x + 2.38, minZ: NOODLE_BAR_POS.z - 3.8, maxZ: NOODLE_BAR_POS.z + 3.8, maxY: 4.3 });
+  // Solid kitchen core & counter (blocks walking through counter/kitchen while keeping awning stool strip walkable!)
+  solids.boxes.push(
+    { minX: NOODLE_BAR_POS.x - 3.0, maxX: NOODLE_BAR_POS.x + 2.38, minZ: NOODLE_BAR_POS.z - 3.8, maxZ: NOODLE_BAR_POS.z + 3.8, minY: 0, maxY: 4.3 },
+  );
+  // Solid canopy truss columns so players collide cleanly with the front awning posts
+  for (const tz of [-3.6, 0, 3.6]) {
+    solids.cylinders.push({ x: NOODLE_BAR_POS.x + 3.45, z: NOODLE_BAR_POS.z + tz, radius: 0.14, minY: 0, maxY: 3.4 });
+  }
 
   await breathe();
 
   // =========================================================================
-  // 3. NE CORNER — COVERED BUS STOP & KURO'S CYBER-OPTICS CLINIC
+  // 3. NE CORNER — COVERED BUS STOP & WALKABLE KURO'S CYBER-OPTICS CLINIC
   // =========================================================================
   const busY = stationHeight(BUS_STOP_POS.x, BUS_STOP_POS.z);
   const busGroup = new THREE.Group();
@@ -544,33 +552,58 @@ export async function buildNeoTokyoCorner(
   busSign.position.set(0, 2.15, -0.95);
   busGroup.add(busSign);
   root.add(busGroup);
-  solids.boxes.push({ minX: BUS_STOP_POS.x - 2.8, maxX: BUS_STOP_POS.x + 2.8, minZ: BUS_STOP_POS.z - 1.25, maxZ: BUS_STOP_POS.z - 0.8, maxY: 3.1 });
+  solids.boxes.push(
+    { minX: BUS_STOP_POS.x - 2.8, maxX: BUS_STOP_POS.x + 2.8, minZ: BUS_STOP_POS.z - 1.25, maxZ: BUS_STOP_POS.z - 0.82, minY: 0, maxY: 3.1 },
+    { minX: BUS_STOP_POS.x - 1.7, maxX: BUS_STOP_POS.x + 1.7, minZ: BUS_STOP_POS.z - 0.88, maxZ: BUS_STOP_POS.z - 0.28, minY: 0, maxY: 0.72 },
+  );
+  solids.cylinders.push({ x: BUS_STOP_POS.x - 2.95, z: BUS_STOP_POS.z + 0.8, radius: 0.16, minY: 0, maxY: 3.6 });
 
-  // Kuro's Cyber-Optics & Bio-Mod Clinic
+  // Walkable Kuro's Cyber-Optics & Bio-Mod Clinic (open West glass doorway at local X = -2.8, Z in [-1.2, 1.2])
   const opticsY = stationHeight(OPTICS_SHOP_POS.x, OPTICS_SHOP_POS.z);
   const opticsGroup = new THREE.Group();
   opticsGroup.position.set(OPTICS_SHOP_POS.x, opticsY, OPTICS_SHOP_POS.z);
 
-  const opticsShell = new THREE.Mesh(res.geo(new THREE.BoxGeometry(3.8, 4.4, 6.2)), concreteMat);
-  opticsShell.position.set(0.8, 2.2, 0);
-  const opticsWindow = new THREE.Mesh(res.geo(new THREE.PlaneGeometry(5.0, 2.3)), glassMat);
-  opticsWindow.position.set(-1.12, 1.85, 0);
-  opticsWindow.rotation.y = -Math.PI / 2;
-  const opticsBacklit = new THREE.Mesh(res.geo(new THREE.PlaneGeometry(4.9, 2.2)), res.mat(new THREE.MeshBasicMaterial({ color: '#082f49' })));
-  opticsBacklit.position.set(-0.65, 1.85, 0);
-  opticsBacklit.rotation.y = -Math.PI / 2;
-  const opticsAwning = new THREE.Mesh(res.geo(new THREE.BoxGeometry(2.4, 0.14, 6.6)), darkSteelMat);
-  opticsAwning.position.set(-1.7, 3.35, 0);
-  opticsAwning.rotation.z = 0.14;
-  opticsGroup.add(opticsShell, opticsWindow, opticsBacklit, opticsAwning);
+  const clinicFloorMat = res.mat(new THREE.MeshStandardMaterial({ color: '#0c2336', roughness: 0.3, metalness: 0.4 }));
+  const addClinicWall = (w: number, h: number, d: number, x: number, y: number, z: number, mat: THREE.Material = concreteMat) => {
+    const m = new THREE.Mesh(res.geo(new THREE.BoxGeometry(w, h, d)), mat);
+    m.position.set(x, y, z);
+    opticsGroup.add(m);
+  };
+  // Floor, ceiling & 4 perimeter walls with open doorway facing the street
+  addClinicWall(6.6, 0.1, 6.8, 0.4, 0.05, 0, clinicFloorMat);
+  addClinicWall(6.8, 0.24, 7.0, 0.4, 4.18, 0, concreteMat);
+  addClinicWall(0.24, 4.2, 6.8, 3.6, 2.1, 0); // East back wall
+  addClinicWall(6.6, 4.2, 0.24, 0.4, 2.1, -3.3); // North wall
+  addClinicWall(6.6, 4.2, 0.24, 0.4, 2.1, 3.3); // South wall
+  // Front West wall split around wide 2.3m glowing sliding doorway
+  addClinicWall(0.22, 4.2, 2.25, -2.85, 2.1, -2.25);
+  addClinicWall(0.22, 4.2, 2.25, -2.85, 2.1, 2.25);
+  addClinicWall(0.22, 1.35, 2.4, -2.85, 3.52, 0);
+  addClinicWall(0.26, 0.08, 2.35, -2.85, 2.82, 0, cyanNeonMat);
+  // Interior Clinic Props: Glowing Cyan DNA Bio-Vat + Surgical Chair + Diagnostic Console!
+  const dnaVat = new THREE.Mesh(res.geo(new THREE.CylinderGeometry(0.56, 0.56, 2.4, 14)), glassMat);
+  dnaVat.position.set(2.2, 1.25, -1.8);
+  const dnaCore = new THREE.Mesh(res.geo(new THREE.CylinderGeometry(0.22, 0.22, 2.1, 10)), cyanNeonMat);
+  dnaCore.position.set(2.2, 1.25, -1.8);
+  addClinicWall(1.45, 0.55, 0.78, 1.4, 0.35, 0.6, darkSteelMat); // Bio-mod exam chair
+  addClinicWall(0.32, 0.95, 0.78, 2.05, 0.85, 0.6, darkSteelMat);
+  addClinicWall(0.7, 0.92, 2.2, 2.6, 0.46, 1.8, chromeMat); // Ocular specimen counter
+  const clinicLightBar = new THREE.Mesh(res.geo(new THREE.BoxGeometry(3.6, 0.08, 0.22)), cyanNeonMat);
+  clinicLightBar.position.set(0.8, 3.92, 0);
+  opticsGroup.add(dnaVat, dnaCore, clinicLightBar);
 
-  const opticsSignTex = res.tex(createNeonSign(512, 192, '#04141f', '#22d3ee', [
+  const opticsAwning = new THREE.Mesh(res.geo(new THREE.BoxGeometry(1.8, 0.14, 6.8)), darkSteelMat);
+  opticsAwning.position.set(-3.65, 3.35, 0);
+  opticsAwning.rotation.z = 0.14;
+  opticsGroup.add(opticsAwning);
+
+  const opticsSignTex = res.tex(createScaledSign(512, 192, '#04141f', '#22d3ee', [
     { text: '黒目義体  KURO OPTICS', color: '#22d3ee', size: 40, y: 66 },
-    { text: 'CYBER-EYES • BIO-MOD CLINIC', color: '#5eead4', size: 22, y: 132 },
+    { text: 'WALK IN • CYBER-EYES • BIO-MOD', color: '#5eead4', size: 22, y: 132 },
   ]));
   const opticsSignMat = res.mat(new THREE.MeshBasicMaterial({ map: opticsSignTex }));
   const opticsSign = new THREE.Mesh(res.geo(new THREE.PlaneGeometry(4.4, 1.5)), opticsSignMat);
-  opticsSign.position.set(-2.9, 4.05, 0);
+  opticsSign.position.set(-3.12, 4.05, 0);
   opticsSign.rotation.y = -Math.PI / 2;
   opticsGroup.add(opticsSign);
 
@@ -581,7 +614,7 @@ export async function buildNeoTokyoCorner(
     const iris = new THREE.Mesh(res.geo(new THREE.TorusGeometry(0.14, 0.035, 8, 18)), i === 1 ? emeraldNeonMat : cyanNeonMat);
     iris.position.z = 0.2;
     eyeG.add(sclera, iris);
-    eyeG.position.set(-0.92, 1.85, -1.5 + i * 1.5);
+    eyeG.position.set(1.9, 2.05, -1.6 + i * 1.6);
     eyeG.rotation.y = -Math.PI / 2;
     opticsGroup.add(eyeG);
     holoOptics.push(eyeG);
@@ -592,31 +625,61 @@ export async function buildNeoTokyoCorner(
     new THREE.Mesh(res.geo(new THREE.TorusGeometry(0.32, 0.03, 6, 18).rotateX(Math.PI / 2)), cyanNeonMat),
     new THREE.Mesh(res.geo(new THREE.SphereGeometry(0.08, 8, 6)), emeraldNeonMat).translateX(-0.2),
   );
-  opticsDrone.position.set(OPTICS_SHOP_POS.x - 2.9, opticsY + 2.1, OPTICS_SHOP_POS.z + 1.6);
+  opticsDrone.position.set(OPTICS_SHOP_POS.x - 3.6, opticsY + 2.1, OPTICS_SHOP_POS.z + 1.6);
   root.add(opticsGroup, opticsDrone);
-  solids.boxes.push({ minX: OPTICS_SHOP_POS.x - 1.25, maxX: OPTICS_SHOP_POS.x + 2.8, minZ: OPTICS_SHOP_POS.z - 3.2, maxZ: OPTICS_SHOP_POS.z + 3.2, maxY: 4.4 });
+  addRoomWallColliders(solids.boxes, {
+    minX: OPTICS_SHOP_POS.x - 2.98,
+    maxX: OPTICS_SHOP_POS.x + 3.74,
+    minZ: OPTICS_SHOP_POS.z - 3.44,
+    maxZ: OPTICS_SHOP_POS.z + 3.44,
+    minY: 0,
+    maxY: 4.3,
+    thickness: 0.26,
+    doors: [{ side: 'west', center: OPTICS_SHOP_POS.z, width: 2.3 }],
+  });
+  solids.cylinders.push({ x: OPTICS_SHOP_POS.x + 2.2, z: OPTICS_SHOP_POS.z - 1.8, radius: 0.62, minY: 0, maxY: 2.6 });
 
   // =========================================================================
-  // 4. SW CORNER — ANALOG GHOST CRT & CASSETTE SHOP
+  // 4. SW CORNER — WALKABLE ANALOG GHOST CRT & CASSETTE SHOP
   // =========================================================================
   const analogY = stationHeight(ANALOG_SHOP_POS.x, ANALOG_SHOP_POS.z);
   const analogGroup = new THREE.Group();
   analogGroup.position.set(ANALOG_SHOP_POS.x, analogY, ANALOG_SHOP_POS.z);
 
-  const analogShell = new THREE.Mesh(res.geo(new THREE.BoxGeometry(3.6, 4.2, 6.2)), concreteMat);
-  analogShell.position.set(-0.9, 2.1, 0);
-  const analogAwning = new THREE.Mesh(res.geo(new THREE.BoxGeometry(2.6, 0.14, 6.6)), darkSteelMat);
-  analogAwning.position.set(1.6, 3.25, 0);
-  analogAwning.rotation.z = -0.12;
-  analogGroup.add(analogShell, analogAwning);
+  const analogFloorMat = res.mat(new THREE.MeshStandardMaterial({ color: '#1b102c', roughness: 0.68 }));
+  const addAnalogWall = (w: number, h: number, d: number, x: number, y: number, z: number, mat: THREE.Material = concreteMat) => {
+    const m = new THREE.Mesh(res.geo(new THREE.BoxGeometry(w, h, d)), mat);
+    m.position.set(x, y, z);
+    analogGroup.add(m);
+  };
+  addAnalogWall(6.4, 0.1, 6.8, -0.3, 0.05, 0, analogFloorMat);
+  addAnalogWall(6.6, 0.24, 7.0, -0.3, 4.08, 0, concreteMat);
+  addAnalogWall(0.24, 4.1, 6.8, -3.45, 2.05, 0); // West back wall
+  addAnalogWall(6.4, 4.1, 0.24, -0.3, 2.05, -3.3); // North wall
+  addAnalogWall(6.4, 4.1, 0.24, -0.3, 2.05, 3.3); // South wall
+  // Front East wall split around glowing 2.3m open doorway
+  addAnalogWall(0.22, 4.1, 2.25, 2.85, 2.05, -2.25);
+  addAnalogWall(0.22, 4.1, 2.25, 2.85, 2.05, 2.25);
+  addAnalogWall(0.22, 1.3, 2.4, 2.85, 3.45, 0);
+  addAnalogWall(0.26, 0.08, 2.35, 2.85, 2.78, 0, pinkNeonMat);
+  // Interior Cassette Racks, Synth Desk & Warm Neon Ceiling Bar!
+  addAnalogWall(0.55, 2.2, 4.2, -2.95, 1.1, 0, darkSteelMat);
+  addAnalogWall(0.6, 0.06, 4.1, -2.9, 2.22, 0, pinkNeonMat);
+  addAnalogWall(1.0, 0.85, 2.2, -0.9, 0.42, -2.0, darkSteelMat); // Tape listening counter
+  addAnalogWall(3.4, 0.08, 0.22, -0.4, 3.85, 0, pinkNeonMat);
 
-  const analogSignTex = res.tex(createNeonSign(512, 192, '#160921', '#f472b6', [
+  const analogAwning = new THREE.Mesh(res.geo(new THREE.BoxGeometry(1.9, 0.14, 6.8)), darkSteelMat);
+  analogAwning.position.set(3.65, 3.25, 0);
+  analogAwning.rotation.z = -0.12;
+  analogGroup.add(analogAwning);
+
+  const analogSignTex = res.tex(createScaledSign(512, 192, '#160921', '#f472b6', [
     { text: '磁気幽霊  ANALOG GHOST', color: '#f472b6', size: 38, y: 66 },
-    { text: 'CASSETTES • CRT • STATIC TAPE', color: '#38bdf8', size: 22, y: 132 },
+    { text: 'WALK IN • CASSETTES • CRT SHRINE', color: '#38bdf8', size: 22, y: 132 },
   ]));
   const analogSignMat = res.mat(new THREE.MeshBasicMaterial({ map: analogSignTex }));
   const analogSign = new THREE.Mesh(res.geo(new THREE.PlaneGeometry(4.4, 1.5)), analogSignMat);
-  analogSign.position.set(2.9, 3.95, 0);
+  analogSign.position.set(3.08, 3.95, 0);
   analogSign.rotation.y = Math.PI / 2;
   analogGroup.add(analogSign);
 
@@ -625,7 +688,7 @@ export async function buildNeoTokyoCorner(
   const crateMat = res.mat(new THREE.MeshStandardMaterial({ color: '#1d4ed8', roughness: 0.65 }));
   for (const cz of [-1.2, 0, 1.2]) {
     const crate = new THREE.Mesh(res.geo(new THREE.BoxGeometry(0.9, 0.42, 0.9)), crateMat);
-    crate.position.set(1.5, 0.21, cz);
+    crate.position.set(-2.1, 0.21, cz);
     analogGroup.add(crate);
   }
   let mainCrtScreen!: THREE.Mesh;
@@ -638,7 +701,7 @@ export async function buildNeoTokyoCorner(
   ];
   for (const c of crtSpecs) {
     const tv = new THREE.Group();
-    tv.position.set(1.48, c.y, c.z);
+    tv.position.set(-2.12, c.y, c.z);
     const body = new THREE.Mesh(res.geo(new THREE.BoxGeometry(0.84, c.h, c.w)), darkSteelMat);
     const scr = new THREE.Mesh(
       res.geo(new THREE.PlaneGeometry(c.w * 0.82, c.h * 0.76)),
@@ -651,31 +714,61 @@ export async function buildNeoTokyoCorner(
     analogGroup.add(tv);
   }
   root.add(analogGroup);
-  solids.boxes.push({ minX: ANALOG_SHOP_POS.x - 2.7, maxX: ANALOG_SHOP_POS.x + 2.05, minZ: ANALOG_SHOP_POS.z - 3.2, maxZ: ANALOG_SHOP_POS.z + 3.2, maxY: 4.2 });
+  addRoomWallColliders(solids.boxes, {
+    minX: ANALOG_SHOP_POS.x - 3.58,
+    maxX: ANALOG_SHOP_POS.x + 2.98,
+    minZ: ANALOG_SHOP_POS.z - 3.44,
+    maxZ: ANALOG_SHOP_POS.z + 3.44,
+    minY: 0,
+    maxY: 4.2,
+    thickness: 0.26,
+    doors: [{ side: 'east', center: ANALOG_SHOP_POS.z, width: 2.3 }],
+  });
+  solids.boxes.push({ minX: ANALOG_SHOP_POS.x - 3.3, maxX: ANALOG_SHOP_POS.x - 1.65, minZ: ANALOG_SHOP_POS.z - 1.8, maxZ: ANALOG_SHOP_POS.z + 1.8, minY: 0, maxY: 2.2 });
 
   // =========================================================================
-  // 5. SE CORNER — GEKKO MART 24H CONBINI & VENDING ALCOVE
+  // 5. SE CORNER — WALKABLE GEKKO MART 24H CONBINI & VENDING ALCOVE
   // =========================================================================
   const conbiniY = stationHeight(CONBINI_POS.x, CONBINI_POS.z);
   const conbiniGroup = new THREE.Group();
   conbiniGroup.position.set(CONBINI_POS.x, conbiniY, CONBINI_POS.z);
 
-  const conbiniShell = new THREE.Mesh(res.geo(new THREE.BoxGeometry(3.8, 4.3, 7.0)), concreteMat);
-  conbiniShell.position.set(0.9, 2.15, 0);
-  const conbiniAwning = new THREE.Mesh(res.geo(new THREE.BoxGeometry(2.6, 0.16, 7.2)), darkSteelMat);
-  conbiniAwning.position.set(-1.6, 3.25, 0);
+  const conbiniFloorMat = res.mat(new THREE.MeshStandardMaterial({ color: '#1e2636', roughness: 0.42 }));
+  const addConbiniWall = (w: number, h: number, d: number, x: number, y: number, z: number, mat: THREE.Material = concreteMat) => {
+    const m = new THREE.Mesh(res.geo(new THREE.BoxGeometry(w, h, d)), mat);
+    m.position.set(x, y, z);
+    conbiniGroup.add(m);
+  };
+  addConbiniWall(6.4, 0.1, 7.0, 0.4, 0.05, 0, conbiniFloorMat);
+  addConbiniWall(6.6, 0.24, 7.2, 0.4, 4.18, 0, concreteMat);
+  addConbiniWall(0.24, 4.2, 7.0, 3.55, 2.1, 0); // East back wall
+  addConbiniWall(6.4, 4.2, 0.24, 0.4, 2.1, -3.4); // North wall
+  addConbiniWall(6.4, 4.2, 0.24, 0.4, 2.1, 3.4); // South wall
+  // Front West wall split around wide 2.3m automatic glass entrance
+  addConbiniWall(0.22, 4.2, 2.35, -2.75, 2.1, -2.3);
+  addConbiniWall(0.22, 4.2, 2.35, -2.75, 2.1, 2.3);
+  addConbiniWall(0.22, 1.35, 2.4, -2.75, 3.52, 0);
+  addConbiniWall(0.26, 0.08, 2.35, -2.75, 2.82, 0, amberNeonMat);
+  // Interior Checkout Counter, Ramen Aisle Shelf & Bright Fluorescent Ceiling Strips
+  addConbiniWall(0.95, 0.96, 2.4, -0.5, 0.48, -2.1, chromeMat); // Checkout counter
+  addConbiniWall(0.55, 1.55, 2.8, 0.3, 0.78, 1.4, darkSteelMat); // Snack & onigiri shelf
+  addConbiniWall(3.8, 0.08, 0.28, 0.6, 3.92, -1.2, amberNeonMat);
+  addConbiniWall(3.8, 0.08, 0.28, 0.6, 3.92, 1.2, cyanNeonMat);
+
+  const conbiniAwning = new THREE.Mesh(res.geo(new THREE.BoxGeometry(1.9, 0.16, 7.2)), darkSteelMat);
+  conbiniAwning.position.set(-3.55, 3.25, 0);
   conbiniAwning.rotation.z = 0.1;
   const conbiniStripe = new THREE.Mesh(res.geo(new THREE.BoxGeometry(0.1, 0.14, 7.2)), amberNeonMat);
-  conbiniStripe.position.set(-2.85, 3.08, 0);
-  conbiniGroup.add(conbiniShell, conbiniAwning, conbiniStripe);
+  conbiniStripe.position.set(-4.45, 3.08, 0);
+  conbiniGroup.add(conbiniAwning, conbiniStripe);
 
-  const conbiniSignTex = res.tex(createNeonSign(512, 192, '#141108', '#fbbf24', [
+  const conbiniSignTex = res.tex(createScaledSign(512, 192, '#141108', '#fbbf24', [
     { text: '月光マート  GEKKO 24H', color: '#fde047', size: 40, y: 66 },
-    { text: 'SYNTH-SNACKS • HOT MATCHA', color: '#5eead4', size: 22, y: 132 },
+    { text: 'WALK IN • MATCHA • SYNTH-SNACKS', color: '#5eead4', size: 22, y: 132 },
   ]));
   const conbiniSignMat = res.mat(new THREE.MeshBasicMaterial({ map: conbiniSignTex }));
   const conbiniSign = new THREE.Mesh(res.geo(new THREE.PlaneGeometry(4.6, 1.5)), conbiniSignMat);
-  conbiniSign.position.set(-2.9, 3.92, 0);
+  conbiniSign.position.set(-2.98, 3.92, 0);
   conbiniSign.rotation.y = -Math.PI / 2;
   conbiniGroup.add(conbiniSign);
 
@@ -687,7 +780,8 @@ export async function buildNeoTokyoCorner(
   ];
   for (const v of vSpecs) {
     const vg = new THREE.Group();
-    vg.position.set(-1.3, 0, v.dz);
+    // Place refrigerated glowing vending coolers along the inside East back wall!
+    vg.position.set(2.75, 0, v.dz);
     const body = new THREE.Mesh(res.geo(new THREE.BoxGeometry(1.05, 2.35, 1.48)), darkSteelMat);
     body.position.y = 1.18;
     const screen = new THREE.Mesh(
@@ -711,7 +805,20 @@ export async function buildNeoTokyoCorner(
     conbiniGroup.add(vg);
   }
   root.add(conbiniGroup);
-  solids.boxes.push({ minX: CONBINI_POS.x - 1.95, maxX: CONBINI_POS.x + 2.8, minZ: CONBINI_POS.z - 3.6, maxZ: CONBINI_POS.z + 3.6, maxY: 4.3 });
+  addRoomWallColliders(solids.boxes, {
+    minX: CONBINI_POS.x - 2.88,
+    maxX: CONBINI_POS.x + 3.68,
+    minZ: CONBINI_POS.z - 3.54,
+    maxZ: CONBINI_POS.z + 3.54,
+    minY: 0,
+    maxY: 4.3,
+    thickness: 0.26,
+    doors: [{ side: 'west', center: CONBINI_POS.z, width: 2.3 }],
+  });
+  solids.boxes.push(
+    { minX: CONBINI_POS.x + 2.15, maxX: CONBINI_POS.x + 3.4, minZ: CONBINI_POS.z - 2.8, maxZ: CONBINI_POS.z + 2.8, minY: 0, maxY: 2.5 },
+    { minX: CONBINI_POS.x - 0.1, maxX: CONBINI_POS.x + 0.7, minZ: CONBINI_POS.z - 0.1, maxZ: CONBINI_POS.z + 2.85, minY: 0, maxY: 1.7 },
+  );
 
   await breathe();
 
@@ -800,14 +907,14 @@ export async function buildNeoTokyoCorner(
   // 7. BLENDER HERO: 8 LAYERED NEO-TOKYO MEGABUILDING TOWERS (`neo_tokyo_tower.glb`)
   // =========================================================================
   const towerSpecs: Array<{ x: number; z: number; sy: number; rotY: number; vSign?: [string, string, string] }> = [
-    { x: -17.8, z: -15.0, sy: 1.05, rotY: 0, vSign: ['龍麺', '#fb7185', '#fde047'] },
-    { x: 18.0, z: -16.8, sy: 1.12, rotY: Math.PI, vSign: ['義体', '#22d3ee', '#34d399'] },
-    { x: -17.8, z: 15.0, sy: 0.96, rotY: 0, vSign: ['記憶', '#f472b6', '#22d3ee'] },
-    { x: 18.0, z: 15.0, sy: 1.02, rotY: Math.PI, vSign: ['月光', '#fde047', '#f43f5e'] },
-    { x: -32.2, z: -13.5, sy: 0.92, rotY: 0 },
-    { x: -32.2, z: 13.5, sy: 1.0, rotY: Math.PI },
-    { x: 32.2, z: -13.5, sy: 0.98, rotY: Math.PI },
-    { x: 32.2, z: 13.5, sy: 0.88, rotY: 0 },
+    { x: -21.8, z: -15.4, sy: 1.05, rotY: 0, vSign: ['龍麺', '#fb7185', '#fde047'] },
+    { x: 21.8, z: -16.8, sy: 1.12, rotY: Math.PI, vSign: ['義体', '#22d3ee', '#34d399'] },
+    { x: -21.0, z: 15.2, sy: 0.96, rotY: 0, vSign: ['記憶', '#f472b6', '#22d3ee'] },
+    { x: 21.0, z: 15.2, sy: 1.02, rotY: Math.PI, vSign: ['月光', '#fde047', '#f43f5e'] },
+    { x: -34.2, z: -14.2, sy: 0.92, rotY: 0 },
+    { x: -34.2, z: 14.2, sy: 1.0, rotY: Math.PI },
+    { x: 34.2, z: -14.2, sy: 0.98, rotY: Math.PI },
+    { x: 34.2, z: 14.2, sy: 0.88, rotY: 0 },
   ];
 
   for (const t of towerSpecs.slice(0, perf.towerCount)) {
@@ -817,6 +924,16 @@ export async function buildNeoTokyoCorner(
     tMesh.scale.set(1, t.sy, 1);
     tMesh.rotation.y = t.rotY;
     root.add(tMesh);
+
+    // Solid 3D building collision box for every megabuilding tower!
+    solids.boxes.push({
+      minX: t.x - 6.1,
+      maxX: t.x + 6.1,
+      minZ: t.z - 6.1,
+      maxZ: t.z + 6.1,
+      minY: 0,
+      maxY: 34 * t.sy,
+    });
 
     if (t.vSign) {
       const [kanji, c1, c2] = t.vSign;
@@ -888,6 +1005,7 @@ export async function buildNeoTokyoCorner(
     const bolRing = new THREE.Mesh(res.geo(new THREE.CylinderGeometry(0.12, 0.12, 0.12, 10)), cyanNeonMat);
     bolRing.position.set(px - Math.sign(px) * 0.7, py + 0.74, pz);
     root.add(bol, bolRing);
+    solids.cylinders.push({ x: px - Math.sign(px) * 0.7, z: pz, radius: 0.16, minY: 0, maxY: 1.0 });
 
     const sigBox = new THREE.Mesh(res.geo(new THREE.BoxGeometry(0.32, 0.78, 0.32)), darkSteelMat);
     sigBox.position.set(px - Math.sign(px) * 0.35, py + 3.85, pz);
@@ -916,15 +1034,14 @@ export async function buildNeoTokyoCorner(
   }
 
   // =========================================================================
-  // 8. FIVE HIDDEN BLADE RUNNER & NEO-TOKYO EASTER EGG PROPS
+  // 8. SEVEN HIDDEN BLADE RUNNER & NEO-TOKYO SECRETS (5 Street + 2 Upstairs!)
   // =========================================================================
   const easterEggVisuals: CityBuildResult['easterEggVisuals'] = [];
   let catMochiTail!: THREE.Mesh;
 
   for (const egg of EASTER_EGGS) {
-    const ey = stationHeight(egg.x, egg.z);
     const g = new THREE.Group();
-    g.position.set(egg.x, ey, egg.z);
+    g.position.set(egg.x, egg.y, egg.z);
 
     const halo = new THREE.Mesh(
       res.geo(new THREE.RingGeometry(0.24, 0.32, 20).rotateX(-Math.PI / 2)),
@@ -966,6 +1083,14 @@ export async function buildNeoTokyoCorner(
       const card = new THREE.Mesh(res.geo(new THREE.BoxGeometry(0.28, 0.02, 0.18)), pinkNeonMat);
       card.position.y = 0.58;
       g.add(card);
+    } else if (egg.id === 'esper-case-2049') {
+      const holoFile = new THREE.Mesh(res.geo(new THREE.OctahedronGeometry(0.24, 0)), cyanNeonMat);
+      holoFile.position.y = 0.95;
+      g.add(holoFile);
+    } else if (egg.id === 'pirate-signal-log') {
+      const beacon = new THREE.Mesh(res.geo(new THREE.OctahedronGeometry(0.26, 0)), pinkNeonMat);
+      beacon.position.y = 0.95;
+      g.add(beacon);
     } else {
       const furMat = res.mat(new THREE.MeshStandardMaterial({ color: '#fef3c7', roughness: 0.82 }));
       const patchMat = res.mat(new THREE.MeshStandardMaterial({ color: '#f97316', roughness: 0.82 }));

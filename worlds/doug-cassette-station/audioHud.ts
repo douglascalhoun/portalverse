@@ -19,6 +19,8 @@ export interface NeoTokyoAudio {
   playDialogueBlip: () => void;
   playEasterEggChime: () => void;
   playPuddleStep: () => void;
+  playDematerializeWarp: () => void;
+  playSignalPulse: () => void;
   dispose: () => void;
 }
 
@@ -149,6 +151,19 @@ export function createNeoTokyoAudio(): NeoTokyoAudio {
       playTone(370, 0.15, 0.022, 'sine', 0);
       playTone(554.37, 0.2, 0.015, 'sine', 0.04);
     },
+    playDematerializeWarp() {
+      // Sci-fi polygon deconstruction & neon reconstruction chord
+      playTone(880, 0.22, 0.06, 'sawtooth', 0);
+      playTone(622.25, 0.35, 0.055, 'triangle', 0.07);
+      playTone(493.88, 0.55, 0.06, 'sine', 0.16);
+      playTone(987.77, 0.75, 0.05, 'triangle', 0.24);
+    },
+    playSignalPulse() {
+      // Deep Blade Runner rooftop pirate transmission swell
+      playTone(123.47, 1.4, 0.07, 'sawtooth', 0);
+      playTone(246.94, 1.3, 0.055, 'triangle', 0.08);
+      playTone(739.99, 1.1, 0.045, 'sine', 0.18);
+    },
     dispose() {
       disposed = true;
       if (typeof window !== 'undefined') {
@@ -193,6 +208,8 @@ export interface NeoTokyoHud {
     fps?: number,
   ) => void;
   setDialogue: (npc: TalkableNpc | null, routine: string, lineText: string, lineIdx: number, lineTotal: number) => void;
+  setOverheardChatter: (text: string | null) => void;
+  setDematerializeOverlay: (intensity01: number, flash01: number) => void;
   setNearbyInteractLabel: (label: string | null) => void;
   showToast: (text: string) => void;
   dispose: () => void;
@@ -203,6 +220,8 @@ export function createNeoTokyoHud(options: NeoTokyoHudOptions = {}): NeoTokyoHud
     return {
       updateStatus() {},
       setDialogue() {},
+      setOverheardChatter() {},
+      setDematerializeOverlay() {},
       setNearbyInteractLabel() {},
       showToast() {},
       dispose() {},
@@ -433,11 +452,72 @@ export function createNeoTokyoHud(options: NeoTokyoHudOptions = {}): NeoTokyoHud
     document.body.appendChild(iphoneDock);
   }
 
+  // 5. Overheard Ambient Sims Street Chatter Pill (when standing near two chatting NPCs!)
+  const chatter = document.createElement('div');
+  Object.assign(chatter.style, {
+    position: 'fixed',
+    left: '50%',
+    bottom: useTouchUI ? '210px' : '192px',
+    transform: 'translateX(-50%)',
+    maxWidth: useTouchUI ? 'calc(100vw - 32px)' : '560px',
+    padding: '7px 13px',
+    borderRadius: '12px',
+    background: 'rgba(15, 23, 42, 0.78)',
+    backdropFilter: 'blur(10px)',
+    webkitBackdropFilter: 'blur(10px)',
+    border: '1px solid rgba(56, 189, 248, 0.42)',
+    color: '#bae6fd',
+    fontFamily: 'ui-monospace, SFMono-Regular, Menlo, monospace',
+    fontSize: useTouchUI ? '10.5px' : '11.5px',
+    lineHeight: '1.35',
+    textAlign: 'center',
+    pointerEvents: 'none',
+    opacity: '0',
+    transition: 'opacity 220ms ease',
+    zIndex: '41',
+  });
+  document.body.appendChild(chatter);
+
+  // 6. Block 32 Polygon Dematerialization Screen Vignette & Re-Materialization Flash
+  const dematOverlay = document.createElement('div');
+  Object.assign(dematOverlay.style, {
+    position: 'fixed',
+    inset: '0',
+    pointerEvents: 'none',
+    zIndex: '42',
+    opacity: '0',
+    display: 'flex',
+    alignItems: 'center',
+    justifyContent: 'center',
+    background:
+      'radial-gradient(circle at center, rgba(34,211,238,0.04) 22%, rgba(34,211,238,0.34) 76%, rgba(244,63,94,0.52) 100%), ' +
+      'repeating-linear-gradient(60deg, rgba(34,211,238,0.16) 0 1px, transparent 1px 28px), ' +
+      'repeating-linear-gradient(-60deg, rgba(244,114,182,0.14) 0 1px, transparent 1px 28px)',
+    transition: 'opacity 90ms linear',
+  });
+  const dematLabel = document.createElement('div');
+  dematLabel.textContent = '⬡ BLOCK 32 BOUNDARY — DEMATERIALIZING INTO POLYGONS';
+  Object.assign(dematLabel.style, {
+    padding: '8px 16px',
+    borderRadius: '999px',
+    background: 'rgba(6, 12, 24, 0.84)',
+    border: '1px solid rgba(34, 211, 238, 0.72)',
+    color: '#67e8f9',
+    fontFamily: 'ui-monospace, SFMono-Regular, Menlo, monospace',
+    fontSize: useTouchUI ? '10.5px' : '12.5px',
+    letterSpacing: '0.06em',
+    boxShadow: '0 0 24px rgba(34, 211, 238, 0.45)',
+  });
+  dematOverlay.appendChild(dematLabel);
+  document.body.appendChild(dematOverlay);
+
   let toastTimer: number | null = null;
   let lastStatusStr = '';
   let lastNpcId: string | null = null;
   let lastLineIdx = -1;
   let lastInteractLabel: string | null = null;
+  let lastChatterText: string | null = null;
+  let lastDematOp = -1;
 
   return {
     updateStatus(cycle, trolley, eggsFound, eggsTotal, fps) {
@@ -470,12 +550,31 @@ export function createNeoTokyoHud(options: NeoTokyoHudOptions = {}): NeoTokyoHud
         dBody.textContent = `"${lineText}"`;
         dHint.textContent = useTouchUI
           ? (lineTotal > 1 ? `Tap card or 💬 Talk (${lineIdx + 1}/${lineTotal}) ›` : npc.role)
-          : (lineTotal > 1 ? `[F] Talk more (${lineIdx + 1}/${lineTotal}) • ${npc.role}` : npc.role);
+          : (lineTotal > 1 ? `[T] Talk more (${lineIdx + 1}/${lineTotal}) • ${npc.role}` : npc.role);
       }
       dialog.style.opacity = '1';
       dialog.style.pointerEvents = useTouchUI ? 'auto' : 'none';
       dialog.style.cursor = useTouchUI ? 'pointer' : 'default';
       dialog.style.transform = useTouchUI ? 'translateY(0)' : 'translateX(-50%) translateY(0)';
+    },
+    setOverheardChatter(text) {
+      if (text === lastChatterText) return;
+      lastChatterText = text;
+      if (text) {
+        chatter.textContent = `🗣️ ${text}`;
+        chatter.style.opacity = '1';
+      } else {
+        chatter.style.opacity = '0';
+      }
+    },
+    setDematerializeOverlay(intensity01, flash01) {
+      const op = Math.max(0, Math.min(1, Math.max(intensity01 * 0.92, flash01)));
+      if (Math.abs(op - lastDematOp) < 0.02) return;
+      lastDematOp = op;
+      dematOverlay.style.opacity = op.toFixed(2);
+      dematLabel.textContent = flash01 > 0.25
+        ? '⬡ RE-MATERIALIZED AT SECTOR 9 CROSSWALK'
+        : '⬡ BLOCK 32 BOUNDARY — DEMATERIALIZING INTO POLYGONS';
     },
     setNearbyInteractLabel(label) {
       if (!btnTalk || label === lastInteractLabel) return;
@@ -506,6 +605,8 @@ export function createNeoTokyoHud(options: NeoTokyoHudOptions = {}): NeoTokyoHud
       chip.remove();
       dialog.remove();
       toast.remove();
+      chatter.remove();
+      dematOverlay.remove();
       iphoneDock?.remove();
     },
   };

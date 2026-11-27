@@ -19,8 +19,11 @@ import {
   ANALOG_SHOP_POS,
   CONBINI_POS,
   EASTER_EGGS,
+  FLOOR_2_Y,
+  FLOOR_3_Y,
   NOODLE_BAR_POS,
   TROLLEY_TRACK_Z,
+  computePlayerBoundaryFactor,
   createStationCollider,
   stationHeight,
 } from './terrain';
@@ -34,6 +37,8 @@ import {
   type ShopId,
 } from './worldState';
 import { detectIPhoneMode } from './iphoneMode';
+import { buildInteriorsAndLivingCity } from './interiors';
+import type { NarrativeProgress } from './simsEngine';
 
 /**
  * SECTOR 9 RAIN CORNER — NEO-TOKYO (`doug-cassette-station`)
@@ -97,7 +102,38 @@ export default defineRoom('doug-cassette-station', {
     res.mat(street.material);
 
     const city = await buildNeoTokyoCorner(root, res, blenderAssets, street.material, perf);
-    ctx.setCollider(createStationCollider(city.solids.boxes, city.solids.cylinders));
+    const interiors = buildInteriorsAndLivingCity(root, res, city.solids, perf);
+
+    // 3D Wireframe Polygon Cage that materializes around the player near the Block 32 simulation boundary!
+    const playerDematMat = res.mat(new THREE.MeshBasicMaterial({
+      color: '#22d3ee',
+      wireframe: true,
+      transparent: true,
+      opacity: 0,
+      blending: THREE.AdditiveBlending,
+      depthWrite: false,
+    }));
+    const playerDematShell = new THREE.Mesh(res.geo(new THREE.IcosahedronGeometry(1.55, 2)), playerDematMat);
+    playerDematShell.visible = false;
+    root.add(playerDematShell);
+
+    let dematFlash = 0;
+    const narrative: NarrativeProgress = {
+      orderedNoodles: false,
+      visitedLoft: false,
+      pulsedRooftopSignal: false,
+      teleportedFromBoundary: false,
+      secretsFound: 0,
+    };
+
+    ctx.setCollider(createStationCollider(city.solids.boxes, city.solids.cylinders, {
+      onBoundaryTeleport: () => {
+        dematFlash = 1.0;
+        narrative.teleportedFromBoundary = true;
+        activeAudio?.playDematerializeWarp();
+        activeHud?.showToast('⬡ BLOCK 32 BOUNDARY — Dematerialized into polygons & re-constructed at Sector 9!');
+      },
+    }));
 
     await ctx.breathe();
 
@@ -188,18 +224,33 @@ export default defineRoom('doug-cassette-station', {
       }
       const playerPos = ctx.player?.position;
       if (!playerPos) return;
-      if (Math.hypot(playerPos.x - (NOODLE_BAR_POS.x + 2.6), playerPos.z - NOODLE_BAR_POS.z) < 3.6) {
+      // 3rd-Floor Rooftop Pirate Broadcast Console -> Pulse the Static Sky!
+      if (playerPos.y > FLOOR_3_Y - 1.2 && Math.hypot(playerPos.x - -10.2, playerPos.z - -12.8) < 3.6) {
+        interiors.triggerSignalPulse();
+        narrative.pulsedRooftopSignal = true;
+        activeAudio?.playSignalPulse();
+        activeHud?.showToast('📡 PIRATE TX 88.4 MHz — Sky signal pulsed! Rain parts across Sector 9!');
+        return;
+      }
+      // 2nd-Floor Deckard's Rain Loft Esper Photo Terminal
+      if (playerPos.y > FLOOR_2_Y - 1.0 && playerPos.y < FLOOR_3_Y - 1.0 && Math.hypot(playerPos.x - -10.2, playerPos.z - -13.9) < 3.4) {
+        activeAudio?.playCrtClick();
+        activeHud?.showToast('🔍 ESPER SCAN: "Enhance 224 to 176... Polygon seam confirmed at Block 32."');
+        return;
+      }
+      if (playerPos.y < 2.2 && Math.hypot(playerPos.x - (NOODLE_BAR_POS.x + 2.6), playerPos.z - NOODLE_BAR_POS.z) < 3.6) {
         city.playerNoodleBowl.visible = true;
+        narrative.orderedNoodles = true;
         activeAudio?.playNoodleOrder();
         activeHud?.showToast('Chef Kenta slides a steaming bowl of White Dragon miso onto the counter!');
-      } else if (Math.hypot(playerPos.x - (ANALOG_SHOP_POS.x + 2.2), playerPos.z - ANALOG_SHOP_POS.z) < 3.8) {
+      } else if (playerPos.y < 2.2 && Math.hypot(playerPos.x - ANALOG_SHOP_POS.x, playerPos.z - ANALOG_SHOP_POS.z) < 4.2) {
         crtChannel = (crtChannel + 1) % city.crtTextures.length;
         const m = city.mainCrtScreen.material as THREE.MeshBasicMaterial;
         m.map = city.crtTextures[crtChannel];
         m.needsUpdate = true;
         activeAudio?.playCrtClick();
         activeHud?.showToast(`Analog Ghost CRT tuned to Channel ${crtChannel + 1}`);
-      } else if (Math.hypot(playerPos.x - (CONBINI_POS.x - 1.8), playerPos.z - CONBINI_POS.z) < 3.8) {
+      } else if (playerPos.y < 2.2 && Math.hypot(playerPos.x - CONBINI_POS.x, playerPos.z - CONBINI_POS.z) < 4.2) {
         vendingGlowTimer = 4.4;
         activeAudio?.playVendingJingle();
         activeHud?.showToast('Gekko 24H dispenses a glowing holographic drink!');
@@ -279,7 +330,7 @@ export default defineRoom('doug-cassette-station', {
       }
 
       const onKeyDown = (e: KeyboardEvent) => {
-        if (e.code !== 'KeyF' || e.repeat) return;
+        if (e.code !== 'KeyT' || e.repeat) return;
         const tag = (e.target as HTMLElement | null)?.tagName;
         if (tag === 'INPUT' || tag === 'TEXTAREA') return;
         triggerTalkOrInteract();
@@ -310,13 +361,22 @@ export default defineRoom('doug-cassette-station', {
         }
       }
 
-      // 1. Sample Day/Night Cycle & Dynamic Rain / Static Sky (with iPhone quick-toggle overrides!)
+      // 1. Sample Day/Night Cycle & Dynamic Rain / Static Sky (with iPhone toggles & 3F Pirate Signal Pulse!)
       const rawCycle = sampleWorldCycle(elapsed + timeOffsetSec);
-      const cycle = weatherOverride === 'auto'
+      const signalPulse = interiors.getSignalPulse01();
+      const baseCycle = weatherOverride === 'auto'
         ? rawCycle
         : weatherOverride === 'static'
           ? { ...rawCycle, weather: 'STATIC_BREAK' as const, rainIntensity: 0.04, staticReveal: 0.96 }
           : { ...rawCycle, weather: 'DOWNPOUR' as const, rainIntensity: 0.96, staticReveal: 0.28 };
+      const cycle = signalPulse > 0.05
+        ? {
+            ...baseCycle,
+            weather: 'STATIC_BREAK' as const,
+            rainIntensity: baseCycle.rainIntensity * (1 - signalPulse * 0.92),
+            staticReveal: Math.min(1, baseCycle.staticReveal + signalPulse * 0.75),
+          }
+        : baseCycle;
       sky.uDaylight.value = cycle.daylight;
       sky.uRain.value = cycle.rainIntensity;
       sky.uStaticReveal.value = cycle.staticReveal;
@@ -360,8 +420,9 @@ export default defineRoom('doug-cassette-station', {
       }
       redrawBusSign(trolleyStatusLabel(trolleyState), cycle.clockLabel, cycle.weather.replace('_', ' '));
 
-      // 3. Street Life: Future-Punks, Bio-Hybrids, Scooters, Commuters & Routines
+      // 3. Street Life (Sims AI Residents, Shopkeepers, Commuters, Scooters) + Living Interiors & Patrol Spinner
       streetLife.update(safeDt, elapsed, cycle, trolleyState);
+      interiors.update(safeDt, elapsed);
 
       // 4. Falling Raindrops (scaled cleanly with rainIntensity & iPhone Eco Saver!)
       rainFrameTick++;
@@ -434,6 +495,8 @@ export default defineRoom('doug-cassette-station', {
       vendingGlowTimer = Math.max(0, vendingGlowTimer - safeDt);
       noodleCooldown = Math.max(0, noodleCooldown - safeDt);
 
+      if (dematFlash > 0) dematFlash = Math.max(0, dematFlash - safeDt * 0.95);
+
       if (playerPos) {
         street.uPlayerPos.value.copy(playerPos);
         const moved = Math.hypot(playerPos.x - prevStepX, playerPos.z - prevStepZ);
@@ -449,18 +512,36 @@ export default defineRoom('doug-cassette-station', {
           }
         }
 
+        // Track narrative discovery when player climbs up to Deckard's 2F Rain Loft!
+        if (!narrative.visitedLoft && playerPos.y > FLOOR_2_Y - 0.6 && playerPos.x < -5.8 && playerPos.z < -7.2) {
+          narrative.visitedLoft = true;
+          activeHud?.showToast('Entered Deckard\'s 2nd-Floor Rain Loft — inspect the Esper Terminal or climb to 3F Roof!');
+        }
+
+        // Block 32 Boundary Polygon Dematerialization Visuals around the player!
+        const boundary = computePlayerBoundaryFactor(playerPos.x, playerPos.z);
+        const shellOp = Math.max(boundary.dematerialize01 * 0.88, dematFlash * 0.85);
+        playerDematShell.visible = shellOp > 0.03;
+        if (playerDematShell.visible) {
+          playerDematShell.position.set(playerPos.x, playerPos.y + 1.25, playerPos.z);
+          playerDematShell.rotation.set(elapsed * 1.4, elapsed * 2.1, 0);
+          playerDematMat.opacity = shellOp;
+        }
+        activeHud?.setDematerializeOverlay(boundary.dematerialize01, dematFlash);
+
         // Order steaming noodles at White Dragon counter!
-        if (noodleCooldown <= 0 && Math.hypot(playerPos.x - (NOODLE_BAR_POS.x + 2.6), playerPos.z - NOODLE_BAR_POS.z) < 2.2) {
+        if (noodleCooldown <= 0 && playerPos.y < 2.0 && Math.hypot(playerPos.x - (NOODLE_BAR_POS.x + 2.6), playerPos.z - NOODLE_BAR_POS.z) < 2.2) {
           noodleCooldown = 10;
           if (!city.playerNoodleBowl.visible) {
             city.playerNoodleBowl.visible = true;
+            narrative.orderedNoodles = true;
             activeAudio?.playNoodleOrder();
             activeHud?.showToast('Chef Kenta slides a steaming bowl of White Dragon miso onto the counter!');
           }
         }
 
-        // Cycle CRT monitor channel at Analog Ghost!
-        if (crtCooldown <= 0 && Math.hypot(playerPos.x - (ANALOG_SHOP_POS.x + 2.2), playerPos.z - ANALOG_SHOP_POS.z) < 2.6) {
+        // Cycle CRT monitor channel inside/outside Analog Ghost!
+        if (crtCooldown <= 0 && playerPos.y < 2.0 && Math.hypot(playerPos.x - ANALOG_SHOP_POS.x, playerPos.z - ANALOG_SHOP_POS.z) < 3.2) {
           crtCooldown = 3.5;
           crtChannel = (crtChannel + 1) % city.crtTextures.length;
           const m = city.mainCrtScreen.material as THREE.MeshBasicMaterial;
@@ -469,28 +550,29 @@ export default defineRoom('doug-cassette-station', {
           activeAudio?.playCrtClick();
         }
 
-        // Dispense holographic drinks at Gekko Mart vending machines!
-        if (vendingCooldown <= 0 && Math.hypot(playerPos.x - (CONBINI_POS.x - 1.8), playerPos.z - CONBINI_POS.z) < 2.8) {
+        // Dispense holographic drinks inside Gekko Mart 24H!
+        if (vendingCooldown <= 0 && playerPos.y < 2.0 && Math.hypot(playerPos.x - (CONBINI_POS.x + 1.2), playerPos.z - CONBINI_POS.z) < 3.0) {
           vendingCooldown = 5.5;
           vendingGlowTimer = 4.4;
           activeAudio?.playVendingJingle();
         }
 
-        // Discover the 5 Hidden Blade Runner / Neo-Tokyo Easter Eggs!
+        // Discover all 7 Hidden Blade Runner / Neo-Tokyo Secrets (3D distance so 2F/3F secrets require climbing!)
         for (const egg of EASTER_EGGS) {
-          if (!foundEggs.has(egg.id) && Math.hypot(playerPos.x - egg.x, playerPos.z - egg.z) < 1.95) {
+          if (!foundEggs.has(egg.id) && Math.hypot(playerPos.x - egg.x, playerPos.y - egg.y, playerPos.z - egg.z) < 2.1) {
             foundEggs.add(egg.id);
+            narrative.secretsFound = foundEggs.size;
             activeAudio?.playEasterEggChime();
             activeHud?.showToast(`SECRET (${foundEggs.size}/${EASTER_EGGS.length}) ${egg.name}: ${egg.lore}`);
           }
         }
 
-        // Find nearest talkable NPC within 3.2m for live cyberpunk dialogue card!
+        // Find nearest talkable NPC in 3D (so 2F Lounge & Ground NPCs don't overlap vertically!)
         let nearest: TalkableNpc | null = null;
         let bestDist = 3.2;
         for (const npc of streetLife.npcs) {
           const p = npc.getPosition();
-          const d = Math.hypot(playerPos.x - p.x, playerPos.z - p.z);
+          const d = Math.hypot(playerPos.x - p.x, (playerPos.y - p.y) * 1.4, playerPos.z - p.z);
           if (d < bestDist) {
             bestDist = d;
             nearest = npc;
@@ -499,30 +581,48 @@ export default defineRoom('doug-cassette-station', {
         activeNpc = nearest;
         if (nearest) {
           const idx = npcLineIndex.get(nearest.id) ?? 0;
+          const lineText = nearest.getLine
+            ? nearest.getLine(cycle, narrative, idx)
+            : nearest.lines[idx];
           activeHud?.setDialogue(
             nearest,
             nearest.getRoutine(cycle, trolleyState),
-            nearest.lines[idx],
+            lineText,
             idx,
             nearest.lines.length,
           );
           activeHud?.setNearbyInteractLabel(`💬 ${nearest.name}`);
         } else {
           activeHud?.setDialogue(null, '', '', 0, 0);
-          if (Math.hypot(playerPos.x - (NOODLE_BAR_POS.x + 2.6), playerPos.z - NOODLE_BAR_POS.z) < 3.6) {
+          if (playerPos.y > FLOOR_3_Y - 1.2 && Math.hypot(playerPos.x - -10.2, playerPos.z - -12.8) < 3.6) {
+            activeHud?.setNearbyInteractLabel('📡 Pulse Sky');
+          } else if (playerPos.y > FLOOR_2_Y - 1.0 && playerPos.y < FLOOR_3_Y - 1.0 && Math.hypot(playerPos.x - -10.2, playerPos.z - -13.9) < 3.4) {
+            activeHud?.setNearbyInteractLabel('🔍 Scan Esper');
+          } else if (playerPos.y < 2.2 && Math.hypot(playerPos.x - (NOODLE_BAR_POS.x + 2.6), playerPos.z - NOODLE_BAR_POS.z) < 3.6) {
             activeHud?.setNearbyInteractLabel('🍜 Order');
-          } else if (Math.hypot(playerPos.x - (ANALOG_SHOP_POS.x + 2.2), playerPos.z - ANALOG_SHOP_POS.z) < 3.8) {
+          } else if (playerPos.y < 2.2 && Math.hypot(playerPos.x - ANALOG_SHOP_POS.x, playerPos.z - ANALOG_SHOP_POS.z) < 4.2) {
             activeHud?.setNearbyInteractLabel('📺 Tune CRT');
-          } else if (Math.hypot(playerPos.x - (CONBINI_POS.x - 1.8), playerPos.z - CONBINI_POS.z) < 3.8) {
+          } else if (playerPos.y < 2.2 && Math.hypot(playerPos.x - CONBINI_POS.x, playerPos.z - CONBINI_POS.z) < 4.2) {
             activeHud?.setNearbyInteractLabel('🥤 Vend');
           } else {
             activeHud?.setNearbyInteractLabel(null);
           }
         }
+
+        // Overheard Sims NPC-to-NPC live conversation snippet when standing within 7.5m!
+        const chat = streetLife.getActiveChatter();
+        if (chat && !nearest && Math.hypot(playerPos.x - chat.x, playerPos.y - chat.y, playerPos.z - chat.z) < 7.5) {
+          activeHud?.setOverheardChatter(chat.line);
+        } else {
+          activeHud?.setOverheardChatter(null);
+        }
       } else {
         street.uPlayerPos.value.set(0, -100, 0);
+        playerDematShell.visible = false;
         activeNpc = null;
         activeHud?.setDialogue(null, '', '', 0, 0);
+        activeHud?.setOverheardChatter(null);
+        activeHud?.setDematerializeOverlay(0, 0);
         activeHud?.setNearbyInteractLabel(null);
       }
 

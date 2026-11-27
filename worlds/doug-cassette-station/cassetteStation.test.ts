@@ -1,12 +1,19 @@
 import { describe, expect, it } from 'vitest';
 import {
+  BOUNDARY_RESPAWN_POS,
+  BOUNDARY_TELEPORT_X,
   CROSS_ROAD_HALF_WIDTH,
   EASTER_EGGS,
   ENTRANCE_Z,
   EXIT_Z,
+  FLOOR_2_Y,
+  FLOOR_3_Y,
   PEDESTRIAN_HALF_WIDTH,
+  addRoomWallColliders,
+  computePlayerBoundaryFactor,
   createStationCollider,
   stationHeight,
+  type SolidBox,
 } from './terrain';
 import {
   DISSOLVE_END_DIST,
@@ -23,6 +30,7 @@ import {
   trolleyStatusLabel,
 } from './worldState';
 import { DESKTOP_ROOM_PROFILE, IPHONE_ROOM_PROFILE, detectIPhoneMode } from './iphoneMode';
+import { Sector9SimsEngine, buildReactiveSimLine } from './simsEngine';
 
 describe('Sector 9 Rain Corner perpendicular intersection & portal contract', () => {
   it('keeps entrance and exit portals completely flat at Y = 0', () => {
@@ -89,7 +97,7 @@ describe('Neo-Tokyo day/night cycle, dynamic rain, and shop schedules', () => {
   });
 
   it('gives each of the 4 shops distinct schedule activities across periods', () => {
-    expect(EASTER_EGGS).toHaveLength(5);
+    expect(EASTER_EGGS).toHaveLength(7);
     expect(getShopSchedule('noodles', 'MIDNIGHT').status).toBe('RUSH');
     expect(getShopSchedule('optics', 'HAZY_DAY').status).toBe('OPEN');
     expect(getShopSchedule('analog', 'PREDAWN').status).toBe('RUSH');
@@ -189,5 +197,90 @@ describe('iPhone 17e Safari performant mode detection and budgets', () => {
         search: '?world=doug-cassette-station&profile=desktop',
       }).isIPhone,
     ).toBe(false);
+  });
+});
+
+describe('multi-story stairs, solid interior walls, Sims AI engine, and Block 32 polygon warp', () => {
+  it('supports climbing NW exterior stairs smoothly to 2F Deckard Loft and 3F Pirate Roof while keeping ground level clear underneath', () => {
+    // Ground level under Deckard's 2F Loft remains at 0.14m when walking on Floor 1
+    expect(stationHeight(-10.2, -11.4, 0.14)).toBeCloseTo(0.14, 3);
+    // Climbing NW stair ramp smoothly from X=-6.5 -> landing X=-13.8
+    let curY = 0.14;
+    for (let x = -6.5; x >= -13.8; x -= 0.45) {
+      curY = stationHeight(x, -6.8, curY);
+    }
+    curY = stationHeight(-13.8, -6.8, curY);
+    expect(curY).toBeCloseTo(FLOOR_2_Y, 2);
+    // Standing inside Deckard's 2nd-Floor Loft holds steady at FLOOR_2_Y
+    expect(stationHeight(-10.2, -11.4, curY)).toBeCloseTo(FLOOR_2_Y, 3);
+    // Climbing 2F -> 3F West catwalk stair ramp up to Rooftop Broadcast Deck
+    for (let z = -14.6; z <= -9.2; z += 0.4) {
+      curY = stationHeight(-14.8, z, curY);
+    }
+    curY = stationHeight(-14.8, -9.2, curY);
+    expect(curY).toBeCloseTo(FLOOR_3_Y, 2);
+    expect(stationHeight(-10.2, -11.4, curY)).toBeCloseTo(FLOOR_3_Y, 3);
+  });
+
+  it('keeps players inside multi-floor room walls while letting them walk cleanly through open doorways', () => {
+    const boxes: SolidBox[] = [];
+    addRoomWallColliders(boxes, {
+      minX: -14.3,
+      maxX: -6.1,
+      minZ: -15.2,
+      maxZ: -7.6,
+      minY: FLOOR_2_Y,
+      maxY: FLOOR_2_Y + 4.0,
+      thickness: 0.25,
+      doors: [{ side: 'west', center: -11.4, width: 2.3 }],
+    });
+    const col = createStationCollider(boxes, []);
+    // Walking through open West doorway at Z=-11.4 on Floor 2 passes unobstructed
+    const [dx, dz] = col.move([-14.8, FLOOR_2_Y, -11.4], [-14.0, FLOOR_2_Y, -11.4], 0.35, 1.8);
+    expect(dx).toBeCloseTo(-14.0, 2);
+    expect(dz).toBeCloseTo(-11.4, 2);
+    // Walking into solid East wall on Floor 2 pushes player back inside
+    const [wx] = col.move([-6.8, FLOOR_2_Y, -11.4], [-6.15, FLOOR_2_Y, -11.4], 0.35, 1.8);
+    expect(wx).toBeLessThan(-6.5);
+    // On Ground Floor (Y=0.14), the Floor 2 walls do NOT block ground movement
+    const [gx] = col.move([-6.8, 0.14, -11.4], [-6.15, 0.14, -11.4], 0.35, 1.8);
+    expect(gx).toBeCloseTo(-6.15, 2);
+  });
+
+  it('dematerializes players approaching Block 32 and teleports them back to Sector 9 crosswalk while keeping portals unobstructed', () => {
+    // Portals along X=0 remain completely clear of boundary dematerialization!
+    expect(computePlayerBoundaryFactor(0, ENTRANCE_Z).shouldTeleport).toBe(false);
+    expect(computePlayerBoundaryFactor(0, EXIT_Z).shouldTeleport).toBe(false);
+    expect(computePlayerBoundaryFactor(26, 0).dematerialize01).toBeGreaterThan(0.3);
+
+    let warped = false;
+    const col = createStationCollider([], [], {
+      onBoundaryTeleport: () => { warped = true; },
+    });
+    const [rx, rz] = col.move([29.5, 0, 0], [BOUNDARY_TELEPORT_X + 0.5, 0, 0], 0.35, 1.8);
+    expect(warped).toBe(true);
+    expect(rx).toBe(BOUNDARY_RESPAWN_POS[0]);
+    expect(rz).toBe(BOUNDARY_RESPAWN_POS[1]);
+  });
+
+  it('runs autonomous Sims motives, pairs nearby residents for overheard chatter, and adapts dialogue to narrative events', () => {
+    const engine = new Sector9SimsEngine();
+    const a = engine.registerSim({ id: 'a', name: 'Kiko', speciesLabel: 'Kitsune Sim', startAnchorId: 'noodle-east', social: 40 });
+    const b = engine.registerSim({ id: 'b', name: 'Vex', speciesLabel: 'Future-Punk Sim', startAnchorId: 'noodle-south', social: 40 });
+    const snap = sampleWorldCycle(40);
+    const trolley = createTrolleyState(14);
+    engine.update(0.1, 1.0, snap, trolley);
+    expect(a.chatPartnerId).toBe('b');
+    expect(b.chatPartnerId).toBe('a');
+    expect(engine.activeChatter?.line).toContain('Kiko');
+
+    const line = buildReactiveSimLine(
+      a,
+      snap,
+      { orderedNoodles: false, visitedLoft: false, pulsedRooftopSignal: true, teleportedFromBoundary: false, secretsFound: 2 },
+      ['Fallback line'],
+      0,
+    );
+    expect(line).toContain('pirate transmitter');
   });
 });

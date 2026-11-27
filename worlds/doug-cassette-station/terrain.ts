@@ -8,9 +8,23 @@ export const EXIT_Z = -36.25;
  * - Main Player Pedestrian Avenue / Crosswalk runs North-South along Z (X in [-4.5, +4.5]), level at Y = 0.
  * - Perpendicular Neo-Tokyo Vehicle Boulevard & Sunken Trolley Rails run East-West along X (Z in [-5.8, +5.8]), level at Y = 0.
  * - Raised Neo-Tokyo Sidewalks (+0.14 m) occupy the four corner quadrants outside both corridors!
+ * - Multi-Story Walkable Floors:
+ *   - Floor 2 (Y = 4.40 m): NW "Deckard's Rain Loft" + West Catwalk & NE "Bio-Hybrid Synth Arcade Lounge"
+ *   - Floor 3 (Y = 8.60 m): NW "Sky-Static Pirate Broadcast Deck & Rooftop Overlook"
  */
 export const PEDESTRIAN_HALF_WIDTH = 4.5;
 export const CROSS_ROAD_HALF_WIDTH = 5.8;
+
+/** Floor heights for walkable multi-story buildings */
+export const FLOOR_2_Y = 4.4;
+export const FLOOR_3_Y = 8.6;
+
+/** Block 32 Polygon Dematerialization Boundary (East-West boulevard edges; N-S portals remain clear!) */
+export const BOUNDARY_WARN_X = 22.0;
+export const BOUNDARY_TELEPORT_X = 30.2;
+export const BOUNDARY_WARN_Z_OFFROAD = 31.0;
+export const BOUNDARY_TELEPORT_Z_OFFROAD = 39.5;
+export const BOUNDARY_RESPAWN_POS: readonly [number, number] = [0, 6.2];
 
 /** Perpendicular East-West traffic & trolley lanes (all perpendicular to the player's Z path!). */
 export const TROLLEY_TRACK_Z = -3.2;
@@ -18,19 +32,20 @@ export const SCOOTER_LANE_WEST_Z = 0.5;   // cruising East -> West (-X)
 export const SCOOTER_LANE_EAST_Z = 3.5;   // cruising West -> East (+X)
 
 /** Four Iconic Street-Corner Shops + NE Bus Stop framing the perpendicular boulevard! */
-export const NOODLE_BAR_POS = { x: -10.2, z: -11.4 } as const;  // NW corner (faces right out toward player & crosswalk!)
-export const OPTICS_SHOP_POS = { x: 10.6, z: -14.8 } as const;  // NE corner behind bus stop
-export const BUS_STOP_POS = { x: 7.4, z: -7.5 } as const;       // NE curb right beside the East-West trolley tracks!
-export const ANALOG_SHOP_POS = { x: -10.2, z: 12.2 } as const;  // SW corner
-export const CONBINI_POS = { x: 10.2, z: 12.2 } as const;       // SE corner
+export const NOODLE_BAR_POS = { x: -10.2, z: -11.4 } as const;  // NW corner (Ground) + 2F Loft + 3F Rooftop
+export const OPTICS_SHOP_POS = { x: 10.6, z: -14.8 } as const;  // NE corner (Walkable Clinic + 2F Synth Arcade)
+export const BUS_STOP_POS = { x: 7.4, z: -7.5 } as const;       // NE curb right beside the East-West trolley tracks
+export const ANALOG_SHOP_POS = { x: -10.2, z: 12.2 } as const;  // SW corner (Walkable CRT & Cassette Shop)
+export const CONBINI_POS = { x: 10.2, z: 12.2 } as const;       // SE corner (Walkable Gekko Mart 24H)
 
-/** 5 Hidden Blade Runner / Neo-Tokyo Easter Eggs around the 4 street corners. */
+/** 7 Hidden Blade Runner / Neo-Tokyo Secrets (5 street-level + 2 upstairs in Deckard's Loft & 3F Rooftop!) */
 export const EASTER_EGGS: ReadonlyArray<{
   id: string;
   name: string;
   location: string;
   lore: string;
   x: number;
+  y: number;
   z: number;
   color: string;
 }> = [
@@ -40,25 +55,28 @@ export const EASTER_EGGS: ReadonlyArray<{
     location: 'by the White Dragon Noodle counter',
     lore: '"Too bad she won\'t live... but then again, who does?"',
     x: -6.4,
-    z: -7.6,
+    y: 0.14,
+    z: -7.9,
     color: '#e2e8f0',
   },
   {
     id: 'dead-channel-tape',
     name: 'Cassette: DEAD CHANNEL 88',
-    location: 'behind Analog Ghost\'s CRT shrine',
+    location: 'inside Analog Ghost\'s CRT shrine',
     lore: 'Labelled: "When the rain parts, look up. The sky is tuned to a dead channel."',
-    x: -6.8,
-    z: 15.2,
+    x: -10.6,
+    y: 0.14,
+    z: 12.6,
     color: '#22d3ee',
   },
   {
     id: 'ocular-scanner',
     name: 'Voight-Class Iris Scanner',
-    location: 'outside Kuro\'s Bio-Mod Clinic',
+    location: 'inside Kuro\'s Bio-Mod Clinic',
     lore: 'Frozen screen reads: "BASELINE: TORTOISE IN DESERT — EMOTIONAL RESPONSE DETECTED."',
-    x: 7.0,
-    z: -12.4,
+    x: 10.8,
+    y: 0.14,
+    z: -14.8,
     color: '#34d399',
   },
   {
@@ -66,18 +84,122 @@ export const EASTER_EGGS: ReadonlyArray<{
     name: 'Trolley Pass #404',
     location: 'on the Sector 9 Tram Stop bench',
     lore: 'Stamped: "DESTINATION: BEYOND BLOCK 32 — PASSENGERS DISSOLVE INTO POLYGONS."',
-    x: 9.8,
-    z: -7.4,
+    x: 9.4,
+    y: 0.14,
+    z: -7.5,
     color: '#f472b6',
   },
   {
     id: 'mochi-x',
     name: 'Stray Bio-Cat Mochi-X',
-    location: 'sheltering under Gekko Mart\'s awning',
+    location: 'inside Gekko Mart 24H Conbini',
     lore: 'Its tiny glowing ear-tag blinks: "PROPERTY OF NO ONE • 9 LIVES LEFT."',
-    x: 6.8,
-    z: 15.6,
+    x: 10.5,
+    y: 0.14,
+    z: 13.8,
     color: '#fbbf24',
+  },
+  {
+    id: 'esper-case-2049',
+    name: 'Esper Case File #2049',
+    location: 'in Deckard\'s 2nd-Floor Rain Loft',
+    lore: 'Zoomed street photo proves every resident in Sector 9 shares one recurring memory loop.',
+    x: -10.2,
+    y: FLOOR_2_Y,
+    z: -12.6,
+    color: '#38bdf8',
+  },
+  {
+    id: 'pirate-signal-log',
+    name: 'Pirate Signal Log #09',
+    location: 'on the 3rd-Floor Rooftop Broadcast Deck',
+    lore: '"Transmitting at 88.4 MHz into the static sky — someone outside the simulation answered."',
+    x: -10.2,
+    y: FLOOR_3_Y,
+    z: -11.4,
+    color: '#fb7185',
+  },
+];
+
+export interface WalkableDeck {
+  minX: number;
+  maxX: number;
+  minZ: number;
+  maxZ: number;
+  topY: number;
+}
+
+export interface StairRamp {
+  minX: number;
+  maxX: number;
+  minZ: number;
+  maxZ: number;
+  axis: 'x' | 'z';
+  startCoord: number;
+  endCoord: number;
+  startY: number;
+  endY: number;
+}
+
+/**
+ * Stacked 2nd & 3rd Floor Walkable Slabs:
+ * Only engage when player's feet (`fromY`) are near or above the slab (within 1.05 m below),
+ * so players walk cleanly underneath at ground level AND climb seamlessly up the stairs!
+ */
+export const WALKABLE_DECKS: ReadonlyArray<WalkableDeck> = [
+  // NW 2nd Floor: Deckard's Rain Loft interior + West fire-escape landing catwalk
+  { minX: -15.4, maxX: -6.1, minZ: -15.2, maxZ: -7.55, topY: FLOOR_2_Y },
+  // NW 2nd Floor top stair landing (South-West corner)
+  { minX: -15.4, maxX: -13.6, minZ: -7.65, maxZ: -6.15, topY: FLOOR_2_Y },
+  // NW 3rd Floor: Sky-Static Pirate Broadcast Rooftop Overlook
+  { minX: -14.4, maxX: -6.1, minZ: -15.2, maxZ: -7.55, topY: FLOOR_3_Y },
+  // NW 3rd Floor top stair landing (West-North catwalk entry)
+  { minX: -15.4, maxX: -14.2, minZ: -9.4, maxZ: -7.55, topY: FLOOR_3_Y },
+  // NE 2nd Floor: Bio-Hybrid Synth Arcade & Vinyl Lounge + East stair landing
+  { minX: 7.4, maxX: 14.8, minZ: -18.4, maxZ: -11.1, topY: FLOOR_2_Y },
+  // NE 2nd Floor top stair landing
+  { minX: 13.2, maxX: 14.8, minZ: -11.2, maxZ: -9.55, topY: FLOOR_2_Y },
+];
+
+/**
+ * Walkable Multi-Story Staircase Ramps (smooth continuous elevation matching visual steel treads):
+ * 1. NW Exterior Stair (Ground 0.14 -> 2F 4.40) along South wall of White Dragon Noodle Bar
+ * 2. NW Upper Stair (2F 4.40 -> 3F 8.60) along West catwalk up to Rooftop Broadcast Deck
+ * 3. NE Exterior Stair (Ground 0.14 -> 2F 4.40) beside Kuro's Clinic up to 2F Synth Arcade Lounge
+ */
+export const STAIR_RAMPS: ReadonlyArray<StairRamp> = [
+  {
+    minX: -13.8,
+    maxX: -6.3,
+    minZ: -7.55,
+    maxZ: -6.15,
+    axis: 'x',
+    startCoord: -6.5,
+    endCoord: -13.6,
+    startY: 0.14,
+    endY: FLOOR_2_Y,
+  },
+  {
+    minX: -15.4,
+    maxX: -14.2,
+    minZ: -14.8,
+    maxZ: -9.2,
+    axis: 'z',
+    startCoord: -14.6,
+    endCoord: -9.4,
+    startY: FLOOR_2_Y,
+    endY: FLOOR_3_Y,
+  },
+  {
+    minX: 7.5,
+    maxX: 13.4,
+    minZ: -11.1,
+    maxZ: -9.6,
+    axis: 'x',
+    startCoord: 7.7,
+    endCoord: 13.2,
+    startY: 0.14,
+    endY: FLOOR_2_Y,
   },
 ];
 
@@ -86,13 +208,8 @@ function smoothstep(e0: number, e1: number, x: number): number {
   return t * t * (3 - 2 * t);
 }
 
-/**
- * Walkable street height:
- * - Strictly Y = 0 across the entire North-South pedestrian corridor, both portals (|z| > 26),
- *   AND the entire perpendicular East-West boulevard (|z| <= CROSS_ROAD_HALF_WIDTH).
- * - Smooth 0.14 m curb step up onto the 4 raised corner sidewalks in the quadrants!
- */
-export function stationHeight(x: number, z: number): number {
+/** Ground-only height (strictly Y = 0 on N-S portal avenue & E-W boulevard, +0.14 m on corner sidewalks). */
+export function groundHeight(x: number, z: number): number {
   if (Math.abs(z) > 26.5) return 0;
   const ax = Math.abs(x);
   const az = Math.abs(z);
@@ -101,11 +218,48 @@ export function stationHeight(x: number, z: number): number {
   return 0.14 * outX * outZ;
 }
 
+/**
+ * Stacked Multi-Story Walkable Surface Height (`TerrainHeight` compatible!):
+ * - When `fromY` is omitted (street queries, portal checks, NPC ground placement), returns `groundHeight(x, z)`.
+ * - When `fromY` is provided by `AvatarController`, evaluates ground + walkable stair ramps + 2F/3F slabs
+ *   so players walk smoothly underneath ceilings on Ground Floor AND climb stairs up to Floor 2 & Floor 3!
+ */
+export function stationHeight(x: number, z: number, fromY?: number): number {
+  const base = groundHeight(x, z);
+  if (fromY === undefined) return base;
+
+  let best = base;
+  const reachY = fromY + 0.92;
+
+  for (const s of STAIR_RAMPS) {
+    if (x >= s.minX && x <= s.maxX && z >= s.minZ && z <= s.maxZ) {
+      const coord = s.axis === 'x' ? x : z;
+      const t = Math.max(0, Math.min(1, (coord - s.startCoord) / (s.endCoord - s.startCoord)));
+      const sy = s.startY + (s.endY - s.startY) * t;
+      if (sy <= reachY && sy > best) {
+        best = sy;
+      }
+    }
+  }
+
+  for (const d of WALKABLE_DECKS) {
+    if (x >= d.minX && x <= d.maxX && z >= d.minZ && z <= d.maxZ) {
+      if (d.topY <= reachY && d.topY > best) {
+        best = d.topY;
+      }
+    }
+  }
+
+  return best;
+}
+
 export interface SolidBox {
   minX: number;
   maxX: number;
   minZ: number;
   maxZ: number;
+  /** Optional lower Y bound (defaults to -1 so ground obstacles block from floor up). */
+  minY?: number;
   maxY: number;
 }
 
@@ -113,56 +267,176 @@ export interface SolidCylinder {
   x: number;
   z: number;
   radius: number;
+  minY?: number;
   maxY: number;
 }
 
-export function createStationCollider(boxes: SolidBox[], cylinders: SolidCylinder[]): RoomCollider {
-  return {
-    move(_from: Readonly<Vec3Tuple>, to: Readonly<Vec3Tuple>, radius: number, _height: number): [number, number] {
-      let x = to[0];
-      let z = to[2];
-      const feetY = to[1];
+export interface DoorSpec {
+  side: 'north' | 'south' | 'east' | 'west';
+  /** Center coordinate along the wall's axis (Z for east/west walls, X for north/south walls). */
+  center: number;
+  /** Clear walkable doorway width in meters. */
+  width: number;
+}
 
-      for (let pass = 0; pass < 2; pass++) {
-        for (const c of cylinders) {
-          if (feetY >= c.maxY) continue;
-          const dx = x - c.x;
-          const dz = z - c.z;
-          const minD = c.radius + radius;
-          const dSq = dx * dx + dz * dz;
-          if (dSq < minD * minD) {
-            const d = Math.sqrt(dSq);
-            if (d > 1e-4) {
-              x = c.x + (dx / d) * minD;
-              z = c.z + (dz / d) * minD;
-            } else {
-              x = c.x + minD;
+/**
+ * Generates solid perimeter wall collision boxes around a walkable room interior
+ * with one or more open doorways so the player can walk cleanly inside and stay inside walls!
+ */
+export function addRoomWallColliders(
+  boxes: SolidBox[],
+  spec: {
+    minX: number;
+    maxX: number;
+    minZ: number;
+    maxZ: number;
+    minY: number;
+    maxY: number;
+    thickness?: number;
+    doors?: DoorSpec[];
+  },
+): void {
+  const t = spec.thickness ?? 0.24;
+  const doors = spec.doors ?? [];
+
+  const pushWallSpan = (
+    side: DoorSpec['side'],
+    fixedMin: number,
+    fixedMax: number,
+    spanMin: number,
+    spanMax: number,
+  ) => {
+    const sideDoors = doors
+      .filter(d => d.side === side)
+      .sort((a, b) => a.center - b.center);
+    let cursor = spanMin;
+    for (const d of sideDoors) {
+      const gapMin = Math.max(spanMin, d.center - d.width * 0.5);
+      const gapMax = Math.min(spanMax, d.center + d.width * 0.5);
+      if (gapMin > cursor + 0.08) {
+        if (side === 'north' || side === 'south') {
+          boxes.push({ minX: cursor, maxX: gapMin, minZ: fixedMin, maxZ: fixedMax, minY: spec.minY, maxY: spec.maxY });
+        } else {
+          boxes.push({ minX: fixedMin, maxX: fixedMax, minZ: cursor, maxZ: gapMin, minY: spec.minY, maxY: spec.maxY });
+        }
+      }
+      cursor = Math.max(cursor, gapMax);
+    }
+    if (spanMax > cursor + 0.08) {
+      if (side === 'north' || side === 'south') {
+        boxes.push({ minX: cursor, maxX: spanMax, minZ: fixedMin, maxZ: fixedMax, minY: spec.minY, maxY: spec.maxY });
+      } else {
+        boxes.push({ minX: fixedMin, maxX: fixedMax, minZ: cursor, maxZ: spanMax, minY: spec.minY, maxY: spec.maxY });
+      }
+    }
+  };
+
+  pushWallSpan('north', spec.minZ, spec.minZ + t, spec.minX, spec.maxX);
+  pushWallSpan('south', spec.maxZ - t, spec.maxZ, spec.minX, spec.maxX);
+  pushWallSpan('west', spec.minX, spec.minX + t, spec.minZ, spec.maxZ);
+  pushWallSpan('east', spec.maxX - t, spec.maxX, spec.minZ, spec.maxZ);
+}
+
+/**
+ * Computes player polygon-dematerialization intensity (`0..1`) as they approach
+ * the Block 32 outer simulation boundary (keeping the N-S portal avenue clear!).
+ */
+export function computePlayerBoundaryFactor(x: number, z: number): {
+  dematerialize01: number;
+  shouldTeleport: boolean;
+} {
+  const ax = Math.abs(x);
+  const az = Math.abs(z);
+  const onPortalAvenue = ax <= PEDESTRIAN_HALF_WIDTH + 1.5;
+
+  const fx = Math.max(0, Math.min(1, (ax - BOUNDARY_WARN_X) / (BOUNDARY_TELEPORT_X - BOUNDARY_WARN_X)));
+  const fz = onPortalAvenue
+    ? 0
+    : Math.max(0, Math.min(1, (az - BOUNDARY_WARN_Z_OFFROAD) / (BOUNDARY_TELEPORT_Z_OFFROAD - BOUNDARY_WARN_Z_OFFROAD)));
+
+  const dematerialize01 = Math.max(fx, fz);
+  const shouldTeleport = ax >= BOUNDARY_TELEPORT_X || (!onPortalAvenue && az >= BOUNDARY_TELEPORT_Z_OFFROAD);
+  return { dematerialize01, shouldTeleport };
+}
+
+export interface StationColliderOptions {
+  onBoundaryTeleport?: () => void;
+}
+
+export function createStationCollider(
+  boxes: SolidBox[],
+  cylinders: SolidCylinder[],
+  options: StationColliderOptions = {},
+): RoomCollider {
+  return {
+    move(from: Readonly<Vec3Tuple>, to: Readonly<Vec3Tuple>, radius: number, height: number): [number, number] {
+      const feetY = to[1];
+      const headY = feetY + height;
+
+      // Block 32 Simulation Boundary: dematerialize into polygons and warp back to Sector 9 crosswalk!
+      const boundary = computePlayerBoundaryFactor(to[0], to[2]);
+      if (boundary.shouldTeleport) {
+        options.onBoundaryTeleport?.();
+        return [BOUNDARY_RESPAWN_POS[0], BOUNDARY_RESPAWN_POS[1]];
+      }
+
+      // Swept sub-stepping (max 0.12m per substep) prevents sprinting players from ever tunneling through thin interior walls!
+      const totalDx = to[0] - from[0];
+      const totalDz = to[2] - from[2];
+      const totalDist = Math.hypot(totalDx, totalDz);
+      const substeps = Math.max(1, Math.min(8, Math.ceil(totalDist / 0.12)));
+
+      let x = from[0];
+      let z = from[2];
+      const stepDx = totalDx / substeps;
+      const stepDz = totalDz / substeps;
+
+      for (let s = 0; s < substeps; s++) {
+        x += stepDx;
+        z += stepDz;
+        for (let pass = 0; pass < 2; pass++) {
+          for (const c of cylinders) {
+            const cMinY = c.minY ?? -1;
+            if (feetY >= c.maxY - 0.12 || headY <= cMinY + 0.08) continue;
+            const dx = x - c.x;
+            const dz = z - c.z;
+            const minD = c.radius + radius;
+            const dSq = dx * dx + dz * dz;
+            if (dSq < minD * minD) {
+              const d = Math.sqrt(dSq);
+              if (d > 1e-4) {
+                x = c.x + (dx / d) * minD;
+                z = c.z + (dz / d) * minD;
+              } else {
+                x = c.x + minD;
+              }
             }
           }
-        }
-        for (const b of boxes) {
-          if (feetY >= b.maxY) continue;
-          const cx = Math.max(b.minX, Math.min(b.maxX, x));
-          const cz = Math.max(b.minZ, Math.min(b.maxZ, z));
-          const dx = x - cx;
-          const dz = z - cz;
-          const dSq = dx * dx + dz * dz;
-          if (dSq < radius * radius) {
-            const d = Math.sqrt(dSq);
-            if (d > 1e-4) {
-              const push = radius - d;
-              x += (dx / d) * push;
-              z += (dz / d) * push;
-            } else {
-              const left = x - b.minX;
-              const right = b.maxX - x;
-              const top = z - b.minZ;
-              const bottom = b.maxZ - z;
-              const m = Math.min(left, right, top, bottom);
-              if (m === left) x = b.minX - radius;
-              else if (m === right) x = b.maxX + radius;
-              else if (m === top) z = b.minZ - radius;
-              else z = b.maxZ + radius;
+          for (const b of boxes) {
+            const bMinY = b.minY ?? -1;
+            if (feetY >= b.maxY - 0.12 || headY <= bMinY + 0.08) continue;
+            const cx = Math.max(b.minX, Math.min(b.maxX, x));
+            const cz = Math.max(b.minZ, Math.min(b.maxZ, z));
+            const dx = x - cx;
+            const dz = z - cz;
+            const dSq = dx * dx + dz * dz;
+            if (dSq < radius * radius) {
+              const d = Math.sqrt(dSq);
+              if (d > 1e-4) {
+                const push = radius - d;
+                x += (dx / d) * push;
+                z += (dz / d) * push;
+              } else {
+                const left = x - b.minX;
+                const right = b.maxX - x;
+                const top = z - b.minZ;
+                const bottom = b.maxZ - z;
+                const m = Math.min(left, right, top, bottom);
+                if (m === left) x = b.minX - radius;
+                else if (m === right) x = b.maxX + radius;
+                else if (m === top) z = b.minZ - radius;
+                else z = b.maxZ + radius;
+              }
             }
           }
         }
