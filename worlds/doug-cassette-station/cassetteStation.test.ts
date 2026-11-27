@@ -22,6 +22,7 @@ import {
   stepTrolley,
   trolleyStatusLabel,
 } from './worldState';
+import { DESKTOP_ROOM_PROFILE, IPHONE_ROOM_PROFILE, detectIPhoneMode } from './iphoneMode';
 
 describe('Sector 9 Rain Corner perpendicular intersection & portal contract', () => {
   it('keeps entrance and exit portals completely flat at Y = 0', () => {
@@ -142,5 +143,51 @@ describe('polygon-mesh distance dissolve and perpendicular Electro-Punk Trolley'
     expect(boarded).toBe(true);
     expect(trolley.phase).toBe('DEPARTING');
     expect(TROLLEY_BOARDING_SECONDS).toBeGreaterThan(5);
+  });
+});
+
+describe('iPhone 17e Safari performant mode detection and budgets', () => {
+  it('auto-detects iPhone Safari user agents and selects the lighter iPhone performance budget + touch controls', () => {
+    const iphone = detectIPhoneMode({
+      userAgent:
+        'Mozilla/5.0 (iPhone; CPU iPhone OS 18_6 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.6 Mobile/15E148 Safari/604.1',
+      platform: 'iPhone',
+      maxTouchPoints: 5,
+      coarsePointer: true,
+      innerWidth: 390,
+      innerHeight: 844,
+    });
+    expect(iphone).toBe(IPHONE_ROOM_PROFILE);
+    expect(iphone.isIPhone).toBe(true);
+    expect(iphone.enableTouchControls).toBe(true);
+    expect(iphone.rainCount).toBeLessThan(DESKTOP_ROOM_PROFILE.rainCount);
+    expect(iphone.towerCount).toBeLessThan(DESKTOP_ROOM_PROFILE.towerCount);
+    expect(iphone.pointLightCount).toBeLessThan(DESKTOP_ROOM_PROFILE.pointLightCount);
+    expect(iphone.strollerCount).toBeLessThan(DESKTOP_ROOM_PROFILE.strollerCount);
+    expect(iphone.scooterCount).toBeLessThan(DESKTOP_ROOM_PROFILE.scooterCount);
+    expect(iphone.signScale).toBeLessThan(DESKTOP_ROOM_PROFILE.signScale);
+  });
+
+  it('supports URL query overrides (?profile=iphone, ?iphone=1, ?profile=desktop) and defaults desktop to high fidelity', () => {
+    const desktop = detectIPhoneMode({
+      userAgent: 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 Chrome/131.0.0.0 Safari/537.36',
+      platform: 'MacIntel',
+      maxTouchPoints: 0,
+      coarsePointer: false,
+      innerWidth: 1440,
+      innerHeight: 900,
+    });
+    expect(desktop).toBe(DESKTOP_ROOM_PROFILE);
+    expect(desktop.isIPhone).toBe(false);
+    expect(desktop.enableTouchControls).toBe(false);
+
+    expect(detectIPhoneMode({ search: '?world=doug-cassette-station&profile=iphone' }).isIPhone).toBe(true);
+    expect(detectIPhoneMode({ search: '?world=doug-cassette-station&iphone=1' }).isIPhone).toBe(true);
+    expect(
+      detectIPhoneMode({
+        userAgent: 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_6 like Mac OS X) Mobile/15E148 Safari/604.1',
+        search: '?world=doug-cassette-station&profile=desktop',
+      }).isIPhone,
+    ).toBe(false);
   });
 });

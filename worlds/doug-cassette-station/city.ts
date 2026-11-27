@@ -16,6 +16,7 @@ import {
 } from './terrain';
 import { createHoloRibbonMaterial } from './shaders';
 import type { DissolveFactors, ShopId } from './worldState';
+import { DESKTOP_ROOM_PROFILE, type IPhonePerformanceProfile } from './iphoneMode';
 
 import noodleBarUrl from './assets/white_dragon_noodle_bar.glb?url';
 import towerUrl from './assets/neo_tokyo_tower.glb?url';
@@ -87,21 +88,26 @@ export function createResourceBag(): ResourceBag {
  * so every metallic chrome counter, wet vinyl trenchcoat, beveled steel building,
  * scooter fairing, and trolley hull catches realistic warm-amber & cyan nighttime reflections!
  */
-export function createNeonRainEnvTexture(): THREE.CanvasTexture {
+export function createNeonRainEnvTexture(
+  perf: IPhonePerformanceProfile = DESKTOP_ROOM_PROFILE,
+): THREE.CanvasTexture {
+  const [ew, eh] = perf.envMapSize;
+  const sx = ew / 512;
+  const sy = eh / 256;
   const canvas = document.createElement('canvas');
-  canvas.width = 512;
-  canvas.height = 256;
+  canvas.width = ew;
+  canvas.height = eh;
   const ctx = canvas.getContext('2d');
   if (ctx) {
     // Moody blue-violet wet night sky gradient down to warm neon-lit wet street bounce
-    const grad = ctx.createLinearGradient(0, 0, 0, 256);
+    const grad = ctx.createLinearGradient(0, 0, 0, eh);
     grad.addColorStop(0.0, '#101528');
     grad.addColorStop(0.35, '#1d223f');
     grad.addColorStop(0.5, '#3b243c');
     grad.addColorStop(0.62, '#1f293d');
     grad.addColorStop(1.0, '#0c101a');
     ctx.fillStyle = grad;
-    ctx.fillRect(0, 0, 512, 256);
+    ctx.fillRect(0, 0, ew, eh);
 
     // Bright specular neon reflection strips (warm noodle amber, crimson, electric cyan, soft magenta)
     const strips: Array<[number, number, number, number, string]> = [
@@ -115,8 +121,8 @@ export function createNeonRainEnvTexture(): THREE.CanvasTexture {
     ];
     for (const [x, y, w, h, col] of strips) {
       ctx.fillStyle = col;
-      ctx.filter = 'blur(10px)';
-      ctx.fillRect(x, y, w, h);
+      ctx.filter = `blur(${Math.max(4, Math.round(10 * sx))}px)`;
+      ctx.fillRect(x * sx, y * sy, w * sx, h * sy);
     }
     ctx.filter = 'none';
   }
@@ -333,12 +339,31 @@ export async function buildNeoTokyoCorner(
   res: ResourceBag,
   assets: BlenderAssetPack,
   streetMat: THREE.MeshBasicNodeMaterial,
+  perf: IPhonePerformanceProfile = DESKTOP_ROOM_PROFILE,
 ): Promise<CityBuildResult> {
   const rand = seededRandom(204911);
   const solids: { boxes: SolidBox[]; cylinders: SolidCylinder[] } = { boxes: [], cylinders: [] };
 
+  // Resolution-scaled neon sign helper so iPhone Safari saves 75% CanvasTexture VRAM while staying razor-sharp
+  const createScaledSign = (
+    w: number,
+    h: number,
+    bg: string,
+    border: string,
+    lines: Array<{ text: string; color: string; size: number; y: number }>,
+  ) => {
+    const s = perf.signScale;
+    return createNeonSign(
+      Math.max(64, Math.round(w * s)),
+      Math.max(64, Math.round(h * s)),
+      bg,
+      border,
+      lines.map(l => ({ ...l, size: Math.max(10, Math.round(l.size * s)), y: Math.round(l.y * s) })),
+    );
+  };
+
   // 1. Wet Perpendicular Intersection & Raised Corner Sidewalks
-  const floorGeo = res.geo(new THREE.PlaneGeometry(118, 118, 108, 108));
+  const floorGeo = res.geo(new THREE.PlaneGeometry(118, 118, perf.floorSegments, perf.floorSegments));
   floorGeo.rotateX(-Math.PI / 2);
   const fPos = floorGeo.getAttribute('position') as THREE.BufferAttribute;
   for (let i = 0; i < fPos.count; i++) {
@@ -349,18 +374,21 @@ export async function buildNeoTokyoCorner(
   floorMesh.name = 'neo-tokyo-intersection';
   root.add(floorMesh);
 
-  // Moody Local Blade Runner PointLights bathing wet metal, leather stools, concrete, and NPCs!
-  const noodleWarmLight = new THREE.PointLight('#ff9e4a', 18, 20, 1.5);
+  // Moody Local Blade Runner PointLights (2 hero pools on iPhone, 5 full pools on Desktop)
+  const noodleWarmLight = new THREE.PointLight('#ff9e4a', perf.isIPhone ? 20 : 18, 20, 1.5);
   noodleWarmLight.position.set(NOODLE_BAR_POS.x + 2.4, 2.7, NOODLE_BAR_POS.z);
-  const opticsCyanLight = new THREE.PointLight('#22d3ee', 12, 18, 1.5);
-  opticsCyanLight.position.set(BUS_STOP_POS.x, 2.8, BUS_STOP_POS.z + 1.2);
-  const analogPinkLight = new THREE.PointLight('#f472b6', 11, 16, 1.5);
-  analogPinkLight.position.set(ANALOG_SHOP_POS.x + 2.5, 2.6, ANALOG_SHOP_POS.z);
-  const conbiniGoldLight = new THREE.PointLight('#fde047', 12, 17, 1.5);
-  conbiniGoldLight.position.set(CONBINI_POS.x - 2.4, 2.7, CONBINI_POS.z);
-  const crosswalkSodium = new THREE.PointLight('#ffcf96', 14, 24, 1.4);
+  const crosswalkSodium = new THREE.PointLight('#ffcf96', perf.isIPhone ? 16 : 14, 24, 1.4);
   crosswalkSodium.position.set(0, 6.2, 0);
-  root.add(noodleWarmLight, opticsCyanLight, analogPinkLight, conbiniGoldLight, crosswalkSodium);
+  root.add(noodleWarmLight, crosswalkSodium);
+  if (perf.pointLightCount >= 5) {
+    const opticsCyanLight = new THREE.PointLight('#22d3ee', 12, 18, 1.5);
+    opticsCyanLight.position.set(BUS_STOP_POS.x, 2.8, BUS_STOP_POS.z + 1.2);
+    const analogPinkLight = new THREE.PointLight('#f472b6', 11, 16, 1.5);
+    analogPinkLight.position.set(ANALOG_SHOP_POS.x + 2.5, 2.6, ANALOG_SHOP_POS.z);
+    const conbiniGoldLight = new THREE.PointLight('#fde047', 12, 17, 1.5);
+    conbiniGoldLight.position.set(CONBINI_POS.x - 2.4, 2.7, CONBINI_POS.z);
+    root.add(opticsCyanLight, analogPinkLight, conbiniGoldLight);
+  }
 
   const darkSteelMat = res.mat(new THREE.MeshStandardMaterial({ color: '#1b2232', roughness: 0.36, metalness: 0.78, envMapIntensity: 1.4 }));
   const concreteMat = res.mat(new THREE.MeshStandardMaterial({ color: '#222838', roughness: 0.78, envMapIntensity: 1.1 }));
@@ -378,13 +406,14 @@ export async function buildNeoTokyoCorner(
   const emeraldNeonMat = res.mat(new THREE.MeshStandardMaterial({ color: '#a7f3d0', emissive: '#10b981', emissiveIntensity: 2.0 }));
 
   const steamPuffs: CityBuildResult['steamPuffs'] = [];
-  const steamGeo = res.geo(new THREE.SphereGeometry(0.13, 8, 6));
+  const steamGeo = res.geo(new THREE.SphereGeometry(0.13, perf.isIPhone ? 6 : 8, perf.isIPhone ? 5 : 6));
   const steamMat = res.mat(new THREE.MeshBasicMaterial({ color: '#f1f5f9', transparent: true, opacity: 0.24, depthWrite: false }));
   const addSteamEmitter = (parent: THREE.Object3D, bx: number, by: number, bz: number, count = 4, speed = 0.55) => {
-    for (let i = 0; i < count; i++) {
+    const scaledCount = Math.max(1, Math.round(count * perf.steamScale));
+    for (let i = 0; i < scaledCount; i++) {
       const m = new THREE.Mesh(steamGeo, steamMat);
       parent.add(m);
-      steamPuffs.push({ mesh: m, baseX: bx, baseY: by, baseZ: bz, phase: i / count + rand() * 0.2, speed });
+      steamPuffs.push({ mesh: m, baseX: bx, baseY: by, baseZ: bz, phase: i / scaledCount + rand() * 0.2, speed });
     }
   };
 
@@ -781,7 +810,7 @@ export async function buildNeoTokyoCorner(
     { x: 32.2, z: 13.5, sy: 0.88, rotY: 0 },
   ];
 
-  for (const t of towerSpecs) {
+  for (const t of towerSpecs.slice(0, perf.towerCount)) {
     const tMesh = assets.tower.scene.clone(true);
     enhancePbrSheen(tMesh, 1.35);
     tMesh.position.set(t.x, 0, t.z);
@@ -792,7 +821,7 @@ export async function buildNeoTokyoCorner(
     if (t.vSign) {
       const [kanji, c1, c2] = t.vSign;
       const signX = t.x + (t.x < 0 ? 6.6 : -6.6);
-      const vTex = res.tex(createNeonSign(160, 448, '#090b16', c1, [
+      const vTex = res.tex(createScaledSign(160, 448, '#090b16', c1, [
         { text: kanji[0] || '電', color: c1, size: 78, y: 115 },
         { text: kanji[1] || '脳', color: c2, size: 78, y: 235 },
         { text: 'S-09', color: '#ffffff', size: 36, y: 365 },
@@ -807,7 +836,7 @@ export async function buildNeoTokyoCorner(
   }
 
   // Towering Blade Runner holographic sky-billboards overhanging the corner
-  const skyBillTexA = res.tex(createNeonSign(512, 256, '#05101f', '#22d3ee', [
+  const skyBillTexA = res.tex(createScaledSign(512, 256, '#05101f', '#22d3ee', [
     { text: 'OFF-WORLD COLONIES', color: '#22d3ee', size: 38, y: 80 },
     { text: 'A NEW LIFE AWAITS • SECTOR 09', color: '#f472b6', size: 22, y: 152 },
     { text: 'ALL THOSE MOMENTS...', color: '#94a3b8', size: 18, y: 208 },

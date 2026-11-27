@@ -33,6 +33,7 @@ import {
   trolleyStatusLabel,
   type ShopId,
 } from './worldState';
+import { detectIPhoneMode } from './iphoneMode';
 
 /**
  * SECTOR 9 RAIN CORNER — NEO-TOKYO (`doug-cassette-station`)
@@ -63,9 +64,10 @@ export default defineRoom('doug-cassette-station', {
 
     const res = createResourceBag();
     const rand = seededRandom(204909);
+    const perf = detectIPhoneMode();
 
-    // Neon-Rain IBL Environment Map for photorealistic wet metallic & vinyl specular reflections!
-    const envTex = res.tex(createNeonRainEnvTexture());
+    // Neon-Rain IBL Environment Map (half-res on iPhone Safari to save 75% VRAM!)
+    const envTex = res.tex(createNeonRainEnvTexture(perf));
     ctx.scene.environment = envTex;
 
     // Load all 5 Blender 5.3 sculpted PBR hero GLB assets in parallel
@@ -83,7 +85,8 @@ export default defineRoom('doug-cassette-station', {
     // Fog-exempt Dead-Channel Static Sky Dome behind wispy rain clouds
     const sky = createStaticSkyMaterial();
     res.mat(sky.material);
-    const skyDome = new THREE.Mesh(res.geo(new THREE.SphereGeometry(142, 32, 20)), sky.material);
+    const [skyW, skyH] = perf.skySegments;
+    const skyDome = new THREE.Mesh(res.geo(new THREE.SphereGeometry(142, skyW, skyH)), sky.material);
     skyDome.name = 'static-sky-dome';
     root.add(skyDome);
 
@@ -93,23 +96,23 @@ export default defineRoom('doug-cassette-station', {
     const street = createWetStreetMaterial();
     res.mat(street.material);
 
-    const city = await buildNeoTokyoCorner(root, res, blenderAssets, street.material);
+    const city = await buildNeoTokyoCorner(root, res, blenderAssets, street.material, perf);
     ctx.setCollider(createStationCollider(city.solids.boxes, city.solids.cylinders));
 
     await ctx.breathe();
 
     // Living street population: shopkeepers, diners, commuters, future-punks, bio-hybrids & scooters
-    const streetLife = buildStreetLife(root, res, blenderAssets);
+    const streetLife = buildStreetLife(root, res, blenderAssets, perf);
 
-    // 7 Floating Holographic Koi drifting high between the Neo-Tokyo corner towers
-    const koiBodyGeo = res.geo(new THREE.SphereGeometry(0.24, 10, 8));
+    // Floating Holographic Koi drifting high between the Neo-Tokyo corner towers (3 on iPhone, 7 on Desktop)
+    const koiBodyGeo = res.geo(new THREE.SphereGeometry(0.24, perf.isIPhone ? 7 : 10, perf.isIPhone ? 6 : 8));
     koiBodyGeo.scale(0.65, 0.85, 2.3);
     const koiTailGeo = res.geo(new THREE.ConeGeometry(0.32, 0.62, 5));
     koiTailGeo.rotateX(Math.PI / 2);
     koiTailGeo.scale(0.22, 1.1, 1);
     koiTailGeo.translate(0, 0, -0.68);
     const koiCols = ['#22d3ee', '#fb7185', '#fde047', '#5eead4', '#f472b6'];
-    const kois = Array.from({ length: 7 }, (_, i) => {
+    const kois = Array.from({ length: perf.koiCount }, (_, i) => {
       const m = res.mat(createHoloKoiMaterial(koiCols[i % koiCols.length], i * 1.15));
       const g = new THREE.Group();
       g.add(new THREE.Mesh(koiBodyGeo, m), new THREE.Mesh(koiTailGeo, m));
@@ -128,8 +131,8 @@ export default defineRoom('doug-cassette-station', {
       };
     });
 
-    // 1,800 Dynamic Falling Rain Streaks (scale smoothly with live weather cycle!)
-    const RAIN_COUNT = 1800;
+    // Dynamic Falling Rain Streaks (520 on iPhone Safari vs 1,800 on Desktop)
+    const RAIN_COUNT = perf.rainCount;
     const rainGeo = res.geo(new THREE.CylinderGeometry(0.008, 0.008, 0.72, 4));
     const rainMat = res.mat(new THREE.MeshBasicMaterial({
       color: '#bae6fd',
@@ -165,7 +168,43 @@ export default defineRoom('doug-cassette-station', {
     let prevStepZ = 0;
     let stepAccum = 0;
     let lastBusSignText = '';
+    let lastElapsed = 0;
+    let timeOffsetSec = 0;
+    let weatherOverride: 'auto' | 'downpour' | 'static' = 'auto';
+    let ecoSaver = false;
+    let rainFrameTick = 0;
+    let fpsAccum = 0;
+    let fpsFrames = 0;
+    let liveFps = 0;
     const dummy = new THREE.Object3D();
+
+    const triggerTalkOrInteract = () => {
+      activeAudio?.unlock();
+      if (activeNpc) {
+        const cur = npcLineIndex.get(activeNpc.id) ?? 0;
+        npcLineIndex.set(activeNpc.id, (cur + 1) % activeNpc.lines.length);
+        activeAudio?.playDialogueBlip();
+        return;
+      }
+      const playerPos = ctx.player?.position;
+      if (!playerPos) return;
+      if (Math.hypot(playerPos.x - (NOODLE_BAR_POS.x + 2.6), playerPos.z - NOODLE_BAR_POS.z) < 3.6) {
+        city.playerNoodleBowl.visible = true;
+        activeAudio?.playNoodleOrder();
+        activeHud?.showToast('Chef Kenta slides a steaming bowl of White Dragon miso onto the counter!');
+      } else if (Math.hypot(playerPos.x - (ANALOG_SHOP_POS.x + 2.2), playerPos.z - ANALOG_SHOP_POS.z) < 3.8) {
+        crtChannel = (crtChannel + 1) % city.crtTextures.length;
+        const m = city.mainCrtScreen.material as THREE.MeshBasicMaterial;
+        m.map = city.crtTextures[crtChannel];
+        m.needsUpdate = true;
+        activeAudio?.playCrtClick();
+        activeHud?.showToast(`Analog Ghost CRT tuned to Channel ${crtChannel + 1}`);
+      } else if (Math.hypot(playerPos.x - (CONBINI_POS.x - 1.8), playerPos.z - CONBINI_POS.z) < 3.8) {
+        vendingGlowTimer = 4.4;
+        activeAudio?.playVendingJingle();
+        activeHud?.showToast('Gekko 24H dispenses a glowing holographic drink!');
+      }
+    };
 
     const redrawBusSign = (label: string, clockLabel: string, weather: string) => {
       const key = `${label}|${clockLabel}|${weather}`;
@@ -190,20 +229,60 @@ export default defineRoom('doug-cassette-station', {
       city.busSignTex.needsUpdate = true;
     };
 
-    // Active-only audio, sleek Neo-Tokyo HUD, and [F] NPC dialogue cycling
+    // Active-only audio, sleek Neo-Tokyo HUD, iPhone controls & [F] NPC dialogue cycling
     ctx.onActivate(() => {
       activeAudio = createNeoTokyoAudio();
-      activeHud = createNeoTokyoHud();
+      activeHud = createNeoTokyoHud({
+        iphoneMode: perf.isIPhone,
+        touchControls: perf.enableTouchControls,
+        onTalk: triggerTalkOrInteract,
+        onToggleWeather: () => {
+          activeAudio?.unlock();
+          weatherOverride = weatherOverride === 'auto' ? 'static' : weatherOverride === 'static' ? 'downpour' : 'auto';
+          const label = weatherOverride === 'static' ? '📺 Static' : weatherOverride === 'downpour' ? '🌧️ Rain' : '🌧️ Auto';
+          activeHud?.showToast(
+            weatherOverride === 'static'
+              ? 'Rain clouds parted — look up at the dead-channel static sky!'
+              : weatherOverride === 'downpour'
+                ? 'Acid rain downpour locked on!'
+                : 'Dynamic weather cycle resumed.',
+          );
+          return label;
+        },
+        onShiftTime: () => {
+          activeAudio?.unlock();
+          timeOffsetSec += 40;
+          const preview = sampleWorldCycle(lastElapsed + timeOffsetSec);
+          activeHud?.showToast(`Shifted Sector 9 clock to ${preview.period.replace('_', ' ')} (${preview.clockLabel})`);
+          return preview.period === 'HAZY_DAY'
+            ? '☀️ Day'
+            : preview.period === 'MIDNIGHT'
+              ? '🌙 Night'
+              : preview.period === 'DUSK'
+                ? '🌆 Dusk'
+                : '🌅 Dawn';
+        },
+        onToggleEco: () => {
+          activeAudio?.unlock();
+          ecoSaver = !ecoSaver;
+          activeHud?.showToast(
+            ecoSaver
+              ? 'iPhone Eco Saver ON — half rain particle load for max battery.'
+              : 'iPhone 17e Balanced Mode restored.',
+          );
+          return ecoSaver;
+        },
+      });
+
+      if (perf.isIPhone) {
+        activeHud.showToast('⚡ iPhone Performant Mode active • Left stick: Move · Drag: Look · Tap right buttons');
+      }
 
       const onKeyDown = (e: KeyboardEvent) => {
         if (e.code !== 'KeyF' || e.repeat) return;
         const tag = (e.target as HTMLElement | null)?.tagName;
         if (tag === 'INPUT' || tag === 'TEXTAREA') return;
-        if (activeNpc) {
-          const cur = npcLineIndex.get(activeNpc.id) ?? 0;
-          npcLineIndex.set(activeNpc.id, (cur + 1) % activeNpc.lines.length);
-          activeAudio?.playDialogueBlip();
-        }
+        triggerTalkOrInteract();
       };
       window.addEventListener('keydown', onKeyDown);
 
@@ -218,10 +297,26 @@ export default defineRoom('doug-cassette-station', {
 
     const update = (dt: number, elapsed: number) => {
       const safeDt = Math.min(dt, 0.1);
+      lastElapsed = elapsed;
       const playerPos = ctx.player?.position ?? null;
 
-      // 1. Sample Day/Night Cycle & Dynamic Rain / Static Sky
-      const cycle = sampleWorldCycle(elapsed);
+      if (perf.isIPhone && dt > 0 && dt < 0.5) {
+        fpsAccum += dt;
+        fpsFrames++;
+        if (fpsAccum >= 0.75) {
+          liveFps = Math.min(120, Math.round(fpsFrames / fpsAccum));
+          fpsAccum = 0;
+          fpsFrames = 0;
+        }
+      }
+
+      // 1. Sample Day/Night Cycle & Dynamic Rain / Static Sky (with iPhone quick-toggle overrides!)
+      const rawCycle = sampleWorldCycle(elapsed + timeOffsetSec);
+      const cycle = weatherOverride === 'auto'
+        ? rawCycle
+        : weatherOverride === 'static'
+          ? { ...rawCycle, weather: 'STATIC_BREAK' as const, rainIntensity: 0.04, staticReveal: 0.96 }
+          : { ...rawCycle, weather: 'DOWNPOUR' as const, rainIntensity: 0.96, staticReveal: 0.28 };
       sky.uDaylight.value = cycle.daylight;
       sky.uRain.value = cycle.rainIntensity;
       sky.uStaticReveal.value = cycle.staticReveal;
@@ -230,7 +325,7 @@ export default defineRoom('doug-cassette-station', {
 
       fogColorTmp.copy(fogColorNight).lerp(fogColorDay, cycle.daylight * 0.85);
       fog.color.copy(fogColorTmp);
-      fog.density = 0.0115 + cycle.rainIntensity * 0.0055;
+      fog.density = 0.0115 + perf.fogDensityBoost + cycle.rainIntensity * 0.0055;
       hemi.intensity = 0.88 + cycle.daylight * 0.72;
       keyLight.intensity = 0.75 + cycle.daylight * 0.85;
       activeAudio?.setRainLevel(cycle.rainIntensity);
@@ -268,29 +363,35 @@ export default defineRoom('doug-cassette-station', {
       // 3. Street Life: Future-Punks, Bio-Hybrids, Scooters, Commuters & Routines
       streetLife.update(safeDt, elapsed, cycle, trolleyState);
 
-      // 4. Falling Raindrops (scaled cleanly with rainIntensity; hidden during misty static breaks!)
-      const activeDrops = Math.floor(RAIN_COUNT * cycle.rainIntensity);
-      rainMat.opacity = 0.08 + cycle.rainIntensity * 0.24;
-      for (let i = 0; i < RAIN_COUNT; i++) {
-        const r = rainDrops[i];
-        if (i < activeDrops) {
-          r.y -= r.speed * safeDt;
-          r.x += 1.3 * safeDt;
-          if (r.y < 0.08) {
-            r.y = 14.5 + rand() * 2.0;
-            r.x = (rand() - 0.5) * 42;
+      // 4. Falling Raindrops (scaled cleanly with rainIntensity & iPhone Eco Saver!)
+      rainFrameTick++;
+      const rainStride = ecoSaver ? 2 : 1;
+      if (rainFrameTick % rainStride === 0) {
+        const rainStepDt = safeDt * rainStride;
+        const maxEcoDrops = ecoSaver ? Math.floor(RAIN_COUNT * 0.5) : RAIN_COUNT;
+        const activeDrops = Math.floor(maxEcoDrops * cycle.rainIntensity);
+        rainMat.opacity = 0.08 + cycle.rainIntensity * 0.24;
+        for (let i = 0; i < RAIN_COUNT; i++) {
+          const r = rainDrops[i];
+          if (i < activeDrops) {
+            r.y -= r.speed * rainStepDt;
+            r.x += 1.3 * rainStepDt;
+            if (r.y < 0.08) {
+              r.y = 14.5 + rand() * 2.0;
+              r.x = (rand() - 0.5) * 42;
+            }
+            dummy.position.set(r.x, r.y, r.z);
+            dummy.rotation.set(0, 0, -0.12);
+            dummy.scale.set(1, 1, 1);
+          } else {
+            dummy.position.set(0, -40, 0);
+            dummy.scale.set(0, 0, 0);
           }
-          dummy.position.set(r.x, r.y, r.z);
-          dummy.rotation.set(0, 0, -0.12);
-          dummy.scale.set(1, 1, 1);
-        } else {
-          dummy.position.set(0, -40, 0);
-          dummy.scale.set(0, 0, 0);
+          dummy.updateMatrix();
+          rainMesh.setMatrixAt(i, dummy.matrix);
         }
-        dummy.updateMatrix();
-        rainMesh.setMatrixAt(i, dummy.matrix);
+        rainMesh.instanceMatrix.needsUpdate = true;
       }
-      rainMesh.instanceMatrix.needsUpdate = true;
 
       // 5. Ambient Neo-Tokyo Details: Koi, Steam, Lanterns, Holo-Optics, Traffic Signals, Mochi-X
       for (const k of kois) {
@@ -405,13 +506,24 @@ export default defineRoom('doug-cassette-station', {
             idx,
             nearest.lines.length,
           );
+          activeHud?.setNearbyInteractLabel(`💬 ${nearest.name}`);
         } else {
           activeHud?.setDialogue(null, '', '', 0, 0);
+          if (Math.hypot(playerPos.x - (NOODLE_BAR_POS.x + 2.6), playerPos.z - NOODLE_BAR_POS.z) < 3.6) {
+            activeHud?.setNearbyInteractLabel('🍜 Order');
+          } else if (Math.hypot(playerPos.x - (ANALOG_SHOP_POS.x + 2.2), playerPos.z - ANALOG_SHOP_POS.z) < 3.8) {
+            activeHud?.setNearbyInteractLabel('📺 Tune CRT');
+          } else if (Math.hypot(playerPos.x - (CONBINI_POS.x - 1.8), playerPos.z - CONBINI_POS.z) < 3.8) {
+            activeHud?.setNearbyInteractLabel('🥤 Vend');
+          } else {
+            activeHud?.setNearbyInteractLabel(null);
+          }
         }
       } else {
         street.uPlayerPos.value.set(0, -100, 0);
         activeNpc = null;
         activeHud?.setDialogue(null, '', '', 0, 0);
+        activeHud?.setNearbyInteractLabel(null);
       }
 
       // Spin vending drink holos & pulse easter egg halos
@@ -427,7 +539,7 @@ export default defineRoom('doug-cassette-station', {
         ev.halo.scale.setScalar(discovered ? 1.4 + Math.sin(elapsed * 3.2) * 0.14 : 0.95 + Math.sin(elapsed * 2.2 + i) * 0.08);
       });
 
-      activeHud?.updateStatus(cycle, trolleyState, foundEggs.size, EASTER_EGGS.length);
+      activeHud?.updateStatus(cycle, trolleyState, foundEggs.size, EASTER_EGGS.length, perf.isIPhone ? liveFps : undefined);
     };
 
     // Initial pose before first render
