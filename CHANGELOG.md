@@ -32,6 +32,63 @@ Notable changes and design decisions in **Portalverse**, newest first. Each sect
 - **Single dense street corner + simulation-seam storytelling**: concentrated architecture tightly around one rain-washed intersection while keeping the portal-to-portal road strictly flat at `Y = 0`, turning distance culling into an intentional aesthetic & narrative centerpiece (dissolving into glowing polygon wireframes alongside the dead-channel static sky).
 - **Zero-bloat procedural WebGPU performance**: kept all buildings, articulated characters, scooters, trolley, neon signs, CRT screens, and TSL shaders 100% procedural (~0.10 MiB folder size vs. 12 MiB budget) with `await ctx.breathe()` yields and strict active-only cleanup for audio and HUD DOM elements.
 
+## Frostfire Hollow: a lava cave that freezes at the flip of a switch — Unreleased (2026-11-26)
+
+### Added
+
+- **Frostfire Hollow (`worlds/frostfire-hollow/`, owner `simplesessions`)** — a lava cave after Honey Hood in the loop. A broad (6 m), hilly path of broken hexagonal basalt slabs, from big flagstones to small chips, rolling up to about 1.8 m and flat at the portals and switches, with lava glowing in the cracks, splits around a hole in the floor where a big horned lava monster lives (chest up). He stands tall out of his pool and looms over you: slabbed pecs, spiked shoulders and back, small burning eyes sunk under a heavy brow that slopes down into a scowl, an angular snout and jaw with bared fangs, always half-snarling. He rises right up out of the lava to roar down at you. His arms are rigged (shoulder, elbow, wrist and four clawed fingers, each on a spring): he wades through the lava when he moves, leans in and claws at you as you come close, flings his arms wide to draw breath and thrusts them out on the roar. His arms feel for the rim: if a hand would go into the rock he lifts it, lays it flat on top and hooks his claws over the edge. Boulders and stalactites range from pebbles and nubs to a few huge ones. He follows you with a top speed and momentum, so he trails and settles, his head turning ahead of his body, and he bobs in his pool. Lava lakes sit 0.6 m below the path with rocky islands.
+- **The roar** — at random times (5–12 s apart) while you're within 13 m of him, he rears back with smoke curling from his jaws, then roars for under 3 s, breathing a jet of rolling fire at you (freezing smoke when he's ice). Shockwave rings fly at you too, and the blast shoves you off the path into the lake.
+- **Catching fire** — walk through the lava and flames lick up your body with a flickering light. You keep burning for 2.5 s after stepping out, and ice puts you out.
+- **Magical light** — glowing crystal clusters (violet by lava, aqua by ice) light the cave's edges. Soft shafts of light fall from the ceiling, wisps drift over the lakes, and faint veins glow across the ceiling. The ceiling stays lava-lit, with ember veins, and turns aqua in ice.
+- **Linked fire/ice switches** — one at each fork: a horizontal rocker with a flame and a snowflake, set in a recessed bezel so it never clips, and only the active half glows. Step on the stone plate in front of either one to flip both. Going to ice the lava crusts over and drains, a cold gust blows out of the hollow at you for 5 s: billowing puffs of frosty smoke, like the cave's cold breath, roll past you with a gentle push, and the broken basalt slides together under snow into one solid path, in a wave out from the switch you stepped on. Icicles grow from the ceiling and the rim, the lakes freeze slippery, and the monster turns pale crystal with ice horns and drifting snowflakes, still moving through icy water. Flipping back thaws it all, and the cave quakes as the lava surges back: a sharp jolt and a rumbling camera shake that settles over about 3.5 s, while rocks shake loose from the ceiling, bounce off the path and sink into the lava. It starts on fire every mount and isn't saved.
+- **Soundtrack mix** for the room in `packages/core/src/audio/musicMix.ts` (the soundtrack test requires every room to have one).
+
+### Design & engineering decisions
+
+- **Slipping, wind and the roar's shove live in the room's collider.** The engine has no friction or push API, so `ctx.setCollider({ move })` keeps a slide velocity: on ice it follows your input slowly and keeps gliding, elsewhere it is instant. The gust and the roar's blast are added on top. No shared engine code changed. Long jumps (spawns, portals) and flying high reset it.
+- **Pressure plates, not a key.** `F` already toggles flight and `E` descends. The plates sit beside the path, not on it, because every walk through the cave passes both switches and a plate on the path would flip it twice. They work on phones too.
+- **Arm collision is feedback, not IK.** Each frame the elbow, wrist and claws are checked against `groundAt`; how deep they sit in the rock raises that arm's shoulder (fast in, slow out), and touching the rim sets a grip that flattens the hand and curls the claws. Cheap, springy, and tested by sinking him low and making him reach at a player on the rim.
+- **The quake shakes the camera, not the room.** The engine sets the camera fresh each frame before the room's update, so the room adds a small layered-sine offset and roll on top through `ctx.player.camera`. Nothing builds up, collision is untouched, and preview mode (no player) never shakes.
+- **Cold air is smoke, hot air is streaks.** The gust (and the ice monster's roar) draws camera-facing puffs with a per-instance fade and seed, so each has its own drifting wisps; the monster's breath uses the same puff pools (`puffs.ts`): additive for fire, cooling white-hot → orange → red with age, normal-blended for frost. The old wind streaks are gone. Falling rocks are one 70-rock instanced pool.
+- **The roar's push carries further** (out to 20 m) so it still clears the wider path.
+- **One `frost` value drives everything.** It runs 0..1 over 4 s and splits into `drain` and `ice` uniforms that every TSL material reads, so the change can reverse from anywhere mid-way.
+- **The floor is built once and shared.** It is a module-level layout built in small pieces with `breathe()`, so a mount only copies it.
+
+## Leaner screen output and compressed downloads — Unreleased (2026-11-26)
+
+### Changed
+
+- **One full-screen pass instead of two** — `PortalRipplePass` now applies tone mapping and the sRGB conversion in its own shader and draws straight to the canvas. The desktop profile no longer asks for a multisampled canvas.
+- **Compressed downloads** — the build writes Brotli and gzip copies of its scripts, styles, models and HDR image (`scripts/precompress.ts`), and the server sends them to browsers that accept them.
+
+### Design & engineering decisions
+
+- The 4× MSAA buffer smoothed nothing: rooms are drawn into a single-sample target, and only a full-screen quad reached the multisampled buffer. With tone mapping set on the renderer, Three also routed that quad through an extra buffer and a second full-screen pass. The picture is meant to be unchanged, and the GPU memory and fill work for both are gone.
+- If something is ever drawn directly to the canvas on a profile that uses the ripple pass, it gets no antialiasing and, inside `composite()`, no tone mapping. Draw it inside `renderScene` instead.
+- Compressing once at build time costs a few seconds per build and nothing per request. The server only picks a file, so it stays dependency-free.
+
+## Fully automated open PR validation, auto-merge & live deploy — Unreleased (2026-11-27)
+
+### Added
+
+- **Open PR validate, auto-merge & live Railway deploy workflow (`.github/workflows/pr-automerge.yml`, `.github/workflows/deploy.yml`, `.github/scripts/automerge-policy.mjs`)**:
+  - Automatically runs on every open non-draft PR targeting `main` via `pull_request_target` — including PRs from **first-time external fork contributors** — with no collaborator invite or manual maintainer "Approve and run" / "Merge" click required.
+  - Strictly isolates untrusted PR validation (`validate` job: read-only `contents: read`, `persist-credentials: false`, zero Actions secrets, no `main` pnpm cache writes, exact SHA merge check) from the trusted base-branch `gate` and serialized `merge` jobs.
+  - Blocks auto-merge on PRs touching `.github/` (protecting CI workflows, this policy module, and `RAILWAY_TOKEN`), draft PRs, PRs labeled `hold` / `do-not-merge` / `manual-merge` / `wip`, oversized PRs exceeding the GitHub files API pagination cap, and conflicting PRs — posting/updating a single sticky status comment with actionable fix or rebase instructions.
+  - Chains directly into the shared reusable Railway deploy workflow (`.github/workflows/deploy.yml`) after merging (working around GitHub's restriction where `GITHUB_TOKEN` merges do not trigger `on: push` workflows), re-validating merged `main` first if another PR landed concurrently.
+- **Unit test suite for auto-merge policy (`packages/core/src/__tests__/prAutomergePolicy.test.ts`)** covering allowed room/code PRs, `.github/` path & rename protection, hold labels, draft/non-main/head-moved guards, pagination caps, merge conflicts, and sticky comments.
+
+### Changed
+
+- **Refactored `.github/workflows/rooms.yml`** to focus on `push` / `workflow_dispatch` validation and call the shared `.github/workflows/deploy.yml` reusable workflow (eliminating duplicate PR runs and first-time-contributor "awaiting approval" banners).
+- **Enhanced `scripts/submit-world.mjs` (`pnpm submit`)** with read-only pre-flight merge conflict detection (`git merge-tree --write-tree`) against `upstream/main`, `--force-with-lease` on personal fork branches after rebases, `--branch main` guard, optional `--wait` / `-w` polling until auto-merge completes, and updated tests in `packages/core/src/__tests__/submitWorld.test.ts`.
+- **Updated contributor & agent docs (`AGENTS.md`, `README.md`, `COLLAB.md`, `.github/pull_request_template.md`)** so anyone finding the repo and their coding agents know they can add rooms or improve code and ship live automatically via `pnpm submit`.
+
+### Design & engineering decisions
+
+- **Why `pull_request_target` with strict job isolation instead of `pull_request` + `workflow_run`:** GitHub pauses `on: pull_request` workflows for first-time contributors from public forks until a maintainer manually clicks "Approve and run" (as happened on PR #7), and `GITHUB_TOKEN` cannot approve fork runs via API. Splitting `pull_request_target` into a zero-secret, read-only `validate` job (merging the exact verified `head_sha` with `persist-credentials: false` and no cache writes) plus base-branch-only `gate` / `merge` jobs and a separate reusable `deploy` job gives true zero-touch onboarding for strangers while keeping `RAILWAY_TOKEN` and `.github/` strictly isolated from untrusted PR code.
+- **Why reusable `deploy.yml` instead of relying on `on: push`:** Merges performed by `GITHUB_TOKEN` intentionally do not fire downstream `on: push` or `workflow_dispatch` events. Invoking `.github/workflows/deploy.yml` via `workflow_call` shares the exact `railway-production-deploy` concurrency group across both direct pushes and auto-merged PRs without requiring an extra Personal Access Token secret.
+
 ## Midnight Cassette Station (`doug-cassette-station`) — Unreleased (2026-11-27)
 
 ### Added
