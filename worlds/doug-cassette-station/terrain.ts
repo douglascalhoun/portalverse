@@ -46,7 +46,12 @@ export const BUS_STOP_POS = { x: 7.4, z: -7.5 } as const;       // NE curb right
 export const ANALOG_SHOP_POS = { x: -10.2, z: 12.2 } as const;  // SW corner (Walkable CRT & Cassette Shop)
 export const CONBINI_POS = { x: 10.2, z: 12.2 } as const;       // SE corner (Walkable Gekko Mart 24H)
 
-/** 7 Hidden Blade Runner / Neo-Tokyo Secrets (5 street-level + 2 upstairs in Deckard's Loft & 3F Rooftop!) */
+/** The Little Prince Iconic Landmarks woven into Sector 9! */
+export const ROSE_SHRINE_SKYBRIDGE_POS = { x: 0.0, y: FLOOR_2_Y, z: -13.75 } as const;
+export const ROSE_SHRINE_SUMMIT_POS = { x: 8.2, y: SPIRE_FLOORS[6], z: 19.0 } as const;
+export const GOLDEN_FOX_POS = { x: -5.6, y: 0.14, z: 8.2 } as const;
+
+/** 11 Hidden Blade Runner, Neo-Tokyo & The Little Prince Secrets across Street, Sky-Bridges & Static Spire! */
 export const EASTER_EGGS: ReadonlyArray<{
   id: string;
   name: string;
@@ -135,6 +140,36 @@ export const EASTER_EGGS: ReadonlyArray<{
     x: 11.4,
     y: SPIRE_FLOORS[6],
     z: 22.4,
+    color: '#fde047',
+  },
+  {
+    id: 'b612-glass-rose',
+    name: 'Rose of Asteroid B-612',
+    location: 'inside the glass bell-jar conservatory on the 2F North Sky-Bridge',
+    lore: '"It is the time you have wasted for your rose that makes your rose so important."',
+    x: ROSE_SHRINE_SKYBRIDGE_POS.x,
+    y: ROSE_SHRINE_SKYBRIDGE_POS.y,
+    z: ROSE_SHRINE_SKYBRIDGE_POS.z + 0.65,
+    color: '#fb7185',
+  },
+  {
+    id: 'box-with-sheep',
+    name: 'Drawing #2: Crate with Three Air Holes',
+    location: 'beside the SW crosswalk & B-612 street mural',
+    lore: '"This is only his box. The sheep you asked for is inside."',
+    x: -6.2,
+    y: 0.14,
+    z: 16.0,
+    color: '#fcd34d',
+  },
+  {
+    id: 'golden-scarf-note',
+    name: 'Aviator\'s Star-Bell Chart (B-612)',
+    location: 'beside the Rose Conservatory atop Cloud Nine 7F Summit',
+    lore: '"In one of the stars I shall be living. In one of them I shall be laughing — 500 million little bells."',
+    x: ROSE_SHRINE_SUMMIT_POS.x,
+    y: ROSE_SHRINE_SUMMIT_POS.y,
+    z: ROSE_SHRINE_SUMMIT_POS.z + 0.85,
     color: '#fde047',
   },
 ];

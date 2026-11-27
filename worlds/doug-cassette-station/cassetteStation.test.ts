@@ -33,6 +33,13 @@ import {
 } from './worldState';
 import { DESKTOP_ROOM_PROFILE, IPHONE_ROOM_PROFILE, detectIPhoneMode } from './iphoneMode';
 import { Sector9SimsEngine, buildReactiveSimLine } from './simsEngine';
+import {
+  FOX_TAMING_LINES,
+  advanceFoxTaming,
+  getFoxStageLine,
+  stepCyberTaxi,
+  type CyberTaxiSim,
+} from './littlePrinceAndTraffic';
 
 describe('Sector 9 Rain Corner perpendicular intersection & portal contract', () => {
   it('keeps entrance and exit portals completely flat at Y = 0', () => {
@@ -98,8 +105,11 @@ describe('Neo-Tokyo day/night cycle, dynamic rain, and shop schedules', () => {
     expect(wRainy).toBeLessThan(85);
   });
 
-  it('gives each of the 4 shops distinct schedule activities across periods', () => {
-    expect(EASTER_EGGS).toHaveLength(8);
+  it('gives each of the 4 shops distinct schedule activities across periods and registers all 11 secrets', () => {
+    expect(EASTER_EGGS).toHaveLength(11);
+    expect(EASTER_EGGS.some(e => e.id === 'b612-glass-rose')).toBe(true);
+    expect(EASTER_EGGS.some(e => e.id === 'box-with-sheep')).toBe(true);
+    expect(EASTER_EGGS.some(e => e.id === 'golden-scarf-note')).toBe(true);
     expect(getShopSchedule('noodles', 'MIDNIGHT').status).toBe('RUSH');
     expect(getShopSchedule('optics', 'HAZY_DAY').status).toBe('OPEN');
     expect(getShopSchedule('analog', 'PREDAWN').status).toBe('RUSH');
@@ -345,5 +355,47 @@ describe('multi-story stairs, solid interior walls, Sims AI engine, and Block 32
       overrideMove: () => [-12.5, -2.5],
     });
     expect(col.move([7.4, 0.22, -3.2], [7.4, 0.22, -3.2], 0.35, 1.8)).toEqual([-12.5, -2.5]);
+  });
+
+  it('yields Cyber-Taxis before the Shibuya crosswalk on red, resumes on green, and wraps cleanly past Block 32', () => {
+    const taxi: CyberTaxiSim = { x: -8.5, z: 4.0, dir: 1, maxSpeed: 6.0, speed: 6.0, honkCooldown: 0 };
+    for (let i = 0; i < 40; i++) stepCyberTaxi(taxi, 0.05, true);
+    expect(taxi.speed).toBeLessThan(0.2);
+    expect(taxi.x).toBeLessThan(-5.0);
+
+    // Resumes smoothly when crosswalk yields clear
+    for (let i = 0; i < 30; i++) stepCyberTaxi(taxi, 0.05, false);
+    expect(taxi.speed).toBeGreaterThan(4.5);
+
+    // Wraps cleanly past Block 32 east edge back to west spawn
+    taxi.x = 33.7;
+    stepCyberTaxi(taxi, 0.1, false);
+    expect(taxi.x).toBeLessThan(-30);
+  });
+
+  it('progresses Renard-B612 Golden Fox taming arc and drives Little Prince reactive Sims dialogue', () => {
+    let stage = 0;
+    expect(getFoxStageLine(stage)).toContain('tame me');
+    stage = advanceFoxTaming(stage);
+    expect(stage).toBe(1);
+    expect(getFoxStageLine(stage)).toContain('four o\'clock');
+    stage = advanceFoxTaming(stage);
+    expect(stage).toBe(2);
+    expect(getFoxStageLine(stage)).toContain('invisible to the eyes');
+    stage = advanceFoxTaming(stage);
+    expect(stage).toBe(FOX_TAMING_LINES.length - 1);
+    expect(advanceFoxTaming(stage)).toBe(FOX_TAMING_LINES.length - 1);
+
+    const engine = new Sector9SimsEngine();
+    const sim = engine.registerSim({ id: 'p', name: 'Mina', speciesLabel: 'Neko Sim', startAnchorId: 'noodle-east' });
+    const snap = sampleWorldCycle(40);
+    const roseLine = buildReactiveSimLine(
+      sim,
+      snap,
+      { orderedNoodles: false, visitedLoft: false, pulsedRooftopSignal: false, teleportedFromBoundary: false, tendedRose: true, foxTameStage: 0, secretsFound: 3 },
+      ['Fallback'],
+      0,
+    );
+    expect(roseLine).toContain('B-612 Rose');
   });
 });

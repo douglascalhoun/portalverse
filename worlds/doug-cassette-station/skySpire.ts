@@ -1,5 +1,5 @@
 import * as THREE from 'three/webgpu';
-import { seededRandom } from '@portalverse/core/rooms/kit';
+import { breathe, seededRandom } from '@portalverse/core/rooms/kit';
 import {
   SPIRE_CENTER,
   SPIRE_FLOORS,
@@ -14,6 +14,7 @@ import {
   type SolidCylinder,
 } from './terrain';
 import type { BlenderAssetPack, ResourceBag } from './city';
+import type { CityPbrMaterialPack } from './pbrMaterials';
 import type { IPhonePerformanceProfile } from './iphoneMode';
 import { buildCharacterModel, type CharacterPalette, type CharacterRig, type TalkableNpc } from './characters';
 import { createOrganicTailGeo } from './models';
@@ -68,29 +69,31 @@ function makeBiomeSign(
  *    staircases climbing through 7 completely distinct living biomes (with people, animals, and
  *    tiny animated insects) up to the ultra-chill "Cloud Nine" Rooftop Sanctuary!
  */
-export function buildOuterCityAndStaticSpire(
+export async function buildOuterCityAndStaticSpire(
   root: THREE.Group,
   res: ResourceBag,
   assets: BlenderAssetPack,
   solids: { boxes: SolidBox[]; cylinders: SolidCylinder[] },
   perf: IPhonePerformanceProfile,
-): SkySpireHandle {
+  pbr?: CityPbrMaterialPack,
+): Promise<SkySpireHandle> {
   const rand = seededRandom(204999);
   const sScale = perf.signScale;
   const npcs: TalkableNpc[] = [];
 
-  // Shared PBR & Emissive Materials
-  const darkSteelMat = res.mat(new THREE.MeshStandardMaterial({ color: '#1b2232', roughness: 0.36, metalness: 0.8, envMapIntensity: 1.4 }));
+  // Shared PBR & Emissive Materials (upgraded with offline-baked Normal + Roughness + Albedo maps!)
+  const darkSteelMat = pbr ? pbr.steel : res.mat(new THREE.MeshStandardMaterial({ color: '#1b2232', roughness: 0.36, metalness: 0.8, envMapIntensity: 1.4 }));
   const rustyIronMat = res.mat(new THREE.MeshStandardMaterial({ color: '#3b2c2a', roughness: 0.62, metalness: 0.68 }));
-  const concreteMat = res.mat(new THREE.MeshStandardMaterial({ color: '#1e2536', roughness: 0.78 }));
+  const concreteMat = pbr ? pbr.concrete : res.mat(new THREE.MeshStandardMaterial({ color: '#1e2536', roughness: 0.78 }));
   const casinoCarpetMat = res.mat(new THREE.MeshStandardMaterial({ color: '#5b0e26', roughness: 0.85 }));
   const goldMat = res.mat(new THREE.MeshStandardMaterial({ color: '#f59e0b', roughness: 0.24, metalness: 0.9, envMapIntensity: 1.6 }));
-  const cedarMat = res.mat(new THREE.MeshStandardMaterial({ color: '#4a2c1c', roughness: 0.56 }));
+  const cedarMat = pbr ? pbr.wood : res.mat(new THREE.MeshStandardMaterial({ color: '#4a2c1c', roughness: 0.56 }));
   const tatamiMat = res.mat(new THREE.MeshStandardMaterial({ color: '#6b6d3c', roughness: 0.86 }));
   const mossMat = res.mat(new THREE.MeshStandardMaterial({ color: '#14532d', roughness: 0.84, emissive: '#065f46', emissiveIntensity: 0.35 }));
   const libraryIndigoMat = res.mat(new THREE.MeshStandardMaterial({ color: '#17153b', roughness: 0.74 }));
   const glassMat = res.mat(new THREE.MeshStandardMaterial({ color: '#93c5fd', transparent: true, opacity: 0.22, roughness: 0.1, side: THREE.DoubleSide }));
   const chromeMat = res.mat(new THREE.MeshStandardMaterial({ color: '#cbd5e1', roughness: 0.16, metalness: 0.92, envMapIntensity: 1.6 }));
+  await breathe();
 
   const cyanGlow = res.mat(new THREE.MeshStandardMaterial({ color: '#a5f3fc', emissive: '#22d3ee', emissiveIntensity: 2.2 }));
   const pinkGlow = res.mat(new THREE.MeshStandardMaterial({ color: '#fbcfe8', emissive: '#f43f5e', emissiveIntensity: 2.2 }));
@@ -303,8 +306,13 @@ export function buildOuterCityAndStaticSpire(
     const bGeo = res.geo(new THREE.BoxGeometry(ob.w, ob.h, ob.d, 2, 4, 2));
     if (solidOp > 0.08) {
       const sMat = res.mat(new THREE.MeshStandardMaterial({
-        color: '#141a2b',
-        roughness: 0.72,
+        color: pbr ? '#cbd5e1' : '#141a2b',
+        map: pbr?.facade.map ?? null,
+        emissive: pbr ? '#ffffff' : '#000000',
+        emissiveMap: pbr?.facade.emissiveMap ?? null,
+        emissiveIntensity: pbr ? solidOp * 1.15 : 0,
+        roughness: 0.56,
+        metalness: 0.22,
         transparent: solidOp < 0.98,
         opacity: solidOp,
       }));
@@ -336,6 +344,7 @@ export function buildOuterCityAndStaticSpire(
       });
     }
   }
+  await breathe();
 
   // =========================================================================
   // PART B: THE STATIC SPIRE — TALLEST ECLECTIC 7-BIOME MEGASPIRAL TOWER!

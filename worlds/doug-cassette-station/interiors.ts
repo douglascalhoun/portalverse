@@ -1,5 +1,5 @@
 import * as THREE from 'three/webgpu';
-import { seededRandom } from '@portalverse/core/rooms/kit';
+import { breathe, seededRandom } from '@portalverse/core/rooms/kit';
 import {
   FLOOR_2_Y,
   FLOOR_3_Y,
@@ -10,6 +10,7 @@ import {
   type SolidCylinder,
 } from './terrain';
 import { createVolumetricConeTex, type ResourceBag } from './city';
+import type { CityPbrMaterialPack } from './pbrMaterials';
 import type { IPhonePerformanceProfile } from './iphoneMode';
 
 export interface InteriorsHandle {
@@ -57,23 +58,25 @@ function makeSignTex(
  * 16 living animated tower window dioramas, a hovering Spinner patrol drone with volumetric
  * searchlight, and solid GTA-style street clutter (crates, dumpsters, kiosks, racks).
  */
-export function buildInteriorsAndLivingCity(
+export async function buildInteriorsAndLivingCity(
   root: THREE.Group,
   res: ResourceBag,
   solids: { boxes: SolidBox[]; cylinders: SolidCylinder[] },
   perf: IPhonePerformanceProfile,
-): InteriorsHandle {
+  pbr?: CityPbrMaterialPack,
+): Promise<InteriorsHandle> {
   const rand = seededRandom(204966);
   const sScale = perf.signScale;
 
-  // Shared PBR Materials
-  const steelMat = res.mat(new THREE.MeshStandardMaterial({ color: '#1b2234', roughness: 0.36, metalness: 0.78, envMapIntensity: 1.4 }));
-  const concreteMat = res.mat(new THREE.MeshStandardMaterial({ color: '#212737', roughness: 0.78, envMapIntensity: 1.1 }));
-  const interiorWallMat = res.mat(new THREE.MeshStandardMaterial({ color: '#1c2233', roughness: 0.72, envMapIntensity: 1.0 }));
-  const warmWoodMat = res.mat(new THREE.MeshStandardMaterial({ color: '#3b2419', roughness: 0.56, envMapIntensity: 1.1 }));
+  // Shared PBR Materials (upgraded with offline-baked Normal + Roughness + Albedo maps!)
+  const steelMat = pbr ? pbr.steel : res.mat(new THREE.MeshStandardMaterial({ color: '#1b2234', roughness: 0.36, metalness: 0.78, envMapIntensity: 1.4 }));
+  const concreteMat = pbr ? pbr.concrete : res.mat(new THREE.MeshStandardMaterial({ color: '#212737', roughness: 0.78, envMapIntensity: 1.1 }));
+  const interiorWallMat = pbr ? pbr.concrete : res.mat(new THREE.MeshStandardMaterial({ color: '#1c2233', roughness: 0.72, envMapIntensity: 1.0 }));
+  const warmWoodMat = pbr ? pbr.wood : res.mat(new THREE.MeshStandardMaterial({ color: '#3b2419', roughness: 0.56, envMapIntensity: 1.1 }));
   const velvetSofaMat = res.mat(new THREE.MeshStandardMaterial({ color: '#6b1839', roughness: 0.82 }));
   const darkFabricMat = res.mat(new THREE.MeshStandardMaterial({ color: '#1e293b', roughness: 0.85 }));
   const chromeMat = res.mat(new THREE.MeshStandardMaterial({ color: '#cbd5e1', roughness: 0.16, metalness: 0.92, envMapIntensity: 1.6 }));
+  await breathe();
   const glassPaneMat = res.mat(new THREE.MeshStandardMaterial({
     color: '#93c5fd',
     transparent: true,

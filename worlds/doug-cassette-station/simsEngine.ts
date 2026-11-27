@@ -60,6 +60,8 @@ export interface NarrativeProgress {
   visitedLoft: boolean;
   pulsedRooftopSignal: boolean;
   teleportedFromBoundary: boolean;
+  tendedRose?: boolean;
+  foxTameStage?: number;
   secretsFound: number;
 }
 
@@ -93,8 +95,8 @@ export interface SimAgentState {
 
 const OVERHEARD_SCRIPTS: ReadonlyArray<{ a: string; b: string }> = [
   {
-    a: 'Did you see the sky flicker when the rain slowed? Dead channel snow — 60 hertz.',
-    b: 'Mina-9 says someone set up a pirate broadcast rig up on the 3rd-floor roof above White Dragon.',
+    a: 'Did you see the sky flicker when the rain slowed? Five hundred million golden stars blinking right behind the dead-channel snow!',
+    b: 'Mina-9 says someone set up a pirate broadcast rig up on the 3rd-floor roof above White Dragon to listen to them laugh.',
   },
   {
     a: 'My bio-optics glitched when I walked past Block 32 on the east boulevard. My hands turned into cyan triangles!',
@@ -105,12 +107,20 @@ const OVERHEARD_SCRIPTS: ReadonlyArray<{ a: string; b: string }> = [
     b: 'Grab a hot matcha from Gekko 24H too — Baku unlocked the inside coolers.',
   },
   {
-    a: 'Have you climbed the steel stairs beside White Dragon? There\'s a noir loft on the 2nd floor with an Esper photo scanner.',
-    b: 'Yeah, someone left a glowing Case File #2049 on the desk. Gives me chills.',
+    a: 'Have you met Renard, the golden fox by the SW lantern niche? He says if you come back at the same hour, he\'ll tell you a secret.',
+    b: 'And did you see the glowing rose under a glass bell jar up on the 2F North Sky-Bridge? Pure Asteroid B-612 magic.',
   },
   {
-    a: 'Dr. Sable opened the clinic doors AND the 2nd-floor arcade lounge above Kuro\'s.',
-    b: 'Meet you upstairs after Line 09 rolls through — I\'m beating the Static Runner high score.',
+    a: 'Poor Lamplighter K-612 keeps running between all four corner lamps! Our little city spins from dusk to dawn every two minutes.',
+    b: 'Hey, orders are orders! At least the vintage biplane circling Asteroid B-612 overhead keeps him company.',
+  },
+  {
+    a: 'Have you climbed the steel stairs beside White Dragon? There\'s a noir loft on the 2nd floor with an Esper photo scanner.',
+    b: 'Yeah, someone left a glowing Case File #2049 on the desk — and a tiny wooden mail-plane hanging from the ceiling!',
+  },
+  {
+    a: 'Someone painted a huge Boa Constrictor digesting an Elephant on the wall outside Analog Ghost.',
+    b: 'Haha, grown-ups keep asking why there\'s a neon hat on the alley wall! What is essential is invisible to the eyes.',
   },
   {
     a: 'Mochi-X wandered inside Gekko Mart to sleep by the warm bao counter.',
@@ -144,7 +154,7 @@ export function activityStatusLabel(sim: SimAgentState): string {
     case 'TUNING_CRTS': return `📺 Scanning Analog Ghost frequencies`;
     case 'CLINIC_CHECKUP': return `👁️ Calibrating bio-optics at Kuro's`;
     case 'LOUNGE_ARCADE': return `🕹️ Playing Static Runner in 2F Lounge`;
-    case 'WATCHING_STATIC': return `📡 Staring up at the dead-channel sky`;
+    case 'WATCHING_STATIC': return `📡 Staring up at the dead-channel sky & B-612`;
     case 'BUS_WATCHING': return `🚋 Waiting for Line 09 Electro-Trolley`;
     default: return `🌧️ Strolling Sector 9 (${sim.mood.toLowerCase()})`;
   }
@@ -165,6 +175,12 @@ export function buildReactiveSimLine(
     if (narrative.pulsedRooftopSignal) {
       return `Whoa — did you fire up the 3rd-floor pirate transmitter?! Every neon sign in Sector 9 pulsed when the static sky cleared!`;
     }
+    if (narrative.tendedRose) {
+      return `I smelled fresh crimson rose petals drifting off the 2F Sky-Bridge! You watered the B-612 Rose under glass — you're responsible for her now.`;
+    }
+    if ((narrative.foxTameStage ?? 0) >= 2) {
+      return `Renard-B612 let you tame him?! That golden fox only shares his secret with travelers who see with the heart.`;
+    }
     if (narrative.teleportedFromBoundary) {
       return `You just dematerialized past Block 32 and snapped back to the crosswalk! Told you this street corner loops back on itself.`;
     }
@@ -175,7 +191,7 @@ export function buildReactiveSimLine(
       return `Starving (${Math.round(sim.motives.hunger)}% full)... heading straight to White Dragon for Chef Kenta's spicy miso!`;
     }
     if (cycle.weather === 'STATIC_BREAK') {
-      return `Look straight up while the rain clouds are parted — pure dead-channel TV static! Climb the NW stairs to the 3F roof for the best view.`;
+      return `Look straight up while the rain clouds are parted — golden stars twinkling behind the TV static like 500 million tiny bells!`;
     }
   }
   return baseLines[lineIdx % baseLines.length];

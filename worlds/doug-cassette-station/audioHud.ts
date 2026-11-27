@@ -21,6 +21,8 @@ export interface NeoTokyoAudio {
   playPuddleStep: () => void;
   playDematerializeWarp: () => void;
   playSignalPulse: () => void;
+  playStarBells: () => void;
+  playFoxChime: () => void;
   dispose: () => void;
 }
 
@@ -163,6 +165,20 @@ export function createNeoTokyoAudio(): NeoTokyoAudio {
       playTone(123.47, 1.4, 0.07, 'sawtooth', 0);
       playTone(246.94, 1.3, 0.055, 'triangle', 0.08);
       playTone(739.99, 1.1, 0.045, 'sine', 0.18);
+    },
+    playStarBells() {
+      // The Little Prince "500 Million Laughing Little Bells" — delicate celestial B-major music-box chime!
+      playTone(987.77, 1.3, 0.042, 'sine', 0.0);
+      playTone(1244.51, 1.2, 0.036, 'sine', 0.09);
+      playTone(1479.98, 1.35, 0.038, 'triangle', 0.18);
+      playTone(1975.53, 1.5, 0.032, 'sine', 0.28);
+      playTone(1479.98, 1.1, 0.025, 'sine', 0.42);
+    },
+    playFoxChime() {
+      // Warm golden desert-fox B-major harmonic shimmer
+      playTone(622.25, 0.7, 0.04, 'triangle', 0.0);
+      playTone(739.99, 0.85, 0.042, 'sine', 0.11);
+      playTone(987.77, 1.1, 0.045, 'sine', 0.22);
     },
     dispose() {
       disposed = true;

@@ -23,6 +23,8 @@ import {
   FLOOR_2_Y,
   FLOOR_3_Y,
   NOODLE_BAR_POS,
+  ROSE_SHRINE_SKYBRIDGE_POS,
+  ROSE_SHRINE_SUMMIT_POS,
   SIT_SPOTS,
   SPIRE_CENTER,
   SPIRE_FLOORS,
@@ -42,22 +44,23 @@ import {
   type ShopId,
 } from './worldState';
 import { detectIPhoneMode } from './iphoneMode';
+import { createCityPbrMaterials } from './pbrMaterials';
 import { buildInteriorsAndLivingCity } from './interiors';
 import { buildOuterCityAndStaticSpire } from './skySpire';
+import { buildLittlePrinceAndTraffic } from './littlePrinceAndTraffic';
 import type { NarrativeProgress } from './simsEngine';
 
 /**
- * SECTOR 9 RAIN CORNER — NEO-TOKYO (`doug-cassette-station`)
- * A dense, living Blade Runner / Neo-Tokyo single street corner under a dead-channel
- * static sky peeking through low drifting rain clouds:
- * - Full day/night cycle & dynamic rain (downpours, drizzle, and eerie static-sky breaks)
- * - White Dragon open-air noodle counter with outdoor stools, steaming bowls & Chef Kenta
- * - 3 additional scheduled shops (Kuro Cyber-Optics, Analog Ghost CRTs, Gekko 24H Conbini)
- * - Articulated future-punks & bio-engineered animal-hybrid humans (kitsune, neko, okami, usagi)
- *   walking, riding neo-futuristic scooters, opening neon umbrellas, chatting via live NPC
- *   dialogue, and dissolving into transparent glowing polygon meshes at the edge of the street
- * - Rare Electro-Punk Trolley rolling down sunken rails to stop, spark, and pick up passengers
- * - 5 hidden Blade Runner / Neo-Tokyo easter eggs & interconnected storylines
+ * SECTOR 9 RAIN CORNER — NEO-TOKYO × ASTEROID B-612 (`doug-cassette-station`)
+ * A dense, living Blade Runner / GTA-style miniature Neo-Tokyo city woven with poetic
+ * inspirations from The Little Prince under a dead-channel static sky of 500 million stars:
+ * - Full day/night cycle & dynamic rain (downpours, drizzle, and eerie static-sky star breaks)
+ * - Offline-baked PBR concrete, riveted steel, cedar wood & living apartment window atlases
+ * - White Dragon open-air noodle counter, 12 walk-in shops, 2F sky-bridges & 7-biome Static Spire
+ * - Multi-layer street & aerial Cyber-Taxi Spinner traffic, scooters & boardable Electro-Punk Trolley
+ * - The Little Prince landmarks: Glass Bell-Jar Rose Shrines, Golden Desert Fox (Renard-B612),
+ *   Lamplighter K-612, floating Asteroid B-612 planetoid, Aviator's Biplane & Drawing #1/#2 art
+ * - 11 hidden Blade Runner, Neo-Tokyo & Little Prince secrets & reactive Sims AI dialogue
  */
 export default defineRoom('doug-cassette-station', {
   async mount(ctx) {
@@ -103,7 +106,10 @@ export default defineRoom('doug-cassette-station', {
     const envTex = res.tex(createNeonRainEnvTexture(perf));
     ctx.scene.environment = envTex;
 
-    // Load all 5 Blender 5.3 sculpted PBR hero GLB assets in parallel
+    // Offline-baked seamless PBR material pack (Normal + Roughness + Albedo + Window Atlas + B-612 Mural)
+    const pbr = createCityPbrMaterials(res, perf);
+
+    // Load all 8 sculpted Blender PBR hero GLB assets in parallel
     const blenderAssets = await loadBlenderAssets();
     await ctx.breathe();
 
@@ -115,7 +121,7 @@ export default defineRoom('doug-cassette-station', {
     neonBounce.position.set(18, 14, 16);
     root.add(hemi, keyLight, neonBounce);
 
-    // Fog-exempt Dead-Channel Static Sky Dome behind wispy rain clouds
+    // Fog-exempt Dead-Channel Static Sky Dome behind wispy rain clouds & 500M golden stars
     const sky = createStaticSkyMaterial();
     res.mat(sky.material);
     const [skyW, skyH] = perf.skySegments;
@@ -125,14 +131,16 @@ export default defineRoom('doug-cassette-station', {
 
     await ctx.breathe();
 
-    // Wet Neo-Tokyo asphalt, crosswalks, neon puddles, and raindrop rings
+    // Wet Neo-Tokyo asphalt, crosswalks, neon puddles, vehicle light pools & raindrop rings
     const street = createWetStreetMaterial();
     res.mat(street.material);
 
-    const city = await buildNeoTokyoCorner(root, res, blenderAssets, street.material, perf);
-    const interiors = buildInteriorsAndLivingCity(root, res, city.solids, perf);
+    const city = await buildNeoTokyoCorner(root, res, blenderAssets, street.material, perf, pbr);
+    const interiors = await buildInteriorsAndLivingCity(root, res, city.solids, perf, pbr);
     await ctx.breathe();
-    const skySpire = buildOuterCityAndStaticSpire(root, res, blenderAssets, city.solids, perf);
+    const skySpire = await buildOuterCityAndStaticSpire(root, res, blenderAssets, city.solids, perf, pbr);
+    await ctx.breathe();
+    const princeAndTraffic = await buildLittlePrinceAndTraffic(root, res, blenderAssets, pbr, city.solids, perf);
 
     // 3D Wireframe Polygon Cage that materializes around the player near the Block 32 simulation boundary!
     const playerDematMat = res.mat(new THREE.MeshBasicMaterial({
@@ -153,6 +161,8 @@ export default defineRoom('doug-cassette-station', {
       visitedLoft: false,
       pulsedRooftopSignal: false,
       teleportedFromBoundary: false,
+      tendedRose: false,
+      foxTameStage: 0,
       secretsFound: 0,
     };
 
@@ -236,9 +246,13 @@ export default defineRoom('doug-cassette-station', {
 
     await ctx.breathe();
 
-    // Living street population: shopkeepers, diners, commuters, future-punks, bio-hybrids & scooters
+    // Living street population: shopkeepers, diners, commuters, future-punks, bio-hybrids, scooters & Little Prince cast
     const streetLife = buildStreetLife(root, res, blenderAssets, perf);
-    const allNpcs: TalkableNpc[] = [...streetLife.npcs, ...skySpire.npcs];
+    const allNpcs: TalkableNpc[] = [...streetLife.npcs, ...skySpire.npcs, ...princeAndTraffic.npcs];
+
+    const isNearRoseShrine = (px: number, py: number, pz: number): boolean =>
+      Math.hypot(px - ROSE_SHRINE_SKYBRIDGE_POS.x, (py - ROSE_SHRINE_SKYBRIDGE_POS.y) * 1.4, pz - ROSE_SHRINE_SKYBRIDGE_POS.z) < 2.6 ||
+      Math.hypot(px - ROSE_SHRINE_SUMMIT_POS.x, (py - ROSE_SHRINE_SUMMIT_POS.y) * 1.4, pz - ROSE_SHRINE_SUMMIT_POS.z) < 2.6;
 
     // Floating Holographic Koi drifting high between the Neo-Tokyo corner towers (3 on iPhone, 7 on Desktop)
     const koiBodyGeo = res.geo(new THREE.SphereGeometry(0.24, perf.isIPhone ? 7 : 10, perf.isIPhone ? 6 : 8));
@@ -346,6 +360,19 @@ export default defineRoom('doug-cassette-station', {
         return;
       }
       if (activeNpc) {
+        if (activeNpc.id === 'renard-b612') {
+          const { stage } = princeAndTraffic.triggerFoxTame();
+          narrative.foxTameStage = stage;
+          npcLineIndex.set(activeNpc.id, stage);
+          if (stage >= 2) {
+            activeAudio?.playStarBells();
+            activeHud?.showToast('🦊 RENARD-B612 TAMED! "What is essential is invisible to the eyes."');
+          } else {
+            activeAudio?.playFoxChime();
+            activeHud?.showToast(`🦊 Renard-B612 edges a little closer... (${stage}/2)`);
+          }
+          return;
+        }
         const cur = npcLineIndex.get(activeNpc.id) ?? 0;
         npcLineIndex.set(activeNpc.id, (cur + 1) % activeNpc.lines.length);
         activeAudio?.playDialogueBlip();
@@ -353,6 +380,20 @@ export default defineRoom('doug-cassette-station', {
       }
       const playerPos = ctx.player?.position;
       if (!playerPos) return;
+      // Tend the Rose of Asteroid B-612 under glass (2F Sky-Bridge or Cloud Nine 7F Summit)!
+      if (isNearRoseShrine(playerPos.x, playerPos.y, playerPos.z)) {
+        const msg = princeAndTraffic.triggerTendRose();
+        narrative.tendedRose = true;
+        activeAudio?.playStarBells();
+        activeHud?.showToast(msg);
+        return;
+      }
+      // Dial the B-612 Alley Payphone Booth!
+      if (playerPos.y < 2.2 && Math.hypot(playerPos.x - -6.0, playerPos.z - 19.6) < 2.6) {
+        activeAudio?.playStarBells();
+        activeHud?.showToast('☎️ DIALED ASTEROID B-612 — 500 million tiny golden bells laugh softly through the rain static...');
+        return;
+      }
       // Sit inside the Electro-Punk Trolley & ride away!
       if (isInsideTrolleyCabin(playerPos.x, playerPos.y, playerPos.z)) {
         seatedInTrolley = true;
@@ -375,8 +416,8 @@ export default defineRoom('doug-cassette-station', {
       // 7th-Floor Cloud Nine Summit Rooftop Fire-Pit -> Ultra-Chill Vibe!
       if (playerPos.y > SPIRE_FLOORS[6] - 1.5 && Math.hypot(playerPos.x - SPIRE_CENTER.x, playerPos.z - SPIRE_CENTER.z) < 6.5) {
         skySpire.triggerRooftopChill();
-        activeAudio?.playEasterEggChime();
-        activeHud?.showToast('☁️ CLOUD NINE ROOFTOP — Warm embers drift toward the static sky. Stay awhile.');
+        activeAudio?.playStarBells();
+        activeHud?.showToast('☁️ CLOUD NINE ROOFTOP — Warm embers drift toward Asteroid B-612 & the laughing stars.');
         return;
       }
       // 1st-Floor Lucky Static Casino -> Spin Neon Slots & Jackpot Wheel!
@@ -391,7 +432,7 @@ export default defineRoom('doug-cassette-station', {
         interiors.triggerSignalPulse();
         narrative.pulsedRooftopSignal = true;
         activeAudio?.playSignalPulse();
-        activeHud?.showToast('📡 PIRATE TX 88.4 MHz — Sky signal pulsed! Rain parts across Sector 9!');
+        activeHud?.showToast('📡 PIRATE TX 88.4 MHz — Rain parts across Sector 9! Look up at the golden star-bells!');
         return;
       }
       // 2nd-Floor Deckard's Rain Loft Esper Photo Terminal
@@ -604,10 +645,28 @@ export default defineRoom('doug-cassette-station', {
       }
       redrawBusSign(trolleyStatusLabel(trolleyState), cycle.clockLabel, cycle.weather.replace('_', ' '));
 
-      // 3. Street Life (Sims AI Residents, Shopkeepers, Commuters, Scooters) + Interiors + Static Spire 7 Biomes
+      // Crosswalk traffic light alternating phase every 10s (drives both signals & Cyber-Taxi yielding!)
+      const greenPhase = Math.floor(elapsed / 10) % 2 === 0;
+      for (const tl of city.trafficLights) {
+        tl.green.emissiveIntensity = greenPhase ? 2.1 : 0.12;
+        tl.red.emissiveIntensity = greenPhase ? 0.12 : 2.1;
+      }
+
+      // 3. Street Life (Sims AI Residents, Shopkeepers, Commuters, Scooters) + Interiors + Static Spire + Cyber-Taxis & Little Prince!
       streetLife.update(safeDt, elapsed, cycle, trolleyState);
       interiors.update(safeDt, elapsed);
       skySpire.update(safeDt, elapsed);
+      princeAndTraffic.update(safeDt, elapsed, cycle, trolleyState, greenPhase);
+
+      // Update live wet-asphalt moving vehicle headlight reflection pool!
+      const vehPool = princeAndTraffic.getNearestVehiclePool();
+      if (vehPool) {
+        street.uVehiclePos.value.set(vehPool.x, 0, vehPool.z);
+      } else if (trolleyState.phase !== 'OFFSCREEN') {
+        street.uVehiclePos.value.set(trolleyState.x - 5.2, 0, TROLLEY_TRACK_Z);
+      } else {
+        street.uVehiclePos.value.set(999, 0, 999);
+      }
 
       // 4. Falling Raindrops (scaled cleanly with rainIntensity & iPhone Eco Saver!)
       rainFrameTick++;
@@ -664,13 +723,6 @@ export default defineRoom('doug-cassette-station', {
       city.opticsDrone.rotation.y = elapsed * 0.9;
       if (city.catMochiTail) {
         city.catMochiTail.rotation.y = 0.3 + Math.sin(elapsed * 2.6) * 0.22;
-      }
-
-      // Crosswalk traffic light alternating phase every 10s
-      const greenPhase = Math.floor(elapsed / 10) % 2 === 0;
-      for (const tl of city.trafficLights) {
-        tl.green.emissiveIntensity = greenPhase ? 2.1 : 0.12;
-        tl.red.emissiveIntensity = greenPhase ? 0.12 : 2.1;
       }
 
       // 6. Player-Reactive Puddles, Shops, Easter Eggs & NPC Dialogue!
@@ -744,17 +796,21 @@ export default defineRoom('doug-cassette-station', {
           activeAudio?.playVendingJingle();
         }
 
-        // Discover all 7 Hidden Blade Runner / Neo-Tokyo Secrets (3D distance so 2F/3F secrets require climbing!)
+        // Discover all 11 Hidden Blade Runner, Neo-Tokyo & Little Prince Secrets!
         for (const egg of EASTER_EGGS) {
           if (!foundEggs.has(egg.id) && Math.hypot(playerPos.x - egg.x, playerPos.y - egg.y, playerPos.z - egg.z) < 2.1) {
             foundEggs.add(egg.id);
             narrative.secretsFound = foundEggs.size;
-            activeAudio?.playEasterEggChime();
+            if (egg.id === 'b612-glass-rose' || egg.id === 'box-with-sheep' || egg.id === 'golden-scarf-note') {
+              activeAudio?.playStarBells();
+            } else {
+              activeAudio?.playEasterEggChime();
+            }
             activeHud?.showToast(`SECRET (${foundEggs.size}/${EASTER_EGGS.length}) ${egg.name}: ${egg.lore}`);
           }
         }
 
-        // Find nearest talkable NPC in 3D across street + all 7 Static Spire biomes!
+        // Find nearest talkable NPC in 3D across street + all 7 Static Spire biomes + Little Prince cast!
         let nearest: TalkableNpc | null = null;
         let bestDist = 3.2;
         for (const npc of allNpcs) {
@@ -778,12 +834,16 @@ export default defineRoom('doug-cassette-station', {
             idx,
             nearest.lines.length,
           );
-          activeHud?.setNearbyInteractLabel(`💬 ${nearest.name}`);
+          activeHud?.setNearbyInteractLabel(nearest.id === 'renard-b612' ? '🦊 Tame Fox' : `💬 ${nearest.name}`);
         } else {
           activeHud?.setDialogue(null, '', '', 0, 0);
           const nearSeat = findNearestSitSpot(playerPos.x, playerPos.y, playerPos.z);
           if (seatedSpot || (seatedInTrolley && trolleyState.phase === 'BOARDING')) {
             activeHud?.setNearbyInteractLabel('🧍 Stand');
+          } else if (isNearRoseShrine(playerPos.x, playerPos.y, playerPos.z)) {
+            activeHud?.setNearbyInteractLabel('🌹 Tend Rose');
+          } else if (playerPos.y < 2.2 && Math.hypot(playerPos.x - -6.0, playerPos.z - 19.6) < 2.6) {
+            activeHud?.setNearbyInteractLabel('☎️ Dial B-612');
           } else if (isInsideTrolleyCabin(playerPos.x, playerPos.y, playerPos.z) && !seatedInTrolley) {
             activeHud?.setNearbyInteractLabel('🪑 Sit & Ride');
           } else if (nearSeat) {

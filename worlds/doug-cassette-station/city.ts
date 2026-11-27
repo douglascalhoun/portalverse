@@ -24,6 +24,10 @@ import towerUrl from './assets/neo_tokyo_tower.glb?url';
 import trolleyUrl from './assets/electro_trolley.glb?url';
 import scooterUrl from './assets/cyber_scooter.glb?url';
 import humanUrl from './assets/cyber_human.glb?url';
+import roseShrineUrl from './assets/b612_rose_shrine.glb?url';
+import taxiSpinnerUrl from './assets/cyber_taxi_spinner.glb?url';
+import biplaneUrl from './assets/little_prince_biplane.glb?url';
+import type { CityPbrMaterialPack } from './pbrMaterials';
 
 export interface BlenderAssetPack {
   noodleBar: GLTF;
@@ -31,17 +35,23 @@ export interface BlenderAssetPack {
   trolley: GLTF;
   scooter: GLTF;
   human: GLTF;
+  roseShrine: GLTF;
+  taxiSpinner: GLTF;
+  biplane: GLTF;
 }
 
 export async function loadBlenderAssets(): Promise<BlenderAssetPack> {
-  const [noodleBar, tower, trolley, scooter, human] = await Promise.all([
+  const [noodleBar, tower, trolley, scooter, human, roseShrine, taxiSpinner, biplane] = await Promise.all([
     loadGLB(noodleBarUrl),
     loadGLB(towerUrl),
     loadGLB(trolleyUrl),
     loadGLB(scooterUrl),
     loadGLB(humanUrl),
+    loadGLB(roseShrineUrl),
+    loadGLB(taxiSpinnerUrl),
+    loadGLB(biplaneUrl),
   ]);
-  return { noodleBar, tower, trolley, scooter, human };
+  return { noodleBar, tower, trolley, scooter, human, roseShrine, taxiSpinner, biplane };
 }
 
 export function disposeBlenderAssets(pack: BlenderAssetPack): void {
@@ -50,6 +60,9 @@ export function disposeBlenderAssets(pack: BlenderAssetPack): void {
   disposeObject(pack.trolley.scene);
   disposeObject(pack.scooter.scene);
   disposeObject(pack.human.scene);
+  disposeObject(pack.roseShrine.scene);
+  disposeObject(pack.taxiSpinner.scene);
+  disposeObject(pack.biplane.scene);
 }
 
 export interface ResourceBag {
@@ -341,6 +354,7 @@ export async function buildNeoTokyoCorner(
   assets: BlenderAssetPack,
   streetMat: THREE.MeshBasicNodeMaterial,
   perf: IPhonePerformanceProfile = DESKTOP_ROOM_PROFILE,
+  pbr?: CityPbrMaterialPack,
 ): Promise<CityBuildResult> {
   const rand = seededRandom(204911);
   const solids: { boxes: SolidBox[]; cylinders: SolidCylinder[] } = { boxes: [], cylinders: [] };
@@ -391,8 +405,8 @@ export async function buildNeoTokyoCorner(
     root.add(opticsCyanLight, analogPinkLight, conbiniGoldLight);
   }
 
-  const darkSteelMat = res.mat(new THREE.MeshStandardMaterial({ color: '#1b2232', roughness: 0.36, metalness: 0.78, envMapIntensity: 1.4 }));
-  const concreteMat = res.mat(new THREE.MeshStandardMaterial({ color: '#222838', roughness: 0.78, envMapIntensity: 1.1 }));
+  const darkSteelMat = pbr ? pbr.steel : res.mat(new THREE.MeshStandardMaterial({ color: '#1b2232', roughness: 0.36, metalness: 0.78, envMapIntensity: 1.4 }));
+  const concreteMat = pbr ? pbr.concrete : res.mat(new THREE.MeshStandardMaterial({ color: '#222838', roughness: 0.78, envMapIntensity: 1.1 }));
   const chromeMat = res.mat(new THREE.MeshStandardMaterial({ color: '#cbd5e1', roughness: 0.16, metalness: 0.94, envMapIntensity: 1.6 }));
   const glassMat = res.mat(new THREE.MeshStandardMaterial({
     color: '#93c5fd',
@@ -1175,6 +1189,19 @@ export async function buildNeoTokyoCorner(
       const tape = new THREE.Mesh(res.geo(new THREE.BoxGeometry(0.42, 0.25, 0.08)), amberNeonMat);
       tape.position.y = 0.78;
       g.add(tape);
+    } else if (egg.id === 'b612-glass-rose') {
+      const petalGem = new THREE.Mesh(res.geo(new THREE.OctahedronGeometry(0.14, 0)), pinkNeonMat);
+      petalGem.position.y = 0.56;
+      g.add(petalGem);
+    } else if (egg.id === 'box-with-sheep') {
+      const starPip = new THREE.Mesh(res.geo(new THREE.OctahedronGeometry(0.15, 0)), amberNeonMat);
+      starPip.position.y = 0.88;
+      g.add(starPip);
+    } else if (egg.id === 'golden-scarf-note') {
+      const chart = new THREE.Mesh(res.geo(new THREE.BoxGeometry(0.32, 0.03, 0.22)), amberNeonMat);
+      chart.position.y = 0.62;
+      chart.rotation.z = 0.14;
+      g.add(chart);
     } else {
       const furMat = res.mat(new THREE.MeshStandardMaterial({ color: '#fef3c7', roughness: 0.82 }));
       const patchMat = res.mat(new THREE.MeshStandardMaterial({ color: '#f97316', roughness: 0.82 }));
