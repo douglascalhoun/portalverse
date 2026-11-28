@@ -33,6 +33,12 @@ import hiveTenementUrl from './assets/hive_tenement_block.glb?url';
 import pipeGantryUrl from './assets/underhive_pipe_gantry.glb?url';
 import utilityClusterUrl from './assets/cyber_utility_cluster.glb?url';
 import type { CityPbrMaterialPack } from './pbrMaterials';
+import {
+  buildInstancedGltfGroup,
+  compactArticulatedGltfScene,
+  compactStaticGltfScene,
+  type InstanceTransform,
+} from './perfBatch';
 
 export interface BlenderAssetPack {
   noodleBar: GLTF;
@@ -77,6 +83,21 @@ export async function loadBlenderAssets(): Promise<BlenderAssetPack> {
     loadGLB(pipeGantryUrl),
     loadGLB(utilityClusterUrl),
   ]);
+
+  // Compact multi-node Blender GLBs by material once at load time (e.g. 361-node tower -> 10 meshes!)
+  noodleBar.scene = compactStaticGltfScene(noodleBar.scene, 'noodle-bar');
+  tower.scene = compactStaticGltfScene(tower.scene, 'neo-tokyo-tower');
+  trolley.scene = compactStaticGltfScene(trolley.scene, 'electro-trolley');
+  scooter.scene = compactStaticGltfScene(scooter.scene, 'cyber-scooter');
+  roseShrine.scene = compactStaticGltfScene(roseShrine.scene, 'b612-rose-shrine');
+  taxiSpinner.scene = compactStaticGltfScene(taxiSpinner.scene, 'cyber-taxi-spinner');
+  streetKiosk.scene = compactStaticGltfScene(streetKiosk.scene, 'cyber-street-kiosk');
+  hiveTenement.scene = compactStaticGltfScene(hiveTenement.scene, 'hive-tenement-block');
+  pipeGantry.scene = compactStaticGltfScene(pipeGantry.scene, 'underhive-pipe-gantry');
+  utilityCluster.scene = compactStaticGltfScene(utilityCluster.scene, 'cyber-utility-cluster');
+  biplane.scene = compactArticulatedGltfScene(biplane.scene, ['Propeller']);
+  human.scene = compactArticulatedGltfScene(human.scene, ['Head', 'Torso', 'ArmL', 'ArmR', 'LegL', 'LegR']);
+
   return {
     noodleBar,
     tower,
@@ -382,6 +403,7 @@ export interface CityBuildResult {
   trafficLights: Array<{ red: THREE.MeshStandardMaterial; green: THREE.MeshStandardMaterial }>;
   easterEggVisuals: Array<{ id: string; group: THREE.Group; halo: THREE.Mesh }>;
   catMochiTail: THREE.Mesh;
+  streetLights: THREE.PointLight[];
 }
 
 /**
@@ -450,20 +472,18 @@ export async function buildNeoTokyoCorner(
   floorMesh.name = 'neo-tokyo-intersection';
   root.add(floorMesh);
 
-  // Moody Local Blade Runner PointLights (sodium-vapor amber + oxidized teal rain pools!)
-  const noodleWarmLight = new THREE.PointLight('#ff8c38', perf.isIPhone ? 22 : 20, 22, 1.5);
+  // Moody Local Blade Runner PointLights (capped at 3 max so MacBook/mobile PBR shaders stay 60 FPS!)
+  const noodleWarmLight = new THREE.PointLight('#ff8c38', perf.isIPhone ? 22 : 20, 24, 1.5);
   noodleWarmLight.position.set(NOODLE_BAR_POS.x + 2.4, 2.7, NOODLE_BAR_POS.z);
-  const crosswalkSodium = new THREE.PointLight('#ffa95c', perf.isIPhone ? 18 : 16, 26, 1.4);
+  const crosswalkSodium = new THREE.PointLight('#ffa95c', perf.isIPhone ? 18 : 17, 28, 1.4);
   crosswalkSodium.position.set(0, 6.2, 0);
+  const streetLights: THREE.PointLight[] = [noodleWarmLight, crosswalkSodium];
   root.add(noodleWarmLight, crosswalkSodium);
   if (perf.pointLightCount >= 5) {
-    const opticsCyanLight = new THREE.PointLight('#14b8a6', 12, 18, 1.5);
+    const opticsCyanLight = new THREE.PointLight('#14b8a6', 14, 24, 1.45);
     opticsCyanLight.position.set(BUS_STOP_POS.x, 2.8, BUS_STOP_POS.z + 1.2);
-    const analogPinkLight = new THREE.PointLight('#e11d48', 11, 16, 1.5);
-    analogPinkLight.position.set(ANALOG_SHOP_POS.x + 2.5, 2.6, ANALOG_SHOP_POS.z);
-    const conbiniGoldLight = new THREE.PointLight('#d97706', 12, 18, 1.5);
-    conbiniGoldLight.position.set(CONBINI_POS.x - 2.4, 2.7, CONBINI_POS.z);
-    root.add(opticsCyanLight, analogPinkLight, conbiniGoldLight);
+    streetLights.push(opticsCyanLight);
+    root.add(opticsCyanLight);
   }
 
   const darkSteelMat = pbr ? pbr.steel : res.mat(new THREE.MeshStandardMaterial({ color: '#1b2232', roughness: 0.36, metalness: 0.78, envMapIntensity: 1.4 }));
@@ -1072,13 +1092,9 @@ export async function buildNeoTokyoCorner(
     { x: 34.2, z: 14.2, sy: 0.88, rotY: 0 },
   ];
 
+  const heroTowerTransforms: InstanceTransform[] = [];
   for (const t of towerSpecs.slice(0, perf.towerCount)) {
-    const tMesh = assets.tower.scene.clone(true);
-    enhancePbrSheen(tMesh, 1.35);
-    tMesh.position.set(t.x, 0, t.z);
-    tMesh.scale.set(1, t.sy, 1);
-    tMesh.rotation.y = t.rotY;
-    root.add(tMesh);
+    heroTowerTransforms.push({ x: t.x, y: 0, z: t.z, ry: t.rotY, sx: 1, sy: t.sy, sz: 1 });
 
     // Solid 3D building collision box for every megabuilding tower!
     solids.boxes.push({
@@ -1106,6 +1122,7 @@ export async function buildNeoTokyoCorner(
       root.add(vMesh);
     }
   }
+  root.add(buildInstancedGltfGroup(assets.tower.scene, heroTowerTransforms, 'hero-neo-tokyo-towers', 1.35));
 
   // Towering Blade Runner holographic sky-billboards overhanging the corner
   const skyBillTexA = res.tex(createScaledSign(512, 256, '#05101f', '#22d3ee', [
@@ -1188,7 +1205,7 @@ export async function buildNeoTokyoCorner(
     addSteamEmitter(root, gx, gy + 0.12, gz, 4, 0.45);
   }
 
-  // 7B. SCULPTED BLENDER STREET & UNDERHIVE CYBER-KIOSKS (`cyber_street_kiosk.glb`)
+  // 7B. GPU-INSTANCED SCULPTED BLENDER STREET & UNDERHIVE CYBER-KIOSKS (`cyber_street_kiosk.glb`)
   const kioskSpots: ReadonlyArray<{ x: number; y: number; z: number; ry: number }> = [
     { x: 6.1, y: stationHeight(6.1, 9.2), z: 9.2, ry: -Math.PI / 2 },
     { x: 6.2, y: stationHeight(6.2, -11.4), z: -11.4, ry: -Math.PI / 2 },
@@ -1198,12 +1215,8 @@ export async function buildNeoTokyoCorner(
     { x: 3.55, y: -4.2, z: -9.2, ry: -Math.PI / 2 },
     { x: -3.55, y: -4.2, z: -10.8, ry: Math.PI / 2 },
   ];
+  root.add(buildInstancedGltfGroup(assets.streetKiosk.scene, kioskSpots, 'cyber-street-kiosks', 1.35));
   for (const ks of kioskSpots) {
-    const kMesh = assets.streetKiosk.scene.clone(true);
-    enhancePbrSheen(kMesh, 1.35);
-    kMesh.position.set(ks.x, ks.y, ks.z);
-    kMesh.rotation.y = ks.ry;
-    root.add(kMesh);
     solids.boxes.push({
       minX: ks.x - 0.72,
       maxX: ks.x + 0.72,
@@ -1344,5 +1357,6 @@ export async function buildNeoTokyoCorner(
     trafficLights,
     easterEggVisuals,
     catMochiTail,
+    streetLights,
   };
 }

@@ -12,6 +12,7 @@ import {
 import { createVolumetricConeTex, type ResourceBag } from './city';
 import type { CityPbrMaterialPack } from './pbrMaterials';
 import type { IPhonePerformanceProfile } from './iphoneMode';
+import { mergeStaticMeshesInGroup } from './perfBatch';
 
 export interface InteriorsHandle {
   update: (dt: number, elapsed: number) => void;
@@ -599,6 +600,7 @@ export async function buildInteriorsAndLivingCity(
   const spireRampSign = new THREE.Mesh(res.geo(new THREE.PlaneGeometry(2.1, 0.72)), res.mat(new THREE.MeshBasicMaterial({ map: spireRampTex, side: THREE.DoubleSide })));
   spireRampSign.position.set(11.1, loftY + 2.45, 15.75);
   skyNet.add(spireRampSign);
+  mergeStaticMeshesInGroup(skyNet, res);
 
   // =========================================================================
   // 5. LIVING ANIMATED WINDOWS ON SURROUNDING MEGABUILDING TOWERS!

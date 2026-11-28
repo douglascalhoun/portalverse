@@ -113,22 +113,40 @@ export function buildCharacterModel(
     if (mesh.isMesh) solidMeshes.push(mesh);
   });
 
+  // Deduplicate cloned materials per character (1 material per source slot instead of 1 per mesh!)
+  const matCache = new Map<THREE.Material, THREE.MeshStandardMaterial>();
   for (const mesh of solidMeshes) {
     const src = mesh.material as THREE.MeshStandardMaterial;
-    const mat = src.clone();
-    mat.transparent = includeWireframe;
-    mat.envMapIntensity = 1.55;
-    if (src.name === 'TrenchCoat') mat.color.copy(coatColor);
-    else if (src.name === 'HumanSkin') mat.color.copy(skinColor);
-    else if (src.name === 'TechPants') mat.color.copy(pantsColor);
-    else if (src.name === 'NeonAccent') {
-      mat.color.copy(accentColor);
-      mat.emissive.copy(accentColor);
-      mat.emissiveIntensity = 2.0;
+    const isTinted =
+      src.name === 'TrenchCoat' ||
+      src.name === 'HumanSkin' ||
+      src.name === 'TechPants' ||
+      src.name === 'NeonAccent';
+
+    let mat = matCache.get(src);
+    if (!mat) {
+      if (!includeWireframe && !isTinted) {
+        // Stationary NPCs share untinted PBR materials directly with zero extra shader/material state!
+        src.envMapIntensity = 1.55;
+        mat = src;
+      } else {
+        mat = src.clone();
+        mat.transparent = includeWireframe;
+        mat.envMapIntensity = 1.55;
+        if (src.name === 'TrenchCoat') mat.color.copy(coatColor);
+        else if (src.name === 'HumanSkin') mat.color.copy(skinColor);
+        else if (src.name === 'TechPants') mat.color.copy(pantsColor);
+        else if (src.name === 'NeonAccent') {
+          mat.color.copy(accentColor);
+          mat.emissive.copy(accentColor);
+          mat.emissiveIntensity = 2.0;
+        }
+        res.mat(mat);
+        solidMats.push(mat);
+      }
+      matCache.set(src, mat);
     }
-    res.mat(mat);
     mesh.material = mat;
-    solidMats.push(mat);
 
     // Attach a co-animated glowing wireframe clone only on roaming characters that dissolve at distance!
     if (wireMat) {

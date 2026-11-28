@@ -492,4 +492,67 @@ describe('multi-story stairs, solid interior walls, Sims AI engine, and Block 32
     expect(cy).toBeCloseTo(FLOOR_2_Y, 2);
     expect(stationHeight(-10.8, -32.2, cy)).toBeCloseTo(FLOOR_2_Y, 2);
   });
+
+  it('compacts multi-node GLBs by material, preserves articulated pivots, and batches static meshes into GPU instances', async () => {
+    const THREE = await import('three/webgpu');
+    const {
+      compactStaticGltfScene,
+      compactArticulatedGltfScene,
+      buildInstancedGltfGroup,
+      mergeStaticMeshesInGroup,
+    } = await import('./perfBatch');
+    const { createResourceBag } = await import('./city');
+
+    const matA = new THREE.MeshStandardMaterial({ name: 'Steel', color: '#334155' });
+    const matB = new THREE.MeshStandardMaterial({ name: 'Glow', color: '#22d3ee' });
+
+    // 1. Static GLB with 12 meshes across 2 materials collapses to 2 merged meshes
+    const raw = new THREE.Group();
+    for (let i = 0; i < 12; i++) {
+      const m = new THREE.Mesh(new THREE.BoxGeometry(1, 1, 1), i % 2 === 0 ? matA : matB);
+      m.position.set(i * 2, 0, 0);
+      raw.add(m);
+    }
+    const compacted = compactStaticGltfScene(raw, 'test-tower');
+    expect(compacted.children).toHaveLength(2);
+
+    // 2. GPU instancing 25 towers emits only 2 InstancedMesh draw calls!
+    const transforms = Array.from({ length: 25 }, (_, i) => ({ x: i * 10, z: 0, ry: 0 }));
+    const instGroup = buildInstancedGltfGroup(compacted, transforms, 'inst-towers');
+    expect(instGroup.children).toHaveLength(2);
+    expect((instGroup.children[0] as InstanceType<typeof THREE.InstancedMesh>).count).toBe(25);
+
+    // 3. Articulated human compaction preserves named Head & ArmL pivots
+    const human = new THREE.Group();
+    const head = new THREE.Group();
+    head.name = 'Head';
+    head.position.set(0, 1.6, 0);
+    head.add(new THREE.Mesh(new THREE.BoxGeometry(0.2, 0.2, 0.2), matA));
+    head.add(new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.1, 0.1), matA));
+    const armL = new THREE.Group();
+    armL.name = 'ArmL';
+    armL.position.set(-0.3, 1.3, 0);
+    armL.add(new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.5, 0.1), matB));
+    human.add(head, armL);
+    const compHuman = compactArticulatedGltfScene(human, ['Head', 'ArmL']);
+    expect(compHuman.getObjectByName('Head')?.children).toHaveLength(1);
+    expect(compHuman.getObjectByName('ArmL')?.children).toHaveLength(1);
+
+    // 4. Static group batcher skips animated objects while merging static siblings
+    const res = createResourceBag();
+    const grp = new THREE.Group();
+    const animated = new THREE.Mesh(res.geo(new THREE.BoxGeometry(1, 1, 1)), matA);
+    grp.add(animated);
+    for (let i = 0; i < 6; i++) {
+      const s = new THREE.Mesh(res.geo(new THREE.BoxGeometry(1, 1, 1)), matA);
+      s.position.set(i * 3, 0, 0);
+      grp.add(s);
+    }
+    const batches = mergeStaticMeshesInGroup(grp, res, { skipObjects: new Set([animated]) });
+    expect(batches).toBe(1);
+    expect(grp.children).toHaveLength(2); // animated mesh + 1 merged static batch
+    res.dispose();
+    matA.dispose();
+    matB.dispose();
+  });
 });

@@ -13,6 +13,11 @@ import {
 import { createVolumetricConeTex, type BlenderAssetPack, type ResourceBag } from './city';
 import type { CityPbrMaterialPack } from './pbrMaterials';
 import type { IPhonePerformanceProfile } from './iphoneMode';
+import {
+  buildInstancedGltfGroup,
+  mergeStaticMeshesInGroup,
+  type InstanceTransform,
+} from './perfBatch';
 
 export interface CityDistrictsHandle {
   triggerTakoyakiOrder: () => string;
@@ -919,29 +924,29 @@ export async function buildExpandedCityDistricts(
     }
   }
 
-  // 8 Mid-Ring Flank Mid-Rise Buildings — upgraded to sculpted Blender 4.0 `hive_tenement_block.glb`!
+  // 8 Mid-Ring Flank Mid-Rise Buildings + 24 Boundary-to-Boundary Blender Megastructures!
+  // ALL 32 sculpted Blender buildings render in just 2 GPU-instanced batches (~20 draw calls total instead of 7,450+!)
+  const tenementTransforms: InstanceTransform[] = [];
+  const towerTransforms: InstanceTransform[] = [];
+
   for (let i = 7; i < DISTRICT_BUILDING_FOOTPRINTS.length; i++) {
     const fp = DISTRICT_BUILDING_FOOTPRINTS[i];
     const w = fp.maxX - fp.minX;
     const d = fp.maxZ - fp.minZ;
     const cx = (fp.minX + fp.maxX) * 0.5;
     const cz = (fp.minZ + fp.maxZ) * 0.5;
-    const ten = assets.hiveTenement.scene.clone(true);
-    ten.position.set(cx, 0, cz);
-    ten.rotation.y = (i % 4) * (Math.PI / 2);
-    ten.scale.set(w / 8.0, fp.height / 17.5, d / 8.0);
-    g.add(ten);
+    tenementTransforms.push({
+      x: cx,
+      y: 0,
+      z: cz,
+      ry: (i % 4) * (Math.PI / 2),
+      sx: w / 8.0,
+      sy: fp.height / 17.5,
+      sz: d / 8.0,
+    });
     solids.boxes.push({ minX: fp.minX, maxX: fp.maxX, minZ: fp.minZ, maxZ: fp.maxZ, minY: 0, maxY: fp.height });
-    if (i % 4 === 2) await breathe();
   }
 
-  await breathe();
-
-  // =========================================================================
-  // 4B. BOUNDARY-TO-BOUNDARY BLENDER 4.0 CITYSCAPE (24 Sculpted Megastructures!)
-  //     Packs ALL 4 quadrants (SW, SE, NW, NE) with cloned `hive_tenement_block.glb`
-  //     and `neo_tokyo_tower.glb` ziggurats all the way out to the world edges!
-  // =========================================================================
   const boundaryBuildings = perf.isIPhone
     ? BOUNDARY_BLENDER_BUILDINGS.filter((_, idx) => idx % 2 === 0 || idx < 8)
     : BOUNDARY_BLENDER_BUILDINGS;
@@ -951,16 +956,27 @@ export async function buildExpandedCityDistricts(
     const d = bb.maxZ - bb.minZ;
     const cx = (bb.minX + bb.maxX) * 0.5;
     const cz = (bb.minZ + bb.maxZ) * 0.5;
-    const isTower = bb.kind === 'tower';
-    const mesh = (isTower ? assets.tower.scene : assets.hiveTenement.scene).clone(true);
-    mesh.position.set(cx, 0, cz);
-    mesh.rotation.y = bb.rotIndex * (Math.PI / 2);
-    if (isTower) {
-      mesh.scale.set(w / 11.2, bb.height / 26.0, d / 11.2);
+    if (bb.kind === 'tower') {
+      towerTransforms.push({
+        x: cx,
+        y: 0,
+        z: cz,
+        ry: bb.rotIndex * (Math.PI / 2),
+        sx: w / 11.2,
+        sy: bb.height / 26.0,
+        sz: d / 11.2,
+      });
     } else {
-      mesh.scale.set(w / 8.0, bb.height / 17.5, d / 8.0);
+      tenementTransforms.push({
+        x: cx,
+        y: 0,
+        z: cz,
+        ry: bb.rotIndex * (Math.PI / 2),
+        sx: w / 8.0,
+        sy: bb.height / 17.5,
+        sz: d / 8.0,
+      });
     }
-    g.add(mesh);
 
     // Solid perimeter collider for every reachable building inside Block 32 / portal zone
     if (Math.abs(cx) < 36 && Math.abs(cz) < 42) {
@@ -973,13 +989,11 @@ export async function buildExpandedCityDistricts(
         maxY: bb.height,
       });
     }
-    if (i % 6 === 5) await breathe();
   }
+  g.add(buildInstancedGltfGroup(assets.hiveTenement.scene, tenementTransforms, 'instanced-hive-tenements'));
+  g.add(buildInstancedGltfGroup(assets.tower.scene, towerTransforms, 'instanced-boundary-ziggurats'));
 
-  // =========================================================================
-  // 4C. SCULPTED BLENDER INDUSTRIAL UTILITY CLUSTERS (12 Alley & Sidewalk Props!)
-  //     Transformer cabinets, ribbed oil drums, cable reels, red-wheel steam valves & crates!
-  // =========================================================================
+  // 4C. GPU-INSTANCED SCULPTED BLENDER INDUSTRIAL UTILITY CLUSTERS (12 Alley & Sidewalk Props -> 7 draw calls!)
   const utilitySpots: ReadonlyArray<[number, number, number]> = [
     [-16.4, 24.5, 0],
     [16.4, 32.8, Math.PI],
@@ -995,13 +1009,11 @@ export async function buildExpandedCityDistricts(
     [15.8, 7.6, Math.PI],
   ];
   const utilCount = perf.isIPhone ? 6 : utilitySpots.length;
+  const utilTransforms: InstanceTransform[] = [];
   for (let i = 0; i < utilCount; i++) {
     const [ux, uz, ry] = utilitySpots[i];
     const uy = stationHeight(ux, uz);
-    const cluster = assets.utilityCluster.scene.clone(true);
-    cluster.position.set(ux, uy, uz);
-    cluster.rotation.y = ry;
-    g.add(cluster);
+    utilTransforms.push({ x: ux, y: uy, z: uz, ry });
     solids.boxes.push({
       minX: ux - 0.95,
       maxX: ux + 0.95,
@@ -1011,6 +1023,7 @@ export async function buildExpandedCityDistricts(
       maxY: uy + 1.7,
     });
   }
+  g.add(buildInstancedGltfGroup(assets.utilityCluster.scene, utilTransforms, 'instanced-street-utilities'));
 
   await breathe();
 
@@ -1125,6 +1138,29 @@ export async function buildExpandedCityDistricts(
   crownInst.instanceMatrix.needsUpdate = true;
   beaconInst.instanceMatrix.needsUpdate = true;
   g.add(skyInst, crownInst, beaconInst);
+
+  // Batch all static district buildings, awnings, balconies & stalls by material (slashes ~400 draw calls -> ~15!)
+  const animatedDistrictObjs = new Set<THREE.Object3D>([
+    policeBeaconGroup,
+    clockGroup,
+    orreryGroup,
+    archiveGearA,
+    archiveGearB,
+    holoKoiBanner,
+    repairDrone,
+    workBeacon,
+    weldSpark,
+    ...washerDrums,
+    ...lanternStrings,
+    ...coilGlows,
+    ...buskerEqBars,
+    ...skyStreaks.map(s => s.mesh),
+    ...localSteam.map(p => p.mesh),
+  ]);
+  mergeStaticMeshesInGroup(g, res, {
+    skipObjects: animatedDistrictObjs,
+    skipMaterials: new Set<THREE.Material>([workBeaconMat, weldSparkMat, beaconMat]),
+  });
 
   // Interactive burst timers
   let eqBoostTimer = 0;

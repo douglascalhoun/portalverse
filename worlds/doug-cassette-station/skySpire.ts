@@ -18,9 +18,11 @@ import type { CityPbrMaterialPack } from './pbrMaterials';
 import type { IPhonePerformanceProfile } from './iphoneMode';
 import { buildCharacterModel, type CharacterPalette, type CharacterRig, type TalkableNpc } from './characters';
 import { createOrganicTailGeo } from './models';
+import { buildInstancedGltfGroup, type InstanceTransform } from './perfBatch';
 
 export interface SkySpireHandle {
   npcs: TalkableNpc[];
+  roofLights: THREE.PointLight[];
   triggerCasinoSpin: () => string;
   triggerRooftopChill: () => void;
   update: (dt: number, elapsed: number) => void;
@@ -295,6 +297,10 @@ export async function buildOuterCityAndStaticSpire(
   ];
 
   const outerCount = perf.isIPhone ? 12 : outerBuildings.length;
+  const outerTenementTransforms: InstanceTransform[] = [];
+  const outerTowerTransforms: InstanceTransform[] = [];
+  const sharedWireBoxGeo = res.geo(new THREE.BoxGeometry(1, 1, 1, 2, 4, 2));
+
   for (let i = 0; i < outerCount; i++) {
     const ob = outerBuildings[i];
     const dist = Math.hypot(ob.x, ob.z);
@@ -304,19 +310,29 @@ export async function buildOuterCityAndStaticSpire(
     const wireOp = Math.min(0.75, 0.14 + fadeT * 0.65);
 
     if (solidOp > 0.12) {
-      const useZiggurat = ob.h >= 24;
-      const model = (useZiggurat ? assets.tower.scene : assets.hiveTenement.scene).clone(true);
-      if (useZiggurat) {
-        model.scale.set(ob.w / 11.2, ob.h / 26.0, ob.d / 11.2);
+      if (ob.h >= 24) {
+        outerTowerTransforms.push({
+          x: ob.x,
+          y: 0,
+          z: ob.z,
+          ry: (i % 4) * (Math.PI / 2),
+          sx: ob.w / 11.2,
+          sy: ob.h / 26.0,
+          sz: ob.d / 11.2,
+        });
       } else {
-        model.scale.set(ob.w / 8.0, ob.h / 17.5, ob.d / 8.0);
+        outerTenementTransforms.push({
+          x: ob.x,
+          y: 0,
+          z: ob.z,
+          ry: (i % 4) * (Math.PI / 2),
+          sx: ob.w / 8.0,
+          sy: ob.h / 17.5,
+          sz: ob.d / 8.0,
+        });
       }
-      model.position.set(ob.x, 0, ob.z);
-      model.rotation.y = (i % 4) * (Math.PI / 2);
-      root.add(model);
     }
 
-    const bGeo = res.geo(new THREE.BoxGeometry(ob.w, ob.h, ob.d, 2, 4, 2));
     const wMat = res.mat(new THREE.MeshBasicMaterial({
       color: ob.wireCol,
       wireframe: true,
@@ -325,9 +341,11 @@ export async function buildOuterCityAndStaticSpire(
       blending: THREE.AdditiveBlending,
       depthWrite: false,
     }));
-    const wireMesh = new THREE.Mesh(bGeo, wMat);
+    const wireMesh = new THREE.Mesh(sharedWireBoxGeo, wMat);
     wireMesh.position.set(ob.x, ob.h * 0.5, ob.z);
-    wireMesh.scale.setScalar(1.03);
+    wireMesh.scale.set(ob.w * 1.03, ob.h * 1.03, ob.d * 1.03);
+    wireMesh.matrixAutoUpdate = false;
+    wireMesh.updateMatrix();
     root.add(wireMesh);
 
     if (dist < 35) {
@@ -340,8 +358,9 @@ export async function buildOuterCityAndStaticSpire(
         maxY: ob.h,
       });
     }
-    if (i % 6 === 5) await breathe();
   }
+  root.add(buildInstancedGltfGroup(assets.hiveTenement.scene, outerTenementTransforms, 'outer-dissolve-tenements'));
+  root.add(buildInstancedGltfGroup(assets.tower.scene, outerTowerTransforms, 'outer-dissolve-ziggurats'));
   await breathe();
 
   // =========================================================================
@@ -1216,9 +1235,12 @@ export async function buildOuterCityAndStaticSpire(
   let casinoBoost = 0;
   let chillGlow = 0;
   const dummy = new THREE.Object3D();
+  // Keep 7F Cloud Nine campfire PointLight disabled while player is down on the street/Underhive
+  fireLight.visible = false;
 
   return {
     npcs,
+    roofLights: [fireLight],
     triggerCasinoSpin() {
       casinoBoost = 4.5;
       const outcomes = [

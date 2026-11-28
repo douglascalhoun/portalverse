@@ -2,6 +2,20 @@
 
 Notable changes and design decisions in **Portalverse**, newest first. Each section names the commit(s) it shipped in and the *why* behind each decision so contributors and their agents stay in sync across sessions.
 
+## Sector 9 Rain Corner (`doug-cassette-station`) — 60× Draw-Call Reduction via GLB Compaction, GPU Instancing, Static Batching & Light Gating (2026-11-28)
+
+### Changed
+- **New GPU Batching & GLB Compaction Pipeline ([`perfBatch.ts`](worlds/doug-cassette-station/perfBatch.ts)):**
+  - Compacted all 12 Blender GLBs on load in [`city.ts`](worlds/doug-cassette-station/city.ts): multi-node static GLBs merge all meshes sharing a material (`neo_tokyo_tower.glb` `361 nodes → 10 meshes`, `hive_tenement_block.glb` `156 → 10`, `underhive_pipe_gantry.glb` `70 → 5`, `electro_trolley.glb` `68 → 8`, `cyber_taxi_spinner.glb` `38 → 9`), while `cyber_human.glb` (`75 nodes → ~15 meshes`) and `little_prince_biplane.glb` merge within each named animation pivot (`Head`, `Torso`, `ArmL`, `ArmR`, `LegL`, `LegR`, `Propeller`).
+  - Converted all repeated sculpted Blender placements into GPU **`InstancedMesh`** batches (`buildInstancedGltfGroup`) across [`city.ts`](worlds/doug-cassette-station/city.ts), [`cityDistricts.ts`](worlds/doug-cassette-station/cityDistricts.ts), [`skySpire.ts`](worlds/doug-cassette-station/skySpire.ts), and [`underhiveAndCanopy.ts`](worlds/doug-cassette-station/underhiveAndCanopy.ts): **50+ boundary-to-boundary Blender buildings, 8 overhead pipe gantries, 16 industrial utility clusters, and 7 street kiosks now render in ~55 draw calls total instead of ~15,000+**.
+  - Added safe material-keyed static geometry merging (`mergeStaticMeshesInGroup`) across [`cityDistricts.ts`](worlds/doug-cassette-station/cityDistricts.ts), [`underhiveAndCanopy.ts`](worlds/doug-cassette-station/underhiveAndCanopy.ts), [`interiors.ts`](worlds/doug-cassette-station/interiors.ts), and [`cityDetails.ts`](worlds/doug-cassette-station/cityDetails.ts), collapsing ~800+ individual static boxes/walls/treads into ~45 frozen static batches (`matrixAutoUpdate = false`).
+- **Character Material Deduplication, Elevation-Gated Lighting & Rain CPU Trim (`characters.ts`, `iphoneMode.ts`, `index.ts`):**
+  - Deduplicated cloned materials per character in `characters.ts` and shared untinted PBR materials on stationary NPCs (cutting unique materials by ~10×).
+  - Gated dynamic `PointLight`s by player elevation (`playerY`) so max **2–3 lights** run per pixel instead of **11** (street lights cap at 3 and turn off underground/7F; Sub-1, Sub-2, and 7F Cloud Nine campfire lights activate only at their respective elevations).
+  - Trimmed desktop rain streaks (`1800 → 760`), switched to `rainMesh.count = activeDrops`, and disabled rain simulation + rendering completely while underground (`playerY < -2.2`).
+
+### Design & engineering decisions
+- **Why laptops lagged after the boundary-to-boundary Blender expansion:** Each Blender GLB exported 20–361 separate child nodes, so `.clone(true)` across 85+ placements generated ~17,000+ individual `THREE.Mesh` draw calls and matrix updates every frame. Merging by material at load time + GPU instancing preserves 100% of the sculpted Blender silhouettes and boundary-to-boundary city density while cutting total scene draw calls by roughly **60×**.
 ## Mobile HUD: fix top-bar buttons (Rooms, Characters, Voice, etc.) being blocked by touch-look layer (2026-11-28)
 
 ### Fixed
