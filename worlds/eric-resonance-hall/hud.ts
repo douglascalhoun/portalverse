@@ -65,6 +65,7 @@ export class HallPanel {
   private chartFor = '';
   private lastText = 0;
   private dragging = false;
+  private lastPlace = 0;
   private readonly onKey: (e: KeyboardEvent) => void;
 
   constructor(private readonly S: HallState, private readonly onListen: () => void) {
@@ -287,8 +288,27 @@ export class HallPanel {
     this.toggles.dist.textContent = `Distances ×${this.S.distance}`;
   }
 
+  /** on a touch screen the panel sits just above the touch buttons (and below the top bar), wherever they are */
+  private place(): void {
+    const now = performance.now();
+    if (now - this.lastPlace < 300) return;
+    this.lastPlace = now;
+    const pad = document.querySelector<HTMLElement>('#mobile-controls:not(.hidden) .mobile-actions');
+    const st = this.root.style;
+    if (!pad) {
+      st.bottom = st.top = st.maxHeight = '';
+      return;
+    }
+    const above = pad.getBoundingClientRect().top;
+    const hud = parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--hud-top-bottom')) || 64;
+    st.top = 'auto';
+    st.bottom = `${Math.max(0, window.innerHeight - above + 10)}px`;
+    st.maxHeight = `${Math.max(120, above - hud - 24)}px`;
+  }
+
   /** each frame: the dial, and (a few times a second) the numbers */
   update(o: { listening: boolean; distance: number | null; azimuth: number | null; lastNote: number | null; paths: PathInfo[]; rt60: number[] }): void {
+    this.place();
     const S = this.S;
     const T = S.air.temperature;
     const u = (T - T_MIN) / (T_MAX - T_MIN);

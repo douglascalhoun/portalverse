@@ -142,9 +142,12 @@ export default defineRoom('eric-resonance-hall', {
         }
         audio?.resume();
       };
-      const onGesture = () => listen();
-      window.addEventListener('pointerdown', onGesture, { once: true });
-      window.addEventListener('keydown', onGesture, { once: true });
+      // (any touch or key brings the sound back: first visit, and after the phone paused it for another app)
+      const onGesture = () => { if (!audio || !audio.running) listen(); };
+      const onVisible = () => { if (document.visibilityState === 'visible') listen(); };
+      window.addEventListener('pointerdown', onGesture);
+      window.addEventListener('keydown', onGesture);
+      document.addEventListener('visibilitychange', onVisible);
       void Promise.all([import('./audio'), import('./hud')]).then(([a, h]) => {
         if (gone) return;
         audioModule = a;
@@ -155,6 +158,7 @@ export default defineRoom('eric-resonance-hall', {
         gone = true;
         window.removeEventListener('pointerdown', onGesture);
         window.removeEventListener('keydown', onGesture);
+        document.removeEventListener('visibilitychange', onVisible);
         audio?.pause();
         panel?.dispose();
         panel = null;
