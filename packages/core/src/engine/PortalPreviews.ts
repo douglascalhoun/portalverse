@@ -800,9 +800,10 @@ export class PortalPreviews {
     this.activeRoom = room;
     const center = room.module.manifest.id;
     const window = roomWindow(this.order, center, heading, this.windowRadius);
+    // Include static side links: warp junctions must warm every reachable doorway.
     const neighbours = new Set(window.filter(entry => entry.distance === 1).map(entry => entry.id));
     for (const { portal } of room.portals) {
-      if (!portal.remoteUrl && (portal.id === 'exit' || portal.id === 'entrance')) {
+      if (!portal.remoteUrl) {
         neighbours.add(portal.targetWorldId);
       }
     }

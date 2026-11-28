@@ -2,6 +2,20 @@
 
 Notable changes and design decisions in **Portalverse**, newest first. Each section names the commit(s) it shipped in and the *why* behind each decision so contributors and their agents stay in sync across sessions.
 
+## Warp rooms — circular junctions in the polished-room tour — Unreleased (2026-11-28)
+
+### Added / Changed
+
+- Added Jade, Amber, and Violet Warp Rooms after every five polished rooms. The original fifteen rooms retain their order; entrance and exit stay opposite each other at the standard thresholds. Walking straight now takes Abyss → Jade → Visage, Redwood Grove → Amber → Observatory, or Starlight Pavilion → Violet → Reef.
+- Each circular stone rotunda has two side portals to the other junctions, creating shortcuts across the loop. Reciprocal doorway spawns preserve continuous crossings and allow immediate returns. Archived and comparison rooms remain outside the network.
+- Added level stone floors, continuous promenade inlays, contrasting side-path markers, open colonnades, and slow orbital crowns. All three variants use shared procedural architecture with separate per-mount resources and their own quiet soundtrack mixes.
+- Portal preloading now pins static side destinations along with route neighbors, so junction shortcuts warm before approach without recursively loading the whole graph.
+
+### Design & engineering decisions
+
+- JP wanted warp rooms inserted into the existing chain: entering and continuing straight must lead to the same next room as before. Sideways travel is optional; no central obstruction, menu, or mandatory turn interrupts the promenade.
+- Reuse existing manifest links, crossing transforms, and preview infrastructure instead of replacing the route model. Add coverage for polished-only connectivity, reciprocal warp landings, both straight-through directions, off-chain loading, floor/collision clearance, and resource disposal.
+
 ## Jungle Path — production preset and peripheral radius — Unreleased (2026-11-28)
 
 ### Changed

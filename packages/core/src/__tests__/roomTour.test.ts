@@ -36,13 +36,14 @@ describe('Visages comparison tour', () => {
     expect(catalogForTour(fullCatalog, '?tour=unknown')).toEqual(catalogForTour(fullCatalog, ''));
   });
 
-  it('puts only the winner between Abyss and Palace in the normal loop', () => {
+  it('keeps only the winner between the Jade junction and Palace in the normal loop', () => {
     const normal = catalogForTour(fullCatalog, '');
     expect(normal.worlds.filter(room => room.id === 'jp-visage' || room.id.startsWith('jp-visages')).map(room => room.id))
       .toEqual(['jp-visage']);
-    expect(routeGates('jp-abyss', normal.worlds)[1].targetWorldId).toBe('jp-visage');
+    expect(routeGates('jp-abyss', normal.worlds)[1].targetWorldId).toBe('jp-warp-jade');
+    expect(routeGates('jp-warp-jade', normal.worlds)[1].targetWorldId).toBe('jp-visage');
     expect(routeGates('jp-visage', normal.worlds).map(g => g.targetWorldId))
-      .toEqual(['jp-abyss', 'eric-palace-lagoon']);
+      .toEqual(['jp-warp-jade', 'eric-palace-lagoon']);
     expect(routeGates('eric-palace-lagoon', normal.worlds)[0].targetWorldId).toBe('jp-visage');
     expect(fullCatalog.worlds.filter(room => room.comparisonOnly)).toHaveLength(3);
   });
@@ -111,7 +112,8 @@ describe('Visages comparison tour', () => {
         const room = await RoomInstance.mount({ manifest, mount() {} }, renderer);
         try {
           expect(room.portals.map(handle => handle.portal.targetWorldId))
-            .toEqual([expected[(i - 1 + count) % count], expected[(i + 1) % count]]);
+            .toEqual([...(manifest.portals ?? []).map(portal => portal.targetWorldId),
+              expected[(i - 1 + count) % count], expected[(i + 1) % count]]);
         } finally {
           room.dispose();
         }

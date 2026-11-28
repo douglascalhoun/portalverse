@@ -266,6 +266,22 @@ async function settle() {
 }
 
 describe('the room window', () => {
+  it('preloads and pins the two off-chain warp destinations alongside the straight route', async () => {
+    const { previews, loads, home } = loop();
+    const hub = await home('jp-warp-jade');
+    await previews.syncPinnedForRoom(hub, 1, true);
+    await settle();
+    expect(loads).toContain('jp-warp-amber');
+    expect(loads).toContain('jp-warp-violet');
+    const pinned = (previews as unknown as { windowIds: Set<string> }).windowIds;
+    expect(pinned.has('jp-warp-amber')).toBe(true);
+    expect(pinned.has('jp-warp-violet')).toBe(true);
+    expect(pinned.has('jp-abyss')).toBe(true);
+    expect(pinned.has('jp-visage')).toBe(true);
+    previews.clear();
+    hub.dispose();
+  });
+
   afterEach(() => vi.restoreAllMocks());
 
   it('finishes startup neighbours before an idle slot is available', async () => {
