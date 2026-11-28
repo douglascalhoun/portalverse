@@ -69,10 +69,7 @@ describe('NPC runtime, journal memory, and Cast facial animation', () => {
     expect(manager.getActors()).toHaveLength(0);
 
     manager.mountForRoom(makeMockRoom('eric-palace-lagoon'));
-    expect(manager.getActors().map((a) => a.spec.id)).toEqual(['soraya', 'solenne', 'keola']);
-
-    manager.mountForRoom(makeMockRoom('eric-resonance-hall'));
-    expect(manager.getActors().map((a) => a.spec.id)).toEqual(['nori', 'vesper']);
+    expect(manager.getActors().map((a) => a.spec.id)).toEqual(['soraya', 'solenne', 'keola', 'nori']);
 
     manager.mountForRoom(makeMockRoom('eric-starlight-pavilion'));
     expect(manager.getActors().map((a) => a.spec.id)).toEqual(['dre', 'lulu']);

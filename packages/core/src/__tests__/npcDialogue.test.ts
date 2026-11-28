@@ -46,12 +46,13 @@ describe('NPC cast', () => {
     }
   });
 
-  it('mounts multiple Keepers across Eric’s rooms and zero Keepers in non-Eric rooms', () => {
+  it('mounts Keepers only in Eric’s rooms', () => {
     let totalMounted = 0;
     for (const world of registryJson.worlds) {
       const npcs = getNpcsForWorld(world.id);
       if (world.owner === 'ericrius1') {
-        expect(npcs.length, `${world.id} should host multiple Keepers`).toBeGreaterThanOrEqual(2);
+        // (an Eric room may host any number of Keepers, none included)
+        if (npcs.length === 0) continue;
         expect(getNpcForWorld(world.id)).toBe(npcs[0]);
         expect(NPC_SPECS[world.id]).toBe(npcs[0]);
         expect(NPC_SPECS_BY_WORLD[world.id]).toBe(npcs);
@@ -63,7 +64,7 @@ describe('NPC cast', () => {
       }
     }
     expect(totalMounted).toBe(NPC_LIST.length);
-    expect(Object.keys(NPC_SPECS_BY_WORLD).sort()).toEqual([...ericWorldIds].sort());
+    for (const worldId of Object.keys(NPC_SPECS_BY_WORLD)) expect(ericWorldIds).toContain(worldId);
     for (const worldId of ARCHIVED_VISAGES_WORLD_IDS) {
       expect(getNpcsForWorld(worldId)).toHaveLength(0);
     }

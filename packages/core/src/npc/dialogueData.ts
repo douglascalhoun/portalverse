@@ -365,7 +365,7 @@ const KEOLA: NpcSpec = {
 
 const NORI: NpcSpec = {
   id: 'nori',
-  worldId: 'eric-resonance-hall',
+  worldId: 'eric-palace-lagoon',
   name: 'Nori',
   title: 'Current-Reader of the Reef',
   species: 'Tidefolk (sea-person)',
@@ -710,7 +710,7 @@ const CAIRN: NpcSpec = {
 
 const VESPER: NpcSpec = {
   id: 'vesper',
-  worldId: 'eric-resonance-hall',
+  worldId: 'eric-biolum-grove',
   name: 'Vesper',
   title: 'Last Lamplighter of the Avenue',
   species: 'Moon-touched human, half-carved',
@@ -1629,29 +1629,27 @@ const LULU: NpcSpec = {
 // ─── Exports ────────────────────────────────────────────────────────────────
 
 /**
- * The fourteen Keepers, spread across Eric's rooms in `registry.json` loop order:
- *   - Palace Lagoon (3): Soraya, Solenne, Keola
- *   - Bioluminescent Redwood Grove (3): Myrrow, Fen, Cairn
- *   - Sun Observatory (2): Halcyon, Ermelin
- *   - Ember Havens (2): Juno, Dex
+ * The fourteen Keepers, spread across Eric's four rooms in `registry.json` loop order:
+ *   - Palace Lagoon (4): Soraya, Solenne, Keola, Nori
+ *   - Bioluminescent Redwood Grove (4): Myrrow, Fen, Cairn, Vesper
+ *   - Sun Observatory (4): Halcyon, Ermelin, Juno, Dex
  *   - Starlight Dance Pavilion (2): Dre, Lulu (alongside Soraya, Dex & Ermelin live on stage)
- *   - Resonance Hall (2): Nori (who hears songs in the coral) and Vesper (the lamplighter), by the hall's sconces
  */
 export const NPC_LIST: readonly NpcSpec[] = [
   SORAYA,
   SOLENNE,
   KEOLA,
+  NORI,
   MYRROW,
   FEN,
   CAIRN,
+  VESPER,
   HALCYON,
   ERMELIN,
   JUNO,
   DEX,
   DRE,
   LULU,
-  NORI,
-  VESPER,
 ];
 
 /** The three archived Visages comparison rooms (retained as a constant for reference; no Keepers mount here). */
