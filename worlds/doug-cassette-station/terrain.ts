@@ -50,6 +50,7 @@ export const CONBINI_POS = { x: 10.2, z: 12.2 } as const;       // SE corner (Wa
 export const ROSE_SHRINE_SKYBRIDGE_POS = { x: 0.0, y: FLOOR_2_Y, z: -13.75 } as const;
 export const ROSE_SHRINE_SUMMIT_POS = { x: 8.2, y: SPIRE_FLOORS[6], z: 19.0 } as const;
 export const GOLDEN_FOX_POS = { x: -5.6, y: 0.14, z: 8.2 } as const;
+export const DESERT_WELL_POS = { x: 6.1, y: 0.14, z: 16.4 } as const;
 
 /** 11 Hidden Blade Runner, Neo-Tokyo & The Little Prince Secrets across Street, Sky-Bridges & Static Spire! */
 export const EASTER_EGGS: ReadonlyArray<{
@@ -202,8 +203,8 @@ export interface StairRamp {
 export const WALKABLE_DECKS: ReadonlyArray<WalkableDeck> = [
   // NW 2nd Floor: Deckard's Rain Loft interior + West fire-escape landing catwalk
   { minX: -15.4, maxX: -6.1, minZ: -15.2, maxZ: -7.55, topY: FLOOR_2_Y },
-  // NW 2nd Floor top stair landing (South-West corner)
-  { minX: -15.4, maxX: -13.6, minZ: -7.65, maxZ: -6.15, topY: FLOOR_2_Y },
+  // NW 2nd Floor top stair landing (South-West corner — joins seamlessly with West Neon Sky-Overpass!)
+  { minX: -15.4, maxX: -12.2, minZ: -7.65, maxZ: -6.15, topY: FLOOR_2_Y },
   // NW 3rd Floor: Sky-Static Pirate Broadcast Rooftop Overlook
   { minX: -14.4, maxX: -6.1, minZ: -15.2, maxZ: -7.55, topY: FLOOR_3_Y },
   // NW 3rd Floor top stair landing (West-North catwalk entry)
@@ -213,7 +214,7 @@ export const WALKABLE_DECKS: ReadonlyArray<WalkableDeck> = [
   // NE 2nd Floor top stair landing
   { minX: 13.2, maxX: 14.8, minZ: -11.2, maxZ: -9.55, topY: FLOOR_2_Y },
 
-  // --- INTER-BUILDING SKY-BRIDGES & 2F BALCONY TERRACES (Seamless elevated city loop!) ---
+  // --- INTER-BUILDING SKY-BRIDGES & 2F BALCONY TERRACES (Complete 360° elevated city loop!) ---
   // North Glass Sky-Bridge: NW Deckard's 2F Loft <-> NE 2F Synth Arcade (Y = 4.4)
   { minX: -6.3, maxX: 7.6, minZ: -14.3, maxZ: -11.9, topY: FLOOR_2_Y },
   // East Boulevard Elevated Overpass: NE 2F Synth Arcade <-> SE Gekko 2F Rooftop Bistro (over trolley!)
@@ -225,7 +226,9 @@ export const WALKABLE_DECKS: ReadonlyArray<WalkableDeck> = [
   // SW Analog Ghost 2F Rooftop Listening Balcony & Terrace
   { minX: -14.0, maxX: -7.1, minZ: 8.5, maxZ: 15.9, topY: FLOOR_2_Y },
   // SW 2F top stair landing
-  { minX: -14.2, maxX: -12.4, minZ: 7.0, maxZ: 8.7, topY: FLOOR_2_Y },
+  { minX: -14.4, maxX: -12.2, minZ: 7.0, maxZ: 8.7, topY: FLOOR_2_Y },
+  // West Neon Sky-Overpass: SW Analog 2F Landing <-> NW Deckard 2F Landing (completes 360° loop!)
+  { minX: -14.4, maxX: -12.2, minZ: -6.4, maxZ: 7.3, topY: FLOOR_2_Y },
 
   // --- THE STATIC SPIRE (7 Walkable Biome Floors reaching toward the Static Sky!) ---
   // 2F (Y = 6.4): Moss & Firefly Terrarium + West/South exterior balcony
@@ -294,14 +297,14 @@ export const STAIR_RAMPS: ReadonlyArray<StairRamp> = [
     startY: SPIRE_FLOORS[0],
     endY: SPIRE_FLOORS[1],
   },
-  // S2: 2F Moss Balcony -> 3F Kowloon Teahouse (Exterior South Fire Escape, climbing East)
+  // S2: 2F Moss Balcony -> 3F Kowloon Teahouse (Exterior South Fire Escape, flat entry landing at X<=7.2, climbing East)
   {
-    minX: 5.4,
+    minX: 6.8,
     maxX: 15.8,
     minZ: 27.4,
     maxZ: 29.0,
     axis: 'x',
-    startCoord: 5.8,
+    startCoord: 7.2,
     endCoord: 15.4,
     startY: SPIRE_FLOORS[1],
     endY: SPIRE_FLOORS[2],
@@ -396,12 +399,14 @@ export const SIT_SPOTS: ReadonlyArray<SitSpot> = [
   { id: 'north-bridge-bench', name: 'North Sky-Bridge Balcony Bench', x: 0.6, y: FLOOR_2_Y, z: -12.6 },
   { id: 'arcade-balcony', name: '2F Synth Arcade Overlook Bench', x: 8.2, y: FLOOR_2_Y, z: -14.8 },
   { id: 'east-overpass-bench', name: 'East Overpass Trolley-Watch Bench', x: 11.7, y: FLOOR_2_Y, z: -1.4 },
+  { id: 'west-overpass-bench', name: 'West Neon Overpass Tram-Watch Bench', x: -13.6, y: FLOOR_2_Y, z: 0.4 },
   { id: 'gekko-terrace-bench', name: 'Gekko 2F Bistro Balcony', x: 8.1, y: FLOOR_2_Y, z: 12.2 },
   { id: 'south-bridge-bench', name: 'South Lantern Sky-Bridge Bench', x: 0.0, y: FLOOR_2_Y, z: 12.8 },
   { id: 'analog-balcony-sofa', name: 'Analog Ghost 2F Listening Balcony', x: -8.3, y: FLOOR_2_Y, z: 12.2 },
   { id: 'spire-moss-bench', name: 'Spire 2F Moss & Firefly Balcony', x: 5.5, y: SPIRE_FLOORS[1], z: 22.4 },
   { id: 'spire-cloud-bench', name: 'Spire 6F Cloud-Breaker Balcony', x: 11.4, y: SPIRE_FLOORS[5], z: 18.4 },
   { id: 'cloud-nine-cushion', name: 'Cloud Nine Fire-Pit Cushion', x: 13.1, y: SPIRE_FLOORS[6], z: 23.4 },
+  { id: 'cloud-nine-sunset-chair', name: '44-Sunsets Horizon Chair (B-612)', x: 6.7, y: SPIRE_FLOORS[6], z: 23.6 },
 ];
 
 function smoothstep(e0: number, e1: number, x: number): number {

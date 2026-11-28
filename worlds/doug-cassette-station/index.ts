@@ -19,6 +19,7 @@ import {
   ANALOG_SHOP_POS,
   BOUNDARY_RESPAWN_POS,
   CONBINI_POS,
+  DESERT_WELL_POS,
   EASTER_EGGS,
   FLOOR_2_Y,
   FLOOR_3_Y,
@@ -48,6 +49,7 @@ import { createCityPbrMaterials } from './pbrMaterials';
 import { buildInteriorsAndLivingCity } from './interiors';
 import { buildOuterCityAndStaticSpire } from './skySpire';
 import { buildLittlePrinceAndTraffic } from './littlePrinceAndTraffic';
+import { buildCityDetailsAndVignettes } from './cityDetails';
 import type { NarrativeProgress } from './simsEngine';
 
 /**
@@ -141,6 +143,8 @@ export default defineRoom('doug-cassette-station', {
     const skySpire = await buildOuterCityAndStaticSpire(root, res, blenderAssets, city.solids, perf, pbr);
     await ctx.breathe();
     const princeAndTraffic = await buildLittlePrinceAndTraffic(root, res, blenderAssets, pbr, city.solids, perf);
+    await ctx.breathe();
+    const cityDetails = await buildCityDetailsAndVignettes(root, res, blenderAssets, pbr, city.solids, perf);
 
     // 3D Wireframe Polygon Cage that materializes around the player near the Block 32 simulation boundary!
     const playerDematMat = res.mat(new THREE.MeshBasicMaterial({
@@ -392,6 +396,13 @@ export default defineRoom('doug-cassette-station', {
       if (playerPos.y < 2.2 && Math.hypot(playerPos.x - -6.0, playerPos.z - 19.6) < 2.6) {
         activeAudio?.playStarBells();
         activeHud?.showToast('☎️ DIALED ASTEROID B-612 — 500 million tiny golden bells laugh softly through the rain static...');
+        return;
+      }
+      // Draw starlight water from the Little Prince's Luminous Desert Well!
+      if (playerPos.y < 2.2 && Math.hypot(playerPos.x - DESERT_WELL_POS.x, playerPos.z - DESERT_WELL_POS.z) < 2.6) {
+        const msg = cityDetails.triggerDrawWellWater();
+        activeAudio?.playStarBells();
+        activeHud?.showToast(msg);
         return;
       }
       // Sit inside the Electro-Punk Trolley & ride away!
@@ -657,6 +668,7 @@ export default defineRoom('doug-cassette-station', {
       interiors.update(safeDt, elapsed);
       skySpire.update(safeDt, elapsed);
       princeAndTraffic.update(safeDt, elapsed, cycle, trolleyState, greenPhase);
+      cityDetails.update(safeDt, elapsed);
 
       // Update live wet-asphalt moving vehicle headlight reflection pool!
       const vehPool = princeAndTraffic.getNearestVehiclePool();
@@ -844,6 +856,8 @@ export default defineRoom('doug-cassette-station', {
             activeHud?.setNearbyInteractLabel('🌹 Tend Rose');
           } else if (playerPos.y < 2.2 && Math.hypot(playerPos.x - -6.0, playerPos.z - 19.6) < 2.6) {
             activeHud?.setNearbyInteractLabel('☎️ Dial B-612');
+          } else if (playerPos.y < 2.2 && Math.hypot(playerPos.x - DESERT_WELL_POS.x, playerPos.z - DESERT_WELL_POS.z) < 2.6) {
+            activeHud?.setNearbyInteractLabel('🪣 Draw Water');
           } else if (isInsideTrolleyCabin(playerPos.x, playerPos.y, playerPos.z) && !seatedInTrolley) {
             activeHud?.setNearbyInteractLabel('🪑 Sit & Ride');
           } else if (nearSeat) {

@@ -514,7 +514,7 @@ export async function buildInteriorsAndLivingCity(
 
   // 5. SW Analog Ghost 2F Rooftop Listening Balcony (X: -13.8..-7.2, Z: 8.6..15.8, Y = 4.4)
   addBoxVisual(skyNet, 6.8, 0.22, 7.2, -10.5, loftY - 0.11, 12.2, darkFabricMat);
-  addBoxVisual(skyNet, 1.8, 0.2, 1.6, -13.3, loftY - 0.1, 7.85, steelMat);
+  addBoxVisual(skyNet, 2.0, 0.2, 1.8, -13.3, loftY - 0.1, 7.85, steelMat);
   addBoxVisual(skyNet, 0.65, 0.48, 2.4, -8.1, loftY + 0.24, 12.2, velvetSofaMat); // Listening Sofa overlooking South avenue!
   addBoxVisual(skyNet, 1.6, 0.9, 1.1, -11.4, loftY + 0.45, 13.8, steelMat); // Rooftop tape deck & glowing CRT projector
   addBoxVisual(skyNet, 1.4, 0.6, 0.1, -11.4, loftY + 1.25, 14.3, pinkGlowMat);
@@ -528,9 +528,34 @@ export async function buildInteriorsAndLivingCity(
     thickness: 0.22,
     doors: [
       { side: 'east', center: 12.2, width: 2.4 },
-      { side: 'north', center: -13.1, width: 2.2 },
+      { side: 'north', center: -13.1, width: 2.4 },
     ],
   });
+
+  // 5B. NEW: West Neon Sky-Overpass (SW Analog 2F Landing <-> NW Deckard 2F Landing across West Boulevard!)
+  //     Completes the unbroken 360° elevated 2F city promenade over the Electro-Trolley tracks!
+  addBoxVisual(skyNet, 2.2, 0.22, 13.8, -13.3, loftY - 0.11, 0.45, steelMat);
+  // Seamless connector deck into NW 2F stair landing (X: -14.4..-12.2, Z: -7.65..-6.15)
+  addBoxVisual(skyNet, 2.2, 0.2, 1.6, -13.3, loftY - 0.1, -6.9, steelMat);
+  addBoxVisual(skyNet, 0.08, 1.12, 13.8, -14.35, loftY + 0.56, 0.45, glassPaneMat);
+  addBoxVisual(skyNet, 0.08, 1.12, 13.8, -12.25, loftY + 0.56, 0.45, glassPaneMat);
+  addBoxVisual(skyNet, 0.1, 0.07, 13.8, -14.35, loftY + 1.14, 0.45, cyanGlowMat);
+  addBoxVisual(skyNet, 0.1, 0.07, 13.8, -12.25, loftY + 1.14, 0.45, amberGlowMat);
+  // Overhead illuminated Neo-Tokyo sky-arch ribs & warm hanging lanterns along West Overpass
+  for (const az of [-4.2, 0.4, 5.0]) {
+    addBoxVisual(skyNet, 2.3, 0.12, 0.14, -13.3, loftY + 3.05, az, steelMat);
+    addBoxVisual(skyNet, 0.1, 3.0, 0.12, -14.35, loftY + 1.5, az, steelMat);
+    addBoxVisual(skyNet, 0.1, 3.0, 0.12, -12.25, loftY + 1.5, az, steelMat);
+    const orb = new THREE.Mesh(res.geo(new THREE.SphereGeometry(0.18, 8, 6)), az === 0.4 ? amberGlowMat : cyanGlowMat);
+    orb.position.set(-13.3, loftY + 2.72, az);
+    skyNet.add(orb);
+  }
+  // Scenic Overpass Trolley-Watch Bench facing East toward the intersection!
+  addBoxVisual(skyNet, 0.52, 0.45, 2.0, -13.95, loftY + 0.22, 0.4, warmWoodMat);
+  solids.boxes.push(
+    { minX: -14.48, maxX: -14.22, minZ: -6.4, maxZ: 7.3, minY: loftY, maxY: loftY + 1.3 },
+    { minX: -12.38, maxX: -12.12, minZ: -6.4, maxZ: 7.3, minY: loftY, maxY: loftY + 1.3 },
+  );
 
   // 6. Render the 2 New Connector Stair Ramps (STAIR_RAMPS[9]: SW Stair & STAIR_RAMPS[10]: Gekko 2F -> Spire 2F Ramp!)
   const extraRamps = STAIR_RAMPS.slice(9);
@@ -559,12 +584,21 @@ export async function buildInteriorsAndLivingCity(
     }
   }
   const swStairTex = makeSignTex(res, 256, 84, '#180822', '#f472b6', [
-    { text: '▲ 2F LISTENING DECK', color: '#f472b6', size: 20, y: 30 },
-    { text: 'SKY-BRIDGES TO ALL ROOFS', color: '#fde047', size: 15, y: 60 },
+    { text: '▲ 2F SKY-BRIDGE LOOP', color: '#f472b6', size: 20, y: 30 },
+    { text: 'WEST OVERPASS & 7F SPIRE', color: '#fde047', size: 15, y: 60 },
   ], sScale);
-  const swStairSign = new THREE.Mesh(res.geo(new THREE.PlaneGeometry(1.85, 0.65)), res.mat(new THREE.MeshBasicMaterial({ map: swStairTex, side: THREE.DoubleSide })));
+  const swStairSign = new THREE.Mesh(res.geo(new THREE.PlaneGeometry(1.95, 0.68)), res.mat(new THREE.MeshBasicMaterial({ map: swStairTex, side: THREE.DoubleSide })));
   swStairSign.position.set(-7.15, 2.35, 7.15);
   skyNet.add(swStairSign);
+
+  // Clear glowing wayfinding sign at SE Gekko 2F Terrace -> Static Spire Express Sky-Ramp!
+  const spireRampTex = makeSignTex(res, 256, 84, '#061c14', '#34d399', [
+    { text: '▲ TO 7F CLOUD NINE', color: '#fde047', size: 20, y: 30 },
+    { text: 'SPIRE 2F MOSS BALCONY', color: '#34d399', size: 16, y: 60 },
+  ], sScale);
+  const spireRampSign = new THREE.Mesh(res.geo(new THREE.PlaneGeometry(2.1, 0.72)), res.mat(new THREE.MeshBasicMaterial({ map: spireRampTex, side: THREE.DoubleSide })));
+  spireRampSign.position.set(11.1, loftY + 2.45, 15.75);
+  skyNet.add(spireRampSign);
 
   // =========================================================================
   // 5. LIVING ANIMATED WINDOWS ON SURROUNDING MEGABUILDING TOWERS!
@@ -679,8 +713,8 @@ export async function buildInteriorsAndLivingCity(
     { x: -13.8, z: 7.4, w: 1.6, h: 1.15, d: 1.05, col: steelMat, accent: emeraldGlowMat },
     // Stacked Cyber-Cargo Crates outside SE Gekko Mart
     { x: 13.6, z: 7.5, w: 1.1, h: 0.95, d: 1.1, col: concreteMat, accent: amberGlowMat },
-    // Rain-Splashed Neon Newspaper Kiosk on SW corner
-    { x: -5.9, z: 7.6, w: 0.95, h: 1.55, d: 0.72, col: steelMat, accent: pinkGlowMat },
+    // Rain-Splashed Neon Newspaper Kiosk on SW corner (cleanly south of Golden Fox alcove!)
+    { x: -5.9, z: 10.1, w: 0.95, h: 1.55, d: 0.72, col: steelMat, accent: pinkGlowMat },
     // Illuminated Street Planter Box on SE corner
     { x: 5.9, z: 7.6, w: 1.2, h: 0.65, d: 0.9, col: concreteMat, accent: emeraldGlowMat },
     // Crosswalk Utility Transformer Box on NE sidewalk

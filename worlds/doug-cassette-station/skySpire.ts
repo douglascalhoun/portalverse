@@ -622,20 +622,28 @@ export async function buildOuterCityAndStaticSpire(
   // FLOOR 2 (Y = 6.4): 🌿 MOSS & FIREFLY TERRARIUM BALCONY (Insects & Frogs!)
   // =========================================================================
   const y2 = SPIRE_FLOORS[1];
-  // Main floor + West/South exterior cantilevered mossy balcony (leaves hole over S1 stair entry at North-East!)
+  // Main floor + S1 top landing bridge + West/South exterior cantilevered mossy balcony!
   addBox(spire, 10.0, 0.24, 8.2, cx, y2 - 0.12, cz + 0.9, mossMat);
+  addBox(spire, 2.4, 0.22, 2.2, 6.6, y2 - 0.11, 18.5, cedarMat); // Clean top landing bridge from S1 Casino stairs!
   addBox(spire, 1.8, 0.22, 11.6, 5.6, y2 - 0.11, cz + 0.8, cedarMat); // West mossy balcony
   addBox(spire, 11.6, 0.22, 1.6, cx - 0.8, y2 - 0.11, 28.2, rustyIronMat); // South fire-escape landing
-  // Glass & moss railings on West balcony
+  // Glass & moss safety railings on West balcony + South-West corner landing
   addBox(spire, 0.1, 1.05, 11.6, 4.82, y2 + 0.52, cz + 0.8, glassMat);
   addBox(spire, 0.14, 0.08, 11.6, 4.82, y2 + 1.08, cz + 0.8, emeraldGlow);
-  solids.boxes.push({ minX: 4.7, maxX: 4.95, minZ: 17.4, maxZ: 29.0, minY: y2, maxY: y2 + 1.3 });
+  addBox(spire, 2.6, 1.05, 0.1, 6.1, y2 + 0.52, 28.95, glassMat);
+  addBox(spire, 2.6, 0.08, 0.14, 6.1, y2 + 1.08, 28.95, emeraldGlow);
+  solids.boxes.push(
+    { minX: 4.7, maxX: 4.95, minZ: 17.4, maxZ: 29.05, minY: y2, maxY: y2 + 1.3 },
+    { minX: 4.7, maxX: 7.4, minZ: 28.88, maxZ: 29.12, minY: y2, maxY: y2 + 1.3 },
+  );
 
-  // Open-air terrarium interior walls (North has wide entry from SE Gekko 2F Sky-Ramp! West open to balcony, South open to S2!)
+  // Open-air terrarium interior walls (North has wide entry from SE Gekko 2F Sky-Ramp! West open to balcony, South open to flat S2 landing!)
   addBox(spire, 3.6, 5.8, 0.24, 8.2, y2 + 2.9, SPIRE_MIN_Z, concreteMat);
   addBox(spire, 3.8, 5.8, 0.24, 14.5, y2 + 2.9, SPIRE_MIN_Z, concreteMat);
   addBox(spire, 2.8, 0.1, 0.28, 11.2, y2 + 2.95, SPIRE_MIN_Z, emeraldGlow);
   addBox(spire, 0.24, 5.8, 10.0, SPIRE_MAX_X, y2 + 2.9, cz, concreteMat);
+  // Glowing Emerald Arch Frame over South exit to S2 Fire Escape!
+  addBox(spire, 2.8, 0.12, 0.28, 6.4, y2 + 2.9, SPIRE_MAX_Z, emeraldGlow);
   // Sit-able Moss Balcony Overlook Bench on West Edge
   addBox(spire, 0.6, 0.45, 2.2, 5.45, y2 + 0.22, cz, cedarMat);
   addRoomWallColliders(solids.boxes, {
@@ -648,8 +656,8 @@ export async function buildOuterCityAndStaticSpire(
     thickness: 0.26,
     doors: [
       { side: 'west', center: 22.4, width: 9.2 },
-      { side: 'south', center: 7.4, width: 3.0 },
-      { side: 'north', center: 11.2, width: 2.6 },
+      { side: 'south', center: 6.4, width: 2.8 },
+      { side: 'north', center: 11.2, width: 2.8 },
     ],
   });
 
@@ -690,10 +698,10 @@ export async function buildOuterCityAndStaticSpire(
     wanderR: 1.0,
     plumbobCol: '#34d399',
     mode: 'water',
-    routine: '🌿 Tending bioluminescent moss, cyber-frogs & fireflies',
+    routine: '🌿 Tending bioluminescent moss, baobab sprouts & cyber-frogs',
     lines: [
-      'Watch where you step — my glowing cyber-frogs love hopping around the rain fountain while the fireflies dance!',
-      'Take the rusty South fire escape right outside to climb up into Oba-san\'s 3rd-floor Kowloon Lantern Teahouse.',
+      'Watch where you step — my glowing cyber-frogs love hopping around the rain fountain, and I have to pull tiny baobab sprouts every morning before they crack the spire!',
+      'Head out the glowing emerald South archway onto the fire escape landing to climb up into Oba-san\'s 3rd-floor Kowloon Lantern Teahouse.',
     ],
   });
 
@@ -704,6 +712,13 @@ export async function buildOuterCityAndStaticSpire(
   addBox(spire, 10.0, 0.24, 10.0, cx, y3 - 0.12, cz, tatamiMat);
   addBox(spire, 2.0, 0.22, 10.0, 17.2, y3 - 0.11, cz, cedarMat); // East balcony to S3 stair
   addBox(spire, 3.0, 0.22, 1.6, 15.2, y3 - 0.11, 28.2, cedarMat); // South landing from S2 fire escape
+  // Exterior safety railings around 3F South arrival landing & East balcony corner!
+  addBox(spire, 3.2, 1.05, 0.1, 15.6, y3 + 0.52, 28.95, cedarMat);
+  addBox(spire, 0.1, 1.05, 3.6, 18.08, y3 + 0.52, 27.2, cedarMat);
+  solids.boxes.push(
+    { minX: 14.0, maxX: 18.18, minZ: 28.88, maxZ: 29.12, minY: y3, maxY: y3 + 1.3 },
+    { minX: 17.98, maxX: 18.2, minZ: 25.4, maxZ: 29.1, minY: y3, maxY: y3 + 1.3 },
+  );
   // Warm Wooden Walls with South Crimson Torii Doorway (from S2) & East Gallery Doorway (to S3)
   addBox(spire, 10.0, 5.8, 0.24, cx, y3 + 2.9, SPIRE_MIN_Z, cedarMat);
   addBox(spire, 0.24, 5.8, 10.0, SPIRE_MIN_X, y3 + 2.9, cz, cedarMat);
@@ -717,7 +732,8 @@ export async function buildOuterCityAndStaticSpire(
   addBox(spire, 0.3, 0.1, 10.2, SPIRE_MIN_X - 0.04, y3 + 5.65, cz, pinkGlow);
   addBox(spire, 7.2, 5.8, 0.24, 10.0, y3 + 2.9, SPIRE_MAX_Z, cedarMat);
   addBox(spire, 0.24, 5.8, 7.0, SPIRE_MAX_X, y3 + 2.9, 20.9, cedarMat);
-  addBox(spire, 2.8, 0.18, 0.34, 15.0, y3 + 2.9, SPIRE_MAX_Z, pinkGlow); // Crimson torii lintel
+  addBox(spire, 2.8, 0.18, 0.34, 15.0, y3 + 2.9, SPIRE_MAX_Z, pinkGlow); // Crimson torii lintel (entry)
+  addBox(spire, 0.34, 0.18, 2.8, SPIRE_MAX_X, y3 + 2.9, 26.0, pinkGlow); // Glowing East exit lintel to S3!
   addRoomWallColliders(solids.boxes, {
     minX: SPIRE_MIN_X - 0.12,
     maxX: SPIRE_MAX_X + 0.12,
@@ -785,7 +801,7 @@ export async function buildOuterCityAndStaticSpire(
     routine: '🍵 Pouring jasmine tea beside the koi pond & sleeping cats',
     lines: [
       'Sit by the koi pond and pet the cats — up here on Floor 3 the rain sounds like a lullaby.',
-      'Step out the East gallery doorway to climb into Gears\' Clockwork Pigeon Roost on Floor 4!',
+      'Step out the glowing East gallery doorway to climb into Gears\' Clockwork Pigeon Roost on Floor 4!',
     ],
   });
 
@@ -796,22 +812,35 @@ export async function buildOuterCityAndStaticSpire(
   addBox(spire, 10.0, 0.24, 10.0, cx, y4 - 0.12, cz, darkSteelMat);
   addBox(spire, 1.8, 0.22, 10.0, 17.2, y4 - 0.11, cz, rustyIronMat); // East landing from S3
   addBox(spire, 10.2, 0.22, 1.6, cx, y4 - 0.11, 16.6, darkSteelMat); // North catwalk to S4 stair
+  // Visible Industrial Safety Railings matching ALL 4F perimeter colliders (zero invisible walls!)
+  addBox(spire, 0.14, 1.1, 10.0, SPIRE_MIN_X, y4 + 0.55, cz, rustyIronMat); // West rail
+  addBox(spire, 10.0, 1.1, 0.14, cx, y4 + 0.55, SPIRE_MAX_Z, rustyIronMat); // South rail
+  addBox(spire, 0.14, 1.1, 7.2, SPIRE_MAX_X, y4 + 0.55, 23.6, rustyIronMat); // East rail (open North of 20.0 for S3!)
+  addBox(spire, 7.4, 1.1, 0.14, 10.1, y4 + 0.55, SPIRE_MIN_Z, rustyIronMat); // North rail (open East of 13.8 for S4!)
+  // Glowing Cyan Wayfinding Doorway Portals on 4F East arrival & North exit!
+  addBox(spire, 0.22, 0.1, 2.8, SPIRE_MAX_X, y4 + 2.8, 18.4, cyanGlow);
+  addBox(spire, 2.8, 0.1, 0.22, 15.2, y4 + 2.8, SPIRE_MIN_Z, cyanGlow);
+  // Exterior North-East landing corner safety rail so turning onto S4 never drops off!
+  addBox(spire, 0.1, 1.05, 3.0, 18.08, y4 + 0.52, 17.4, rustyIronMat);
+  addBox(spire, 2.8, 1.05, 0.1, 16.8, y4 + 0.52, 15.84, rustyIronMat);
+  solids.boxes.push(
+    { minX: 17.98, maxX: 18.2, minZ: 15.8, maxZ: 19.0, minY: y4, maxY: y4 + 1.3 },
+    { minX: 15.4, maxX: 18.2, minZ: 15.72, maxZ: 15.96, minY: y4, maxY: y4 + 1.3 },
+  );
   addRoomWallColliders(solids.boxes, {
     minX: SPIRE_MIN_X - 0.12,
     maxX: SPIRE_MAX_X + 0.12,
     minZ: SPIRE_MIN_Z - 0.12,
     maxZ: SPIRE_MAX_Z + 0.12,
     minY: y4,
-    maxY: y4 + 5.8,
+    maxY: y4 + 1.4,
     thickness: 0.24,
     doors: [
-      { side: 'east', center: 18.4, width: 2.6 },
-      { side: 'north', center: 15.2, width: 2.6 },
+      { side: 'east', center: 18.4, width: 2.8 },
+      { side: 'north', center: 15.2, width: 2.8 },
     ],
   });
-  // Exposed industrial guardrails + Giant Spinning Brass Gears + Crackling Copper Tesla Coil!
-  addBox(spire, 0.14, 1.1, 10.0, SPIRE_MIN_X, y4 + 0.55, cz, rustyIronMat);
-  addBox(spire, 10.0, 1.1, 0.14, cx, y4 + 0.55, SPIRE_MAX_Z, rustyIronMat);
+  // Giant Spinning Brass Gears + Crackling Copper Tesla Coil!
   const giantGearA = new THREE.Mesh(res.geo(new THREE.TorusGeometry(1.4, 0.16, 6, 12)), goldMat);
   giantGearA.position.set(SPIRE_MIN_X + 0.5, y4 + 2.4, cz);
   giantGearA.rotation.y = Math.PI / 2;
@@ -864,7 +893,7 @@ export async function buildOuterCityAndStaticSpire(
     routine: '⚙️ Tuning cyber-pigeons & brass clockwork drones',
     lines: [
       'My five cyber-pigeons carry dead-channel radio packets across every skyscraper in Sector 9!',
-      'Take the glowing neon North bridge right outside to climb up into the 5th-floor Midnight Vinyl Library.',
+      'Take the glowing cyan North portal right behind me onto the bridge climbing into the 5th-floor Midnight Vinyl Library.',
     ],
   });
 
@@ -875,11 +904,21 @@ export async function buildOuterCityAndStaticSpire(
   addBox(spire, 10.0, 0.24, 10.0, cx, y5 - 0.12, cz, libraryIndigoMat);
   addBox(spire, 3.0, 0.22, 1.6, 7.2, y5 - 0.11, 16.6, darkSteelMat); // North arrival from S4
   addBox(spire, 1.8, 0.22, 10.0, 5.6, y5 - 0.11, cz, darkSteelMat); // West catwalk to S5 stair
+  // Exterior North-West arrival corner safety rails on 5F!
+  addBox(spire, 3.2, 1.05, 0.1, 6.4, y5 + 0.52, 15.84, darkSteelMat);
+  addBox(spire, 0.1, 1.05, 3.2, 4.82, y5 + 0.52, 17.4, darkSteelMat);
+  solids.boxes.push(
+    { minX: 4.72, maxX: 8.2, minZ: 15.72, maxZ: 15.96, minY: y5, maxY: y5 + 1.3 },
+    { minX: 4.7, maxX: 4.95, minZ: 15.8, maxZ: 19.2, minY: y5, maxY: y5 + 1.3 },
+  );
   // Cozy Warm Bookshelf Walls + Arched Cathedral Rain Windows!
   addBox(spire, 0.26, 5.8, 10.0, SPIRE_MAX_X, y5 + 2.9, cz, cedarMat);
   addBox(spire, 10.0, 5.8, 0.26, cx, y5 + 2.9, SPIRE_MAX_Z, cedarMat);
   addBox(spire, 6.8, 5.8, 0.26, 13.0, y5 + 2.9, SPIRE_MIN_Z, cedarMat);
   addBox(spire, 0.26, 5.8, 6.8, SPIRE_MIN_X, y5 + 2.9, 24.0, cedarMat);
+  // Glowing Violet Doorway Lintels on 5F North arrival & West exit to S5!
+  addBox(spire, 2.8, 0.12, 0.3, 7.8, y5 + 2.9, SPIRE_MIN_Z, violetGlow);
+  addBox(spire, 0.3, 0.12, 2.8, SPIRE_MIN_X, y5 + 2.9, 18.8, violetGlow);
   // Glowing Indigo/Violet Cathedral Rain Windows on 5F Vinyl Library street-facing West wall!
   for (let w = 0; w < 2; w++) {
     const wz = 22.0 + w * 3.0;
@@ -895,8 +934,8 @@ export async function buildOuterCityAndStaticSpire(
     maxY: y5 + 5.8,
     thickness: 0.26,
     doors: [
-      { side: 'north', center: 7.8, width: 2.6 },
-      { side: 'west', center: 18.8, width: 2.6 },
+      { side: 'north', center: 7.8, width: 2.8 },
+      { side: 'west', center: 18.8, width: 2.8 },
     ],
   });
   // Glowing Floor-to-Ceiling Bookshelf Strips + Giant Spinning Vinyl Turntable Centerpiece!
@@ -938,11 +977,21 @@ export async function buildOuterCityAndStaticSpire(
   const y6 = SPIRE_FLOORS[5];
   addBox(spire, 10.0, 0.24, 10.0, cx, y6 - 0.12, cz, chromeMat);
   addBox(spire, 1.8, 0.22, 10.0, 5.6, y6 - 0.11, cz, glassMat); // West arrival from S5
-  // Open-Air High-Altitude Mist Terrace with Illuminated Glass Railings + 2 Cherry-Blossom Bonsai Trees!
+  // Safety guardrails on 6F West arrival corner + Open-Air Mist Terrace glass railings!
+  addBox(spire, 0.1, 1.05, 3.4, 4.82, y6 + 0.52, 25.8, glassMat);
+  addBox(spire, 1.8, 1.05, 0.1, 5.6, y6 + 0.52, 27.45, glassMat);
+  solids.boxes.push(
+    { minX: 4.7, maxX: 4.95, minZ: 24.0, maxZ: 27.55, minY: y6, maxY: y6 + 1.3 },
+    { minX: 4.7, maxX: 6.6, minZ: 27.35, maxZ: 27.58, minY: y6, maxY: y6 + 1.3 },
+  );
   addBox(spire, 10.0, 1.05, 0.1, cx, y6 + 0.52, SPIRE_MIN_Z, glassMat);
   addBox(spire, 0.1, 1.05, 10.0, SPIRE_MAX_X, y6 + 0.52, cz, glassMat);
   addBox(spire, 10.0, 0.08, 0.12, cx, y6 + 1.08, SPIRE_MIN_Z, blossomGlow);
   addBox(spire, 0.12, 0.08, 10.0, SPIRE_MAX_X, y6 + 1.08, cz, cyanGlow);
+  // Glowing Golden Portal Arch marking the final Cedar Summit Stairway up to 7F Cloud Nine!
+  addBox(spire, 0.16, 2.8, 0.16, 7.2, y6 + 1.4, 25.45, cedarMat);
+  addBox(spire, 0.16, 2.8, 0.16, 7.2, y6 + 1.4, 27.35, cedarMat);
+  addBox(spire, 0.22, 0.14, 2.1, 7.2, y6 + 2.84, 26.4, goldGlow);
   // Sit-able Cloud-Breaker Mist Bench overlooking the neon city!
   addBox(spire, 2.2, 0.45, 0.62, cx, y6 + 0.22, SPIRE_MIN_Z + 0.8, cedarMat);
   addRoomWallColliders(solids.boxes, {
@@ -982,7 +1031,7 @@ export async function buildOuterCityAndStaticSpire(
     routine: '🦋 Sketching glowing butterflies drifting through the rain clouds',
     lines: [
       'You made it right into the wispy rain-cloud layer! Look down — the whole neon street corner looks like a glowing circuit board.',
-      'One last warm cedar stairway right behind you leads straight onto the Cloud Nine Chill Rooftop Deck!',
+      'Step through that golden arch behind you — one last warm cedar stairway leads straight onto the Cloud Nine Chill Rooftop Lounge!',
     ],
   });
 
@@ -990,10 +1039,12 @@ export async function buildOuterCityAndStaticSpire(
   // FLOOR 7 SUMMIT (Y = 37.4): 🌙 CLOUD NINE SUPER CHILL ROOFTOP DECK!
   // =========================================================================
   const y7 = SPIRE_FLOORS[6];
-  // Expansive warm cedar boardwalk overhanging the spire (leaves stair opening at South-East X: 14.5..16.0, Z: 25.4..27.4)
+  // Expansive warm cedar boardwalk overhanging the spire (clean stair opening at South-East X: 14.2..15.6, Z: 25.4..27.4)
   addBox(spire, 12.0, 0.28, 9.0, cx, y7 - 0.14, cz - 1.4, cedarMat);
   addBox(spire, 8.8, 0.28, 3.0, cx - 1.6, y7 - 0.14, 26.8, cedarMat);
   addBox(spire, 2.2, 0.28, 3.0, 16.4, y7 - 0.14, 26.8, cedarMat);
+  // Subtle illuminated brass arrival threshold strip on 7F summit right where S6 emerges!
+  addBox(spire, 1.9, 0.05, 0.16, 15.1, y7 + 0.03, 25.35, goldGlow);
 
   // Crystal-Clear Glass Wind-Screens & Warm Cedar Perimeter Railings (360° Panoramic View!)
   addBox(spire, 12.0, 1.1, 0.1, cx, y7 + 0.55, 16.45, glassMat);
