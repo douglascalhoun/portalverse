@@ -51,6 +51,9 @@ export const ROSE_SHRINE_SKYBRIDGE_POS = { x: 0.0, y: FLOOR_2_Y, z: -13.75 } as 
 export const ROSE_SHRINE_SUMMIT_POS = { x: 8.2, y: SPIRE_FLOORS[6], z: 19.0 } as const;
 export const GOLDEN_FOX_POS = { x: -5.6, y: 0.14, z: 8.2 } as const;
 export const DESERT_WELL_POS = { x: 6.1, y: 0.14, z: 16.4 } as const;
+export const TAKOYAKI_CART_POS = { x: -6.3, y: 0.14, z: 24.8 } as const;
+export const SYNTH_BUSKER_POS = { x: 6.1, y: 0.14, z: -22.8 } as const;
+export const STAR_POSTBOX_POS = { x: 6.2, y: 0.0, z: -30.2 } as const;
 
 /** 11 Hidden Blade Runner, Neo-Tokyo & The Little Prince Secrets across Street, Sky-Bridges & Static Spire! */
 export const EASTER_EGGS: ReadonlyArray<{
@@ -407,6 +410,8 @@ export const SIT_SPOTS: ReadonlyArray<SitSpot> = [
   { id: 'spire-cloud-bench', name: 'Spire 6F Cloud-Breaker Balcony', x: 11.4, y: SPIRE_FLOORS[5], z: 18.4 },
   { id: 'cloud-nine-cushion', name: 'Cloud Nine Fire-Pit Cushion', x: 13.1, y: SPIRE_FLOORS[6], z: 23.4 },
   { id: 'cloud-nine-sunset-chair', name: '44-Sunsets Horizon Chair (B-612)', x: 6.7, y: SPIRE_FLOORS[6], z: 23.6 },
+  { id: 'takoyaki-stall-stool', name: 'South Avenue Takoyaki Yatai Stool', x: -5.45, y: 0.14, z: 24.8 },
+  { id: 'north-busker-bench', name: 'North Avenue Synth-Busker Curb Bench', x: 5.35, y: 0.14, z: -21.2 },
 ];
 
 function smoothstep(e0: number, e1: number, x: number): number {

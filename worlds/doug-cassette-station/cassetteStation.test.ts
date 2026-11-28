@@ -40,6 +40,7 @@ import {
   stepCyberTaxi,
   type CyberTaxiSim,
 } from './littlePrinceAndTraffic';
+import { DISTRICT_BUILDING_FOOTPRINTS } from './cityDistricts';
 
 describe('Sector 9 Rain Corner perpendicular intersection & portal contract', () => {
   it('keeps entrance and exit portals completely flat at Y = 0', () => {
@@ -405,5 +406,31 @@ describe('multi-story stairs, solid interior walls, Sims AI engine, and Block 32
       0,
     );
     expect(roseLine).toContain('B-612 Rose');
+  });
+
+  it('keeps all expanded North/South/Flank district buildings clear of the N-S portal avenue, E-W boulevard, and each other', () => {
+    expect(DISTRICT_BUILDING_FOOTPRINTS.length).toBeGreaterThanOrEqual(15);
+    expect(SIT_SPOTS.length).toBeGreaterThanOrEqual(16);
+
+    for (const b of DISTRICT_BUILDING_FOOTPRINTS) {
+      // Never encroach on the N-S pedestrian/portal avenue (X in [-4.5, +4.5])
+      const clearsPedestrianAve = b.maxX < -PEDESTRIAN_HALF_WIDTH || b.minX > PEDESTRIAN_HALF_WIDTH;
+      expect(clearsPedestrianAve, `${b.id} must clear N-S pedestrian avenue`).toBe(true);
+
+      // Never encroach on the E-W vehicle/trolley boulevard (Z in [-5.8, +5.8])
+      const clearsBoulevard = b.maxZ < -CROSS_ROAD_HALF_WIDTH || b.minZ > CROSS_ROAD_HALF_WIDTH;
+      expect(clearsBoulevard, `${b.id} must clear E-W vehicle boulevard`).toBe(true);
+    }
+
+    // Zero overlaps between any two district building footprints
+    for (let i = 0; i < DISTRICT_BUILDING_FOOTPRINTS.length; i++) {
+      for (let j = i + 1; j < DISTRICT_BUILDING_FOOTPRINTS.length; j++) {
+        const a = DISTRICT_BUILDING_FOOTPRINTS[i];
+        const b = DISTRICT_BUILDING_FOOTPRINTS[j];
+        const overlapsX = a.minX < b.maxX && a.maxX > b.minX;
+        const overlapsZ = a.minZ < b.maxZ && a.maxZ > b.minZ;
+        expect(overlapsX && overlapsZ, `${a.id} overlaps ${b.id}`).toBe(false);
+      }
+    }
   });
 });

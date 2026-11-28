@@ -29,6 +29,9 @@ import {
   SIT_SPOTS,
   SPIRE_CENTER,
   SPIRE_FLOORS,
+  STAR_POSTBOX_POS,
+  SYNTH_BUSKER_POS,
+  TAKOYAKI_CART_POS,
   TROLLEY_TRACK_Z,
   computePlayerBoundaryFactor,
   createStationCollider,
@@ -50,6 +53,7 @@ import { buildInteriorsAndLivingCity } from './interiors';
 import { buildOuterCityAndStaticSpire } from './skySpire';
 import { buildLittlePrinceAndTraffic } from './littlePrinceAndTraffic';
 import { buildCityDetailsAndVignettes } from './cityDetails';
+import { buildExpandedCityDistricts } from './cityDistricts';
 import type { NarrativeProgress } from './simsEngine';
 
 /**
@@ -145,6 +149,8 @@ export default defineRoom('doug-cassette-station', {
     const princeAndTraffic = await buildLittlePrinceAndTraffic(root, res, blenderAssets, pbr, city.solids, perf);
     await ctx.breathe();
     const cityDetails = await buildCityDetailsAndVignettes(root, res, blenderAssets, pbr, city.solids, perf);
+    await ctx.breathe();
+    const cityDistricts = await buildExpandedCityDistricts(root, res, blenderAssets, pbr, city.solids, perf);
 
     // 3D Wireframe Polygon Cage that materializes around the player near the Block 32 simulation boundary!
     const playerDematMat = res.mat(new THREE.MeshBasicMaterial({
@@ -401,6 +407,27 @@ export default defineRoom('doug-cassette-station', {
       // Draw starlight water from the Little Prince's Luminous Desert Well!
       if (playerPos.y < 2.2 && Math.hypot(playerPos.x - DESERT_WELL_POS.x, playerPos.z - DESERT_WELL_POS.z) < 2.6) {
         const msg = cityDetails.triggerDrawWellWater();
+        activeAudio?.playStarBells();
+        activeHud?.showToast(msg);
+        return;
+      }
+      // Order sizzling street takoyaki at the South Avenue Yatai Cart!
+      if (playerPos.y < 2.2 && Math.hypot(playerPos.x - TAKOYAKI_CART_POS.x, playerPos.z - TAKOYAKI_CART_POS.z) < 2.7) {
+        const msg = cityDistricts.triggerTakoyakiOrder();
+        activeAudio?.playVendingJingle();
+        activeHud?.showToast(msg);
+        return;
+      }
+      // Tip the North Avenue Midnight Synth-Busker & boost holographic EQ bars!
+      if (playerPos.y < 2.2 && Math.hypot(playerPos.x - SYNTH_BUSKER_POS.x, playerPos.z - SYNTH_BUSKER_POS.z) < 2.7) {
+        const msg = cityDistricts.triggerBuskerTip();
+        activeAudio?.playStarBells();
+        activeHud?.showToast(msg);
+        return;
+      }
+      // Drop a postcard into the B-612 Star-Mail Postbox & Flower Stand!
+      if (playerPos.y < 2.2 && Math.hypot(playerPos.x - STAR_POSTBOX_POS.x, playerPos.z - STAR_POSTBOX_POS.z) < 2.7) {
+        const msg = cityDistricts.triggerStarMail();
         activeAudio?.playStarBells();
         activeHud?.showToast(msg);
         return;
@@ -669,6 +696,7 @@ export default defineRoom('doug-cassette-station', {
       skySpire.update(safeDt, elapsed);
       princeAndTraffic.update(safeDt, elapsed, cycle, trolleyState, greenPhase);
       cityDetails.update(safeDt, elapsed);
+      cityDistricts.update(safeDt, elapsed);
 
       // Update live wet-asphalt moving vehicle headlight reflection pool!
       const vehPool = princeAndTraffic.getNearestVehiclePool();
@@ -858,6 +886,12 @@ export default defineRoom('doug-cassette-station', {
             activeHud?.setNearbyInteractLabel('☎️ Dial B-612');
           } else if (playerPos.y < 2.2 && Math.hypot(playerPos.x - DESERT_WELL_POS.x, playerPos.z - DESERT_WELL_POS.z) < 2.6) {
             activeHud?.setNearbyInteractLabel('🪣 Draw Water');
+          } else if (playerPos.y < 2.2 && Math.hypot(playerPos.x - TAKOYAKI_CART_POS.x, playerPos.z - TAKOYAKI_CART_POS.z) < 2.7) {
+            activeHud?.setNearbyInteractLabel('🐙 Takoyaki');
+          } else if (playerPos.y < 2.2 && Math.hypot(playerPos.x - SYNTH_BUSKER_POS.x, playerPos.z - SYNTH_BUSKER_POS.z) < 2.7) {
+            activeHud?.setNearbyInteractLabel('🎹 Tip Busker');
+          } else if (playerPos.y < 2.2 && Math.hypot(playerPos.x - STAR_POSTBOX_POS.x, playerPos.z - STAR_POSTBOX_POS.z) < 2.7) {
+            activeHud?.setNearbyInteractLabel('📮 Mail B-612');
           } else if (isInsideTrolleyCabin(playerPos.x, playerPos.y, playerPos.z) && !seatedInTrolley) {
             activeHud?.setNearbyInteractLabel('🪑 Sit & Ride');
           } else if (nearSeat) {

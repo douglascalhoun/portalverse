@@ -2,6 +2,20 @@
 
 Notable changes and design decisions in **Portalverse**, newest first. Each section names the commit(s) it shipped in and the *why* behind each decision so contributors and their agents stay in sync across sessions.
 
+## Sector 9 Rain Corner (`doug-cassette-station`) — Full-World District Buildings, Street Situations & 360° Megacity Skyline (2026-11-28)
+
+### Added
+- **Expanded South Entrance & North Exit Districts (`worlds/doug-cassette-station/cityDistricts.ts`):**
+  - Added 7 detailed hero buildings framing both avenues from the South Entrance Portal (`Z = +36.25`) all the way to the North Exit Portal (`Z = -36.25`): **B-612 Coin Laundry & 24H Automat** (tumbling glowing washer drums), **Star-09 Capsule Hotel & Pachinko**, **Sector 9 Police Koban & Drone Pad** (spinning red/blue patrol beacon), **Kowloon Izakaya Tenement**, **Astronomer's B-612 Clock & Record Archive** (giant rotating golden astronomical clock face), **Shibuya Synth-Jukebox Arcade** (floating holographic Cyber-Koi banner), and **Terminal 09 Transit Substation** (pulsing transformer coils + water tower).
+  - Added **North Exit Cyberpunk Torii-Gantry** (`Z = -28.2`) and overhead glowing paper lantern strings crisscrossing North Avenue.
+- **8 New Handcrafted Street Situations** (including 3 interactive landmarks + 2 new `SIT_SPOTS`, total 16):
+  - **Interactive Midnight Takoyaki Yatai Cart** (`-6.3, 24.8`), **Entrance Cyber-Cab Stand & Waiting Shelter**, **Triple Automated Ramen/Sake Vending Alcove**, **Interactive Midnight Synth-Busker Rig** with boosted holographic 7-bar EQ (`+6.1, -22.8`), **Road-Crew Holo-Repair Zone** with hovering scanning maintenance drone, **Interactive B-612 Star-Mail Postbox & Luminous Rose Flower Stand** (`+6.2, -30.2`), **West Boulevard Cyber-Bike Repair Bay** with weld sparks, and **East Boulevard Night-Market Dumpling & Lantern Pergola**.
+- **East/West Elevated Expressway Overpasses, 8 Mid-Ring Flank Mid-Rises, 12 Extended Sodium Streetlamps & 360° Instanced Perimeter Skyline Ring:** Surrounds the entire world horizon (`R = 43.5..54m`) with glowing megastructures and blinking rooftop beacons while preserving framed portal & boulevard sightlines.
+
+### Design & engineering decisions
+- **Zero-overlap corridor guarantee:** Every building footprint is exported (`DISTRICT_BUILDING_FOOTPRINTS`) and verified in Vitest to keep the N–S pedestrian/portal avenue (`|X| ≤ 4.5`) and perpendicular E–W trolley/taxi boulevard (`|Z| ≤ 5.8`) completely unobstructed, with zero building-to-building overlaps.
+- **Instanced framerate budget:** Distant skyline towers, rooftop crowns, aviation beacons, and extended streetlamps use `InstancedMesh` + shared PBR materials and `breathe()` scheduling so the dense full-world expansion stays fast on both desktop WebGPU and iPhone Safari.
+
 ## Jungle Path — production preset and peripheral radius — Unreleased (2026-11-28)
 
 ### Changed
