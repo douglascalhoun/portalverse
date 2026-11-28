@@ -43,15 +43,60 @@ export const DISTRICT_BUILDING_FOOTPRINTS: ReadonlyArray<{
   { id: 'astronomer-clock-archive', minX: -15.2, maxX: -7.6, minZ: -35.6, maxZ: -28.8, height: 14.2 },
   { id: 'shibuya-jukebox-arcade', minX: 7.8, maxX: 15.4, minZ: -27.4, maxZ: -19.8, height: 17.8 },
   { id: 'terminal09-substation', minX: 7.8, maxX: 15.4, minZ: -35.7, maxZ: -29.1, height: 13.8 },
-  // Mid-Ring Diagonal Flank Mid-Rise Buildings filling outer boulevard & corner gaps
+  // Mid-Ring Diagonal Flank Mid-Rise Buildings (upgraded to Blender hive_tenement_block.glb!)
   { id: 'flank-sw-deep', minX: -26.8, maxX: -18.8, minZ: 24.4, maxZ: 33.0, height: 19.5 },
   { id: 'flank-se-deep', minX: 19.6, maxX: 27.6, minZ: 30.2, maxZ: 37.6, height: 18.0 },
   { id: 'flank-nw-deep', minX: -26.8, maxX: -18.8, minZ: -33.6, maxZ: -24.4, height: 21.5 },
   { id: 'flank-ne-deep', minX: 19.2, maxX: 27.2, minZ: -33.4, maxZ: -24.6, height: 20.5 },
-  { id: 'flank-w-north', minX: -28.8, maxX: -21.0, minZ: -11.4, maxZ: -6.6, height: 13.4 },
-  { id: 'flank-w-south', minX: -28.8, maxX: -21.0, minZ: 6.6, maxZ: 11.4, height: 14.8 },
-  { id: 'flank-e-north', minX: 21.2, maxX: 29.0, minZ: -11.4, maxZ: -6.6, height: 15.2 },
-  { id: 'flank-e-south', minX: 21.2, maxX: 29.0, minZ: 6.6, maxZ: 11.4, height: 14.2 },
+  { id: 'flank-w-north', minX: -32.2, maxX: -24.4, minZ: -11.8, maxZ: -6.8, height: 16.4 },
+  { id: 'flank-w-south', minX: -32.2, maxX: -24.4, minZ: 6.8, maxZ: 11.8, height: 17.2 },
+  { id: 'flank-e-north', minX: 24.4, maxX: 32.2, minZ: -11.8, maxZ: -6.8, height: 17.0 },
+  { id: 'flank-e-south', minX: 24.4, maxX: 32.2, minZ: 6.8, maxZ: 11.8, height: 16.6 },
+];
+
+/**
+ * Boundary-to-Boundary Blender 4.0 Cityscape Catalog:
+ * 24 sculpted Necromunda × Kowloon megastructures (12 `hive_tenement_block.glb` + 12 `neo_tokyo_tower.glb`)
+ * packing all 4 quadrants out to the world perimeter while framing both portals and the E-W boulevard open!
+ */
+export const BOUNDARY_BLENDER_BUILDINGS: ReadonlyArray<{
+  id: string;
+  minX: number;
+  maxX: number;
+  minZ: number;
+  maxZ: number;
+  height: number;
+  kind: 'tenement' | 'tower';
+  rotIndex: number;
+}> = [
+  // SW Quadrant (6 sculpted Blender blocks)
+  { id: 'sw-mid-alley-tenement', minX: -26.8, maxX: -18.6, minZ: 14.2, maxZ: 22.4, height: 19.2, kind: 'tenement', rotIndex: 0 },
+  { id: 'sw-outer-ziggurat', minX: -38.5, maxX: -28.5, minZ: 14.5, maxZ: 24.5, height: 28.5, kind: 'tower', rotIndex: 1 },
+  { id: 'sw-south-portal-tenement', minX: -16.8, maxX: -8.8, minZ: 37.4, maxZ: 45.2, height: 22.0, kind: 'tenement', rotIndex: 2 },
+  { id: 'sw-corner-megatower', minX: -28.5, maxX: -18.5, minZ: 35.2, maxZ: 45.2, height: 32.0, kind: 'tower', rotIndex: 3 },
+  { id: 'sw-west-edge-tenement', minX: -46.5, maxX: -38.5, minZ: 26.5, maxZ: 34.5, height: 24.5, kind: 'tenement', rotIndex: 1 },
+  { id: 'sw-far-frontier-tower', minX: -43.5, maxX: -34.0, minZ: 7.4, maxZ: 14.0, height: 26.0, kind: 'tower', rotIndex: 2 },
+  // SE Quadrant (6 sculpted Blender blocks)
+  { id: 'se-mid-spire-tenement', minX: 19.8, maxX: 28.0, minZ: 14.2, maxZ: 22.4, height: 20.4, kind: 'tenement', rotIndex: 2 },
+  { id: 'se-outer-ziggurat', minX: 30.0, maxX: 40.0, minZ: 14.5, maxZ: 24.5, height: 30.0, kind: 'tower', rotIndex: 0 },
+  { id: 'se-south-portal-tenement', minX: 8.8, maxX: 16.8, minZ: 37.4, maxZ: 45.2, height: 21.5, kind: 'tenement', rotIndex: 3 },
+  { id: 'se-corner-megatower', minX: 29.5, maxX: 39.5, minZ: 29.0, maxZ: 39.0, height: 31.5, kind: 'tower', rotIndex: 1 },
+  { id: 'se-east-edge-tenement', minX: 41.5, maxX: 49.5, minZ: 16.0, maxZ: 24.0, height: 23.5, kind: 'tenement', rotIndex: 0 },
+  { id: 'se-far-frontier-tower', minX: 34.0, maxX: 43.5, minZ: 7.4, maxZ: 14.0, height: 27.0, kind: 'tower', rotIndex: 3 },
+  // NW Quadrant (6 sculpted Blender blocks)
+  { id: 'nw-mid-alley-tenement', minX: -26.8, maxX: -18.6, minZ: -22.4, maxZ: -14.2, height: 18.8, kind: 'tenement', rotIndex: 1 },
+  { id: 'nw-outer-ziggurat', minX: -38.5, maxX: -28.5, minZ: -24.5, maxZ: -14.5, height: 29.5, kind: 'tower', rotIndex: 2 },
+  { id: 'nw-north-portal-tenement', minX: -16.8, maxX: -8.8, minZ: -45.2, maxZ: -37.4, height: 22.8, kind: 'tenement', rotIndex: 0 },
+  { id: 'nw-corner-megatower', minX: -28.5, maxX: -18.5, minZ: -45.2, maxZ: -35.2, height: 33.0, kind: 'tower', rotIndex: 1 },
+  { id: 'nw-west-edge-tenement', minX: -46.5, maxX: -38.5, minZ: -34.5, maxZ: -26.5, height: 25.0, kind: 'tenement', rotIndex: 3 },
+  { id: 'nw-far-frontier-tower', minX: -43.5, maxX: -34.0, minZ: -14.0, maxZ: -7.4, height: 26.5, kind: 'tower', rotIndex: 0 },
+  // NE Quadrant (6 sculpted Blender blocks)
+  { id: 'ne-mid-alley-tenement', minX: 19.2, maxX: 27.4, minZ: -22.4, maxZ: -14.2, height: 19.6, kind: 'tenement', rotIndex: 3 },
+  { id: 'ne-outer-ziggurat', minX: 29.5, maxX: 39.5, minZ: -24.5, maxZ: -14.5, height: 30.5, kind: 'tower', rotIndex: 3 },
+  { id: 'ne-north-portal-tenement', minX: 8.8, maxX: 16.8, minZ: -45.2, maxZ: -37.4, height: 22.2, kind: 'tenement', rotIndex: 1 },
+  { id: 'ne-corner-megatower', minX: 18.8, maxX: 28.8, minZ: -45.2, maxZ: -35.2, height: 32.5, kind: 'tower', rotIndex: 2 },
+  { id: 'ne-east-edge-tenement', minX: 41.0, maxX: 49.0, minZ: -24.0, maxZ: -16.0, height: 24.0, kind: 'tenement', rotIndex: 2 },
+  { id: 'ne-far-frontier-tower', minX: 34.0, maxX: 43.5, minZ: -14.0, maxZ: -7.4, height: 27.5, kind: 'tower', rotIndex: 1 },
 ];
 
 function makeDistrictSign(
@@ -874,19 +919,97 @@ export async function buildExpandedCityDistricts(
     }
   }
 
-  // 8 Mid-Ring Flank Mid-Rise Buildings filling out the outer diagonals and boulevard edges!
-  const flankAccentCycle = [cyanGlow, pinkGlow, goldGlow, violetGlow, emeraldGlow, amberGlow];
+  // 8 Mid-Ring Flank Mid-Rise Buildings — upgraded to sculpted Blender 4.0 `hive_tenement_block.glb`!
   for (let i = 7; i < DISTRICT_BUILDING_FOOTPRINTS.length; i++) {
     const fp = DISTRICT_BUILDING_FOOTPRINTS[i];
     const w = fp.maxX - fp.minX;
     const d = fp.maxZ - fp.minZ;
     const cx = (fp.minX + fp.maxX) * 0.5;
     const cz = (fp.minZ + fp.maxZ) * 0.5;
-    const accent = flankAccentCycle[i % flankAccentCycle.length];
-    addBox(g, w, fp.height, d, cx, fp.height * 0.5, cz, pbr.facade);
-    addBox(g, w + 0.24, 0.16, d + 0.24, cx, fp.height + 0.08, cz, accent);
-    addBox(g, w * 0.45, 1.4, d * 0.45, cx, fp.height + 0.75, cz, pbr.steel);
+    const ten = assets.hiveTenement.scene.clone(true);
+    ten.position.set(cx, 0, cz);
+    ten.rotation.y = (i % 4) * (Math.PI / 2);
+    ten.scale.set(w / 8.0, fp.height / 17.5, d / 8.0);
+    g.add(ten);
     solids.boxes.push({ minX: fp.minX, maxX: fp.maxX, minZ: fp.minZ, maxZ: fp.maxZ, minY: 0, maxY: fp.height });
+    if (i % 4 === 2) await breathe();
+  }
+
+  await breathe();
+
+  // =========================================================================
+  // 4B. BOUNDARY-TO-BOUNDARY BLENDER 4.0 CITYSCAPE (24 Sculpted Megastructures!)
+  //     Packs ALL 4 quadrants (SW, SE, NW, NE) with cloned `hive_tenement_block.glb`
+  //     and `neo_tokyo_tower.glb` ziggurats all the way out to the world edges!
+  // =========================================================================
+  const boundaryBuildings = perf.isIPhone
+    ? BOUNDARY_BLENDER_BUILDINGS.filter((_, idx) => idx % 2 === 0 || idx < 8)
+    : BOUNDARY_BLENDER_BUILDINGS;
+  for (let i = 0; i < boundaryBuildings.length; i++) {
+    const bb = boundaryBuildings[i];
+    const w = bb.maxX - bb.minX;
+    const d = bb.maxZ - bb.minZ;
+    const cx = (bb.minX + bb.maxX) * 0.5;
+    const cz = (bb.minZ + bb.maxZ) * 0.5;
+    const isTower = bb.kind === 'tower';
+    const mesh = (isTower ? assets.tower.scene : assets.hiveTenement.scene).clone(true);
+    mesh.position.set(cx, 0, cz);
+    mesh.rotation.y = bb.rotIndex * (Math.PI / 2);
+    if (isTower) {
+      mesh.scale.set(w / 11.2, bb.height / 26.0, d / 11.2);
+    } else {
+      mesh.scale.set(w / 8.0, bb.height / 17.5, d / 8.0);
+    }
+    g.add(mesh);
+
+    // Solid perimeter collider for every reachable building inside Block 32 / portal zone
+    if (Math.abs(cx) < 36 && Math.abs(cz) < 42) {
+      solids.boxes.push({
+        minX: bb.minX,
+        maxX: bb.maxX,
+        minZ: bb.minZ,
+        maxZ: bb.maxZ,
+        minY: 0,
+        maxY: bb.height,
+      });
+    }
+    if (i % 6 === 5) await breathe();
+  }
+
+  // =========================================================================
+  // 4C. SCULPTED BLENDER INDUSTRIAL UTILITY CLUSTERS (12 Alley & Sidewalk Props!)
+  //     Transformer cabinets, ribbed oil drums, cable reels, red-wheel steam valves & crates!
+  // =========================================================================
+  const utilitySpots: ReadonlyArray<[number, number, number]> = [
+    [-16.4, 24.5, 0],
+    [16.4, 32.8, Math.PI],
+    [-6.3, 15.6, Math.PI * 0.5],
+    [6.3, 15.6, -Math.PI * 0.5],
+    [-16.4, -23.0, 0],
+    [16.8, -23.6, Math.PI],
+    [-16.6, -32.2, Math.PI * 0.5],
+    [16.8, -32.5, -Math.PI * 0.5],
+    [-15.8, -7.8, 0],
+    [15.8, -7.8, Math.PI],
+    [-15.8, 7.6, 0],
+    [15.8, 7.6, Math.PI],
+  ];
+  const utilCount = perf.isIPhone ? 6 : utilitySpots.length;
+  for (let i = 0; i < utilCount; i++) {
+    const [ux, uz, ry] = utilitySpots[i];
+    const uy = stationHeight(ux, uz);
+    const cluster = assets.utilityCluster.scene.clone(true);
+    cluster.position.set(ux, uy, uz);
+    cluster.rotation.y = ry;
+    g.add(cluster);
+    solids.boxes.push({
+      minX: ux - 0.95,
+      maxX: ux + 0.95,
+      minZ: uz - 0.85,
+      maxZ: uz + 0.85,
+      minY: uy,
+      maxY: uy + 1.7,
+    });
   }
 
   await breathe();
@@ -948,26 +1071,26 @@ export async function buildExpandedCityDistricts(
   g.add(poleInst, headInst, mistInst);
 
   // =========================================================================
-  // 6. 360° INSTANCED CYBERPUNK PERIMETER MEGACITY SKYLINE RING!
-  //    Encircles the entire horizon (R = 40..54m) while framing both portals!
+  // 6. 360° INSTANCED DISTANT HORIZON MEGACITY SKYLINE RING!
+  //    Encircles the outer horizon (R = 54..66 m) behind the Blender city blocks!
   // =========================================================================
   const skyTowerSpecs: Array<{ x: number; z: number; w: number; h: number; d: number; rotY: number }> = [];
-  const ringCount = perf.isIPhone ? 24 : 36;
+  const ringCount = perf.isIPhone ? 26 : 42;
   for (let i = 0; i < ringCount; i++) {
     const angle = (i / ringCount) * Math.PI * 2;
-    const radius = 43.5 + (i % 3) * 4.8 + rand() * 2.5;
+    const radius = 54.0 + (i % 3) * 4.8 + rand() * 3.0;
     const tx = Math.cos(angle) * radius;
     const tz = Math.sin(angle) * radius;
-    // Keep narrow dramatic skyline canyon sightline behind both N & S portals (|X| < 7.5 at |Z| > 36)
-    if (Math.abs(tx) < 8.0 && Math.abs(tz) > 34) continue;
+    // Keep narrow dramatic skyline canyon sightline behind both N & S portals (|X| < 8.5 at |Z| > 46)
+    if (Math.abs(tx) < 8.5 && Math.abs(tz) > 46) continue;
     // Keep distant E-W boulevard canyon open so the trolley & taxis emerge from neon distance!
-    if (Math.abs(tz) < 6.8 && Math.abs(tx) > 32) continue;
+    if (Math.abs(tz) < 7.2 && Math.abs(tx) > 42) continue;
     skyTowerSpecs.push({
       x: tx,
       z: tz,
-      w: 7.5 + rand() * 5.2,
-      h: 24 + rand() * 34,
-      d: 7.5 + rand() * 5.2,
+      w: 8.5 + rand() * 5.8,
+      h: 34 + rand() * 40,
+      d: 8.5 + rand() * 5.8,
       rotY: (i % 4) * (Math.PI / 2) + (rand() - 0.5) * 0.12,
     });
   }
@@ -976,7 +1099,7 @@ export async function buildExpandedCityDistricts(
   const skyInst = new THREE.InstancedMesh(skyBoxGeo, pbr.facade, skyTowerSpecs.length);
   const crownGeo = res.geo(new THREE.BoxGeometry(1.03, 0.35, 1.03));
   const crownInst = new THREE.InstancedMesh(crownGeo, cyanGlow, skyTowerSpecs.length);
-  const beaconGeo = res.geo(new THREE.SphereGeometry(0.42, 8, 6));
+  const beaconGeo = res.geo(new THREE.SphereGeometry(0.45, 8, 6));
   const beaconMat = res.mat(new THREE.MeshBasicMaterial({ color: '#ef4444' }));
   const beaconInst = new THREE.InstancedMesh(beaconGeo, beaconMat, skyTowerSpecs.length);
 

@@ -9,7 +9,7 @@ import {
   type SolidBox,
   type SolidCylinder,
 } from './terrain';
-import type { ResourceBag } from './city';
+import type { BlenderAssetPack, ResourceBag } from './city';
 import type { CityPbrMaterialPack } from './pbrMaterials';
 import type { IPhonePerformanceProfile } from './iphoneMode';
 
@@ -60,9 +60,9 @@ function makeIndustrialSign(
 
 /**
  * Necromunda × Blade Runner Underhive & Overhead Infrastructure Warren:
- * 1. Dense chaotic overhead hive-canopy (`Y = 7.8m..34m`): giant rusted pipes, I-beam trusses,
- *    cantilevered shipping-container habs, skewed maintenance catwalks & ventilation ducts so only
- *    narrow slivers of the dead-channel static sky peek through from street level.
+ * 1. Dense chaotic overhead hive-canopy (`Y = 7.8m..34m`): sculpted Blender X-braced pipe-gantry
+ *    bridges, giant rusted pipes, I-beam trusses, cantilevered shipping-container habs, skewed
+ *    maintenance catwalks & ventilation ducts so only narrow slivers of sky peek through.
  * 2. Three physical hooded subway/sewer descent staircases cutting through the street down to
  *    Sub-Level 1 (`-4.2 m`) with airtight retaining walls and clear wayfinding signs.
  * 3. Interconnected Sub-Level 1 (`-4.2 m`) Underhive Subway Spine, West Collector, 3 Cross-Galleries,
@@ -74,6 +74,7 @@ function makeIndustrialSign(
 export async function buildUnderhiveAndCanopy(
   root: THREE.Group,
   res: ResourceBag,
+  assets: BlenderAssetPack,
   pbr: CityPbrMaterialPack,
   solids: { boxes: SolidBox[]; cylinders: SolidCylinder[] },
   perf: IPhonePerformanceProfile,
@@ -270,6 +271,28 @@ export async function buildUnderhiveAndCanopy(
   });
   cageLampInst.instanceMatrix.needsUpdate = true;
   canopyGroup.add(cageLampInst);
+
+  // 8 Sculpted Blender 4.0 `underhive_pipe_gantry.glb` overhead X-braced truss & bundled coolant-pipe sky-bridges!
+  // Spanning North Ave, South Ave, East Blvd, and West Blvd cleanly above 2F sky-bridges & well clear of the Spire!
+  const gantrySpecs: ReadonlyArray<{ x: number; y: number; z: number; ry: number; sx: number }> = [
+    { x: 0.0, y: 9.6, z: -26.4, ry: 0.05, sx: 1.15 },
+    { x: 0.0, y: 14.4, z: -15.2, ry: -0.06, sx: 1.25 },
+    { x: 0.0, y: 11.4, z: 14.8, ry: 0.07, sx: 1.15 },
+    { x: 0.0, y: 13.8, z: 26.8, ry: -0.05, sx: 1.18 },
+    { x: -16.4, y: 11.2, z: 0.0, ry: Math.PI / 2 + 0.04, sx: 1.12 },
+    { x: 16.6, y: 11.8, z: 0.0, ry: Math.PI / 2 - 0.05, sx: 1.12 },
+    { x: -26.8, y: 15.2, z: 0.0, ry: Math.PI / 2 - 0.06, sx: 1.24 },
+    { x: 26.8, y: 15.6, z: 0.0, ry: Math.PI / 2 + 0.05, sx: 1.24 },
+  ];
+  const gantryCount = perf.isIPhone ? 4 : gantrySpecs.length;
+  for (let i = 0; i < gantryCount; i++) {
+    const gs = gantrySpecs[i];
+    const gantry = assets.pipeGantry.scene.clone(true);
+    gantry.position.set(gs.x, gs.y, gs.z);
+    gantry.rotation.y = gs.ry;
+    gantry.scale.set(gs.sx, 1.0, 1.0);
+    canopyGroup.add(gantry);
+  }
 
   await breathe();
 
@@ -662,6 +685,28 @@ export async function buildUnderhiveAndCanopy(
     addBox(sub2, sz, sz * 0.85, sz, cx, SUB_2_Y + sz * 0.425, cz, pbr.wood);
     solids.boxes.push({ minX: cx - sz * 0.55, maxX: cx + sz * 0.55, minZ: cz - sz * 0.55, maxZ: cz + sz * 0.55, minY: SUB_2_Y, maxY: SUB_2_Y + sz });
   }
+  // Sculpted Blender `cyber_utility_cluster.glb` transformer/valve rigs tucked in Sub-1 & Sub-2 corners!
+  const underUtilSpots: ReadonlyArray<{ x: number; y: number; z: number; ry: number; parent: THREE.Group }> = [
+    { x: 2.95, y: SUB_1_Y, z: -13.6, ry: -Math.PI * 0.5, parent: sub1 },
+    { x: -2.95, y: SUB_1_Y, z: -9.8, ry: Math.PI * 0.5, parent: sub1 },
+    { x: -11.8, y: SUB_2_Y, z: -5.4, ry: 0.25, parent: sub2 },
+    { x: 1.4, y: SUB_2_Y, z: -5.2, ry: -Math.PI * 0.5, parent: sub2 },
+  ];
+  for (const us of underUtilSpots) {
+    const uModel = assets.utilityCluster.scene.clone(true);
+    uModel.position.set(us.x, us.y, us.z);
+    uModel.rotation.y = us.ry;
+    us.parent.add(uModel);
+    solids.boxes.push({
+      minX: us.x - 0.9,
+      maxX: us.x + 0.9,
+      minZ: us.z - 0.85,
+      maxZ: us.z + 0.85,
+      minY: us.y,
+      maxY: us.y + 1.7,
+    });
+  }
+
   const sumpLight = new THREE.PointLight('#ea580c', 18, 24, 1.35);
   sumpLight.position.set(-2.5, SUB_2_Y + 3.1, 0);
   const sumpTealLight = new THREE.PointLight('#0d9488', 14, 20, 1.4);

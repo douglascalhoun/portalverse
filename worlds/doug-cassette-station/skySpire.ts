@@ -298,28 +298,25 @@ export async function buildOuterCityAndStaticSpire(
   for (let i = 0; i < outerCount; i++) {
     const ob = outerBuildings[i];
     const dist = Math.hypot(ob.x, ob.z);
-    // Smooth polygon-dissolve transition from solid PBR -> ghostly wireframe polygons at the edges!
-    const fadeT = Math.max(0, Math.min(1, (dist - 24) / 18));
-    const solidOp = Math.max(0, 1 - fadeT * 1.15);
-    const wireOp = Math.min(0.75, 0.16 + fadeT * 0.65);
+    // Smooth polygon-dissolve transition from solid Blender megastructures -> ghostly wireframe polygons at Block 32!
+    const fadeT = Math.max(0, Math.min(1, (dist - 24) / 20));
+    const solidOp = Math.max(0, 1 - fadeT * 1.1);
+    const wireOp = Math.min(0.75, 0.14 + fadeT * 0.65);
+
+    if (solidOp > 0.12) {
+      const useZiggurat = ob.h >= 24;
+      const model = (useZiggurat ? assets.tower.scene : assets.hiveTenement.scene).clone(true);
+      if (useZiggurat) {
+        model.scale.set(ob.w / 11.2, ob.h / 26.0, ob.d / 11.2);
+      } else {
+        model.scale.set(ob.w / 8.0, ob.h / 17.5, ob.d / 8.0);
+      }
+      model.position.set(ob.x, 0, ob.z);
+      model.rotation.y = (i % 4) * (Math.PI / 2);
+      root.add(model);
+    }
 
     const bGeo = res.geo(new THREE.BoxGeometry(ob.w, ob.h, ob.d, 2, 4, 2));
-    if (solidOp > 0.08) {
-      const sMat = res.mat(new THREE.MeshStandardMaterial({
-        color: pbr ? '#cbd5e1' : '#141a2b',
-        map: pbr?.facade.map ?? null,
-        emissive: pbr ? '#ffffff' : '#000000',
-        emissiveMap: pbr?.facade.emissiveMap ?? null,
-        emissiveIntensity: pbr ? solidOp * 1.15 : 0,
-        roughness: 0.56,
-        metalness: 0.22,
-        transparent: solidOp < 0.98,
-        opacity: solidOp,
-      }));
-      const solidMesh = new THREE.Mesh(bGeo, sMat);
-      solidMesh.position.set(ob.x, ob.h * 0.5, ob.z);
-      root.add(solidMesh);
-    }
     const wMat = res.mat(new THREE.MeshBasicMaterial({
       color: ob.wireCol,
       wireframe: true,
@@ -330,7 +327,7 @@ export async function buildOuterCityAndStaticSpire(
     }));
     const wireMesh = new THREE.Mesh(bGeo, wMat);
     wireMesh.position.set(ob.x, ob.h * 0.5, ob.z);
-    wireMesh.scale.setScalar(1.012);
+    wireMesh.scale.setScalar(1.03);
     root.add(wireMesh);
 
     if (dist < 35) {
@@ -343,6 +340,7 @@ export async function buildOuterCityAndStaticSpire(
         maxY: ob.h,
       });
     }
+    if (i % 6 === 5) await breathe();
   }
   await breathe();
 

@@ -2,6 +2,22 @@
 
 Notable changes and design decisions in **Portalverse**, newest first. Each section names the commit(s) it shipped in and the *why* behind each decision so contributors and their agents stay in sync across sessions.
 
+## Sector 9 Rain Corner (`doug-cassette-station`) — Boundary-to-Boundary Blender 4.0 Cityscape, 3 New City-Kit GLBs & Overhead Pipe-Gantry Bridges (2026-11-28)
+
+### Added & Changed
+- **3 New Sculpted Blender 4.0 City-Kit GLBs (`worlds/doug-cassette-station/tools/build_city_kit_models.py`):**
+  - Created [`hive_tenement_block.glb`](worlds/doug-cassette-station/assets/hive_tenement_block.glb) (`59 KiB` deduplicated): asymmetrical Necromunda × Kowloon brutalist mid-rise tenement (`8 × 8 × 17.5 m`) with chamfered concrete podium, corrugated roller-shutter shop bays, cantilevered rusted upper hab-shack on diagonal steel I-beams, external steel catwalk balconies, recessed louvered amber/teal/crimson windows, bundled vertical coolant conduits, wall ACs, and rooftop dish/exhaust cowl.
+  - Created [`underhive_pipe_gantry.glb`](worlds/doug-cassette-station/assets/underhive_pipe_gantry.glb) (`39 KiB` deduplicated): `14 m` Necromunda overhead steel X-braced truss bridge with grated walkway, 3 flanged rusted coolant pipes, hanging caged sodium floodlights, and glowing status relay box.
+  - Created [`cyber_utility_cluster.glb`](worlds/doug-cassette-station/assets/cyber_utility_cluster.glb) (`34 KiB` deduplicated): rain-soaked industrial street/alley/Underhive clutter cluster with armored transformer cabinet, ribbed oil drums, red-wheel steam valve pipe manifold, wooden cable reel, and stacked crates.
+- **Full Boundary-to-Boundary Blender City Infill (`city.ts`, `cityDistricts.ts`, `skySpire.ts`, `underhiveAndCanopy.ts`, `index.ts`):**
+  - Replaced all 8 mid-ring plain-box flank buildings (`DISTRICT_BUILDING_FOOTPRINTS[7..14]`, shifted cleanly behind the E–W walk-in micro-shops) with cloned Blender `hive_tenement_block.glb` models.
+  - Added **`BOUNDARY_BLENDER_BUILDINGS`** (`24` sculpted Blender megastructures — 12 `hive_tenement_block.glb` + 12 `neo_tokyo_tower.glb` ziggurats) packing all 4 quadrants (`SW`, `SE`, `NW`, `NE`) boundary-to-boundary (`|X| = 8.8..49.5`, `|Z| = 7.4..45.2`) while keeping both portals, the N–S avenue, and the E–W boulevard 100% open and verified in Vitest.
+  - Upgraded the outer Block 32 polygon-dissolve towers in `skySpire.ts` to wrap cloned Blender `hive_tenement_block.glb` and `neo_tokyo_tower.glb` cores inside glowing wireframe cages, and pushed the 360° instanced horizon skyline ring out to `R = 54..66 m` (`34..74 m` tall) for a seamless endless megacity horizon.
+  - Mounted **8 sculpted `underhive_pipe_gantry.glb` overhead sky-bridges** spanning North Ave, South Ave, East Blvd, and West Blvd (`Y = 9.6..15.6 m`), and scattered **16 sculpted `cyber_utility_cluster.glb` rigs** across alleys, sidewalks, Sub-Level 1 Underhive alcoves, and the Sub-Level 2 Geothermal Sump hall with solid colliders.
+
+### Design & engineering decisions
+- **Why boundary-to-boundary Blender models fit effortlessly inside room budgets:** Deduplicating all 3 new Blender exports with `@gltf-transform/cli` (`prune` + `dedup`, uncompressed GLB) keeps the entire kit to just `132 KiB` total (`~3.2 MiB / 12 MiB` room total) while cloning shared GPU geometry buffers across 50+ boundary-to-boundary sculpted buildings and `breathe()` scheduling across loops so mount time stays stutter-free.
+
 ## Sector 9 Rain Corner (`doug-cassette-station`) — Blender 4.0 Sculpted Character, Hive-Tower, Spinner & Street-Kiosk GLB Upgrade (2026-11-28)
 
 ### Added & Changed
