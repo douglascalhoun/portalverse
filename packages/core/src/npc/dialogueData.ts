@@ -480,7 +480,7 @@ const NORI: NpcSpec = {
 
 const JUNO: NpcSpec = {
   id: 'juno',
-  worldId: 'eric-sun-observatory',
+  worldId: 'eric-ember-havens',
   name: 'Juno Park',
   title: 'Night-Shift Translator',
   species: 'Human (urban dreamer), with Mandu the shiba',
@@ -940,7 +940,7 @@ const SORAYA: NpcSpec = {
 
 const DEX: NpcSpec = {
   id: 'dex',
-  worldId: 'eric-sun-observatory',
+  worldId: 'eric-ember-havens',
   name: 'Dex Arclight',
   title: 'Light-Show Rigger',
   species: 'Human (augmented, with a beam-sight visor)',

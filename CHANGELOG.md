@@ -2,6 +2,32 @@
 
 Notable changes and design decisions in **Portalverse**, newest first. Each section names the commit(s) it shipped in and the *why* behind each decision so contributors and their agents stay in sync across sessions.
 
+## Ember Havens: Seven Havens' south plaza with a firebender troupe — Unreleased (2026-11-28)
+
+### Added
+
+- **New room `eric-ember-havens` ("Ember Havens"), between Golden Cloud Observatory and Honey in da Hood (`worlds/eric-ember-havens/`, `registry.json`)**:
+  - Seven Havens' south plaza drawn by **Seven Havens' own weft code**: its `src/embed.ts` and everything it reaches (the canyon, the town, the riwaq's horseshoe arcades, the great star fountain, the lantern canopy, the Haven with its golden lotus temple and terraced gardens, the rocks, ~254k plants, the water, the sky, the aurora) copied into `worlds/eric-ember-havens/havens/` by the new `scripts/havens-sync.mjs` (modelled on Universe's `havens-sync`), built in workers once a session and drawn on the weft kit every weft room shares (`havenStage.ts`).
+  - The room's origin is the middle of Seven Havens' plaza (`CANYON_ORIGIN = [0, 0.07, 462]`): the entrance is on its south side, the exit up the processional carpet toward the stair square and the temple. Players walk Seven Havens' own collision (its `CollisionSet` / `HouseCollider.floorAt` and `move`), so the fountain, planters, palms and buildings are solid and floors/stairs are walkable; flight is allowed over the whole town.
+  - The canyon's clock swings slowly between the blue hour and night (`layout.ts canyonHour`), so the lanterns and windows are lit and the aurora is out for the fire.
+  - **The troupe (`troupe.ts`)**: eight firebenders (Portalverse's CC0 Quaternius adventurers, recoloured in crimson, maroon, charcoal and gold; the master burns blue) dancing in the four open sectors between the fountain and the palms, five 8-bar routines at the soundtrack's 88 BPM: **poi wheels** (fire poi on chains, wheels then butterflies then spins), **rising sun kata** (punches throw fireballs that arc over the fountain and meet in a sunburst each bar; kicks leave crescents of flame), **staff storm** (fire staffs twirled as wheels, slashed, then helicoptered overhead with leaps), **breath of fire** (a wave of fire-breath round the ring, then all at once, then a ring of fire closing on the fountain), and **dragon call** (they run, raise their arms and feed a fire dragon that coils round the fountain, climbs and bursts in gold).
+  - **Fire (`fire.ts`)**: one 40k-sprite TSL pool; each particle's whole life (drag, buoyancy, turbulence, swell, white-gold → orange → red ramp; sparks, smoke, blue and gold flame) is computed on the GPU from its birth row, so the CPU only writes the rows born each frame (partial `updateRanges` uploads).
+  - **Floor glow (`glow.ts`)**: the fire's light on Seven Havens' paving, an additive TSL disc depth-tested against the canyon (Seven Havens' renderer doesn't know the flames are there), plus per-dancer and centre point lights for the Three.js side.
+  - Keepers **Dex** (light-show rigger, now keeping the troupe on the beat) and **Juno** (stories for the town's lit windows) moved here from the Sun Observatory, which keeps Halcyon and Ermelin.
+  - `scripts/publish-havens-assets.mjs`: Seven Havens' textures, Milky Way and star catalogue on Portalverse's R2 under one content address (`objects/<sha256 of the set>/tex/...`, `havensAssets.json`); `--check` verifies them.
+
+### Changed
+
+- **weft 0.2.19 → 0.2.25 and `@ericrius1/loom` added (`package.json`, `pnpm-lock.yaml`, `vite.config.ts`)**: the vendored Seven Havens code needs loom (its film types and `#include "loom/..."` shaders) and a current weft. Palace Lagoon checked on the new weft.
+- **Asset Worker (`deploy/assets/worker.js`)**: content-addressed sets may keep folders under their address (`objects/<hex>/<up to 4 path segments>`), so a vendored app's asset root works unchanged. Deployed.
+
+### Design & engineering decisions
+
+- **Vendor and embed, not port:** Seven Havens already exposes `embed.ts` for a host that owns the kit (Universe's dive uses it). Drawing its real code keeps every building, plant and light exactly as in the game and lets future Seven Havens changes arrive with one `node scripts/havens-sync.mjs`. The copy gets a `// @ts-nocheck` header since Portalverse's tsc settings are stricter than Seven Havens'.
+- **A custom GPU layer instead of `WeftLayer`:** the Haven renders into its own render-sized targets with its own post chain (`Haven.passes()` + its `layer().whole` exposure pass), so `havenStage.ts` sets weft's camera from each engine view (room view × `T(-CANYON_ORIGIN)`, the engine's exact projection via `setWeftProjection`), runs the Haven, then blits its picture and its reversed-Z depth (same projection, so no reconstruction) into the view's viewport of the layer's targets for the engine's compositor. The Haven's lens chromatic aberration is turned off since players and portals are drawn over it without one.
+- **Render size held to the largest recent view:** the engine also draws tiny views (warm-up passes, snapshots); sizing the kit from them shrank Seven Havens' mip-chained AO targets to 1×1 and broke its views. The kit grows at once to the largest view, shrinks only after ~2 s without one as big, never below 256 px, and is capped at 3.7 MP (upsampled beyond).
+- **The troupe stays Three.js:** dancers and fire are composited over the canyon with real depth, which keeps the troupe in the room's own code (and visible in the room's portal previews) without touching the vendored renderer.
+
 ## Jungle Path — production preset and peripheral radius — Unreleased (2026-11-28)
 
 ### Changed
