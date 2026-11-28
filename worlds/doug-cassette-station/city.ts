@@ -28,6 +28,7 @@ import humanUrl from './assets/cyber_human.glb?url';
 import roseShrineUrl from './assets/b612_rose_shrine.glb?url';
 import taxiSpinnerUrl from './assets/cyber_taxi_spinner.glb?url';
 import biplaneUrl from './assets/little_prince_biplane.glb?url';
+import streetKioskUrl from './assets/cyber_street_kiosk.glb?url';
 import type { CityPbrMaterialPack } from './pbrMaterials';
 
 export interface BlenderAssetPack {
@@ -39,10 +40,11 @@ export interface BlenderAssetPack {
   roseShrine: GLTF;
   taxiSpinner: GLTF;
   biplane: GLTF;
+  streetKiosk: GLTF;
 }
 
 export async function loadBlenderAssets(): Promise<BlenderAssetPack> {
-  const [noodleBar, tower, trolley, scooter, human, roseShrine, taxiSpinner, biplane] = await Promise.all([
+  const [noodleBar, tower, trolley, scooter, human, roseShrine, taxiSpinner, biplane, streetKiosk] = await Promise.all([
     loadGLB(noodleBarUrl),
     loadGLB(towerUrl),
     loadGLB(trolleyUrl),
@@ -51,8 +53,9 @@ export async function loadBlenderAssets(): Promise<BlenderAssetPack> {
     loadGLB(roseShrineUrl),
     loadGLB(taxiSpinnerUrl),
     loadGLB(biplaneUrl),
+    loadGLB(streetKioskUrl),
   ]);
-  return { noodleBar, tower, trolley, scooter, human, roseShrine, taxiSpinner, biplane };
+  return { noodleBar, tower, trolley, scooter, human, roseShrine, taxiSpinner, biplane, streetKiosk };
 }
 
 export function disposeBlenderAssets(pack: BlenderAssetPack): void {
@@ -64,6 +67,7 @@ export function disposeBlenderAssets(pack: BlenderAssetPack): void {
   disposeObject(pack.roseShrine.scene);
   disposeObject(pack.taxiSpinner.scene);
   disposeObject(pack.biplane.scene);
+  disposeObject(pack.streetKiosk.scene);
 }
 
 export interface ResourceBag {
@@ -1146,8 +1150,34 @@ export async function buildNeoTokyoCorner(
     addSteamEmitter(root, gx, gy + 0.12, gz, 4, 0.45);
   }
 
+  // 7B. SCULPTED BLENDER STREET & UNDERHIVE CYBER-KIOSKS (`cyber_street_kiosk.glb`)
+  const kioskSpots: ReadonlyArray<{ x: number; y: number; z: number; ry: number }> = [
+    { x: 6.1, y: stationHeight(6.1, 9.2), z: 9.2, ry: -Math.PI / 2 },
+    { x: 6.2, y: stationHeight(6.2, -11.4), z: -11.4, ry: -Math.PI / 2 },
+    { x: -6.3, y: stationHeight(-6.3, 32.8), z: 32.8, ry: Math.PI / 2 },
+    { x: -6.3, y: stationHeight(-6.3, -34.2), z: -34.2, ry: Math.PI / 2 },
+    { x: -11.4, y: 0.14, z: 27.1, ry: Math.PI },
+    { x: 3.55, y: -4.2, z: -9.2, ry: -Math.PI / 2 },
+    { x: -3.55, y: -4.2, z: -10.8, ry: Math.PI / 2 },
+  ];
+  for (const ks of kioskSpots) {
+    const kMesh = assets.streetKiosk.scene.clone(true);
+    enhancePbrSheen(kMesh, 1.35);
+    kMesh.position.set(ks.x, ks.y, ks.z);
+    kMesh.rotation.y = ks.ry;
+    root.add(kMesh);
+    solids.boxes.push({
+      minX: ks.x - 0.72,
+      maxX: ks.x + 0.72,
+      minZ: ks.z - 0.72,
+      maxZ: ks.z + 0.72,
+      minY: ks.y - 0.1,
+      maxY: ks.y + 2.4,
+    });
+  }
+
   // =========================================================================
-  // 8. SEVEN HIDDEN BLADE RUNNER & NEO-TOKYO SECRETS (5 Street + 2 Upstairs!)
+  // 8. FOURTEEN HIDDEN BLADE RUNNER, NECROMUNDA & LITTLE PRINCE SECRETS!
   // =========================================================================
   const easterEggVisuals: CityBuildResult['easterEggVisuals'] = [];
   let catMochiTail!: THREE.Mesh;

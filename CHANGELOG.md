@@ -2,6 +2,18 @@
 
 Notable changes and design decisions in **Portalverse**, newest first. Each section names the commit(s) it shipped in and the *why* behind each decision so contributors and their agents stay in sync across sessions.
 
+## Sector 9 Rain Corner (`doug-cassette-station`) — Blender 4.0 Sculpted Character, Hive-Tower, Spinner & Street-Kiosk GLB Upgrade (2026-11-28)
+
+### Added & Changed
+- **Blender 4.0 Sculpting & Lofting Pipeline (`worlds/doug-cassette-station/tools/upgrade_blender_models.py`):**
+  - Rebuilt [`cyber_human.glb`](worlds/doug-cassette-station/assets/cyber_human.glb) (`155 KiB`, `4,821` smooth sculpted triangles) with bmesh cross-section lofting & Subdivision Surface: anatomical cranium/jaw/nose/ears, curved wrap-around smoked optical visor with temple sensor pod, respirator collar, flared wet-leather Blade Runner trenchcoat with storm collar, shoulder epaulets, chest bandolier & pouches, spine-pack canisters, hydraulic chrome cyber-forearm, tactical cargo thighs, knee armor, and treaded rain boots — preserving every `characters.ts` animation pivot and tintable material.
+  - Rebuilt [`neo_tokyo_tower.glb`](worlds/doug-cassette-station/assets/neo_tokyo_tower.glb) (`108 KiB` deduplicated) as a stepped Necromunda × Blade Runner brutalist ziggurat with diagonal flying buttresses, deep louvered rain-hood window bays, exterior zig-zag fire escapes, clustered smokestacks, spherical rooftop pressure tanks, and flanged industrial coolant manifolds.
+  - Rebuilt [`cyber_taxi_spinner.glb`](worlds/doug-cassette-station/assets/cyber_taxi_spinner.glb) (`65 KiB`) as a Syd Mead-inspired Blade Runner Spinner with lofted chisel-wedge hull, twin forward wheel-pod fairings, visible dual interior cockpit seats, louvered engine deck, twin tail fins, and glowing VTOL lift thruster rings.
+  - Created & wired **new [`cyber_street_kiosk.glb`](worlds/doug-cassette-station/assets/cyber_street_kiosk.glb)** (`26 KiB`): rain-hooded cyberpunk vending & CRT terminal monolith packed with 15 sculpted drink cans, recessed screen, angled keypad, rusted conduit pipes & utility crate, placed at 7 street, walk-in Laundromat, and Sub-1 Underhive spots with solid colliders.
+
+### Design & engineering decisions
+- All upgraded GLBs are strictly uncompressed (`extensionsRequired: none`) and deduplicated via `@gltf-transform/cli` (`prune` + `dedup`), keeping the entire room folder around `3.1 MiB / 12 MiB` while dramatically elevating character, vehicle, and building silhouettes.
+
 ## Sector 9 Rain Corner (`doug-cassette-station`) — Blade Runner × Necromunda Grit Pass, 2 Underground Sub-Levels, Overhead Canopy Maze, Walk-In Interiors & Restored Block 32 Polygon Glitch (2026-11-28)
 
 ### Added & Changed
