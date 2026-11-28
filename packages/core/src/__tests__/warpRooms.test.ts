@@ -5,7 +5,8 @@ import type { RegistryFile, WorldContext, RoomCollider } from '../types';
 import { catalogForTour } from '../portal/roomTour';
 import { routeGates, threshold } from '../portal/roomLayout';
 import { carryThroughPortal, crossingYawDelta } from '../engine/portalCrossing';
-import { mountWarpRoom, WARP_WALK_RADIUS } from '../rooms/warpRoom';
+import { RoomInstance } from '../engine/RoomInstance';
+import { mountWarpRoom, WARP_GATE_RADIUS, WARP_WALK_RADIUS } from '../rooms/warpRoom';
 
 const catalog = catalogForTour(registry as unknown as RegistryFile, '').worlds;
 const hubIds = ['jp-warp-jade', 'jp-warp-amber', 'jp-warp-violet'];
@@ -45,24 +46,58 @@ describe('warp junction network', () => {
     }
   });
 
-  it('side warps connect all hubs reciprocally and land inside the destination doorway', () => {
+  it('every doorway in a warp room leads directly to a polished non-warp room', () => {
     for (const id of hubIds) {
       const hub = catalog.find(room => room.id === id)!;
-      expect(hub.portals?.map(portal => portal.targetWorldId).sort()).toEqual(hubIds.filter(other => other !== id).sort());
-      for (const portal of hub.portals!) {
-        const destination = catalog.find(room => room.id === portal.targetWorldId)!;
-        const back = destination.portals!.find(p => p.id === portal.targetSpawnId)!;
-        expect(back.targetWorldId).toBe(id);
-        expect(back.targetSpawnId).toBe(portal.id);
-        const arrival = destination.spawns[portal.targetSpawnId!];
-        expect(arrival.position).toEqual(back.position);
-        const source = new THREE.Vector3(...portal.position);
-        const inwardStep = new THREE.Vector3(0, 0, -0.3).applyAxisAngle(new THREE.Vector3(0, 1, 0), portal.yaw!);
-        const landed = carryThroughPortal(source.clone().add(inwardStep), source,
-          crossingYawDelta(portal.yaw!, 1, arrival.yaw), new THREE.Vector3(...arrival.position));
-        expect(Math.abs(landed.x)).toBeCloseTo(35.95);
-        expect(landed.z).toBeCloseTo(0);
+      const gates = [...routeGates(id, catalog), ...hub.portals!];
+      expect(new Set(gates.map(portal => portal.targetWorldId)).size).toBe(4);
+      for (const portal of gates) {
+        expect(polished).toContain(portal.targetWorldId);
+        expect(hubIds).not.toContain(portal.targetWorldId);
       }
+      for (const portal of hub.portals!) {
+        expect(Math.abs(portal.position[0])).toBe(WARP_GATE_RADIUS);
+        expect(portal.targetSpawnId).toBe('entrance');
+        const arrival = threshold('entrance');
+        const source = new THREE.Vector3(...portal.position);
+        const step = new THREE.Vector3(0, 0, -0.3).applyAxisAngle(new THREE.Vector3(0, 1, 0), portal.yaw!);
+        const landed = carryThroughPortal(source.clone().add(step), source,
+          crossingYawDelta(portal.yaw!, 1, arrival.yaw), new THREE.Vector3(...arrival.position));
+        expect(landed.x).toBeCloseTo(0);
+        expect(landed.z).toBeCloseTo(35.95);
+      }
+    }
+  });
+
+  it('uses compact actual doorway anchors for walking, previews, and safe spawn positions', async () => {
+    for (const [index, id] of hubIds.entries()) {
+      const manifest = catalog.find(room => room.id === id)!;
+      const room = await RoomInstance.mount({ manifest,
+        mount: ctx => mountWarpRoom(ctx, manifest.accentColor, index + 1),
+      }, {} as THREE.WebGPURenderer);
+      try {
+        const entrance = room.portals.find(p => p.portal.id === 'entrance')!.portal;
+        const exit = room.portals.find(p => p.portal.id === 'exit')!.portal;
+        expect(entrance.position).toEqual([0, 0, WARP_GATE_RADIUS]);
+        expect(exit.position).toEqual([0, 0, -WARP_GATE_RADIUS]);
+        expect(entrance.position[2] - exit.position[2]).toBe(24);
+        for (const end of ['entrance', 'exit'] as const) {
+          const sign = end === 'entrance' ? 1 : -1;
+          const anchor = room.portalAnchor(end);
+          expect(anchor.position).toEqual([0, 0, sign * WARP_GATE_RADIUS]);
+          expect(room.spawn(end).position).toEqual([0, 0, sign * (WARP_GATE_RADIUS - 0.5)]);
+          const source = routeGates(end === 'entrance' ? entrance.targetWorldId : exit.targetWorldId, catalog)
+            .find(p => p.targetWorldId === id)!;
+          const heading = end === 'entrance' ? 0 : Math.PI;
+          const delta = crossingYawDelta(source.yaw!, 1, anchor.yaw);
+          expect(Math.sin(delta)).toBeCloseTo(0);
+          expect(Math.cos(delta)).toBeCloseTo(1);
+          const step = new THREE.Vector3(0, 0, -0.3).applyAxisAngle(new THREE.Vector3(0, 1, 0), heading);
+          const landed = carryThroughPortal(new THREE.Vector3(...source.position).add(step),
+            new THREE.Vector3(...source.position), delta, new THREE.Vector3(...anchor.position));
+          expect(landed.z).toBeCloseTo(sign * (WARP_GATE_RADIUS - 0.3));
+        }
+      } finally { room.dispose(); }
     }
   });
 });
@@ -83,14 +118,14 @@ it('mounts independent, level rotundas with clear straight paths and complete cl
   const a = await mount();
   const b = await mount();
   expect(a.yields).toBeGreaterThan(20);
-  for (let z = -36.5; z <= 36.5; z += 0.5) {
+  for (let z = -12.5; z <= 12.5; z += 0.5) {
     expect(a.height(0, z)).toBe(0);
     expect(a.collider.move([0, 0, z + 0.5], [0, 0, z], 0.35, 1.8)).toEqual([0, z]);
   }
   const [x, z] = a.collider.move([0, 0, 0], [100, 0, 100], 0.35, 1.8);
   expect(Math.hypot(x, z)).toBeCloseTo(WARP_WALK_RADIUS - 0.35);
   a.scene.updateMatrixWorld(true);
-  const ray = new THREE.Raycaster(new THREE.Vector3(0, 1.7, 36.25), new THREE.Vector3(0, 0, -1), 0, 72.5);
+  const ray = new THREE.Raycaster(new THREE.Vector3(0, 1.7, WARP_GATE_RADIUS), new THREE.Vector3(0, 0, -1), 0, WARP_GATE_RADIUS * 2);
   expect(ray.intersectObject(a.scene, true)).toHaveLength(0);
   const resources = new Set<THREE.BufferGeometry | THREE.Material>();
   const released = new Set<unknown>();

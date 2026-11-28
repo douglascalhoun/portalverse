@@ -16,6 +16,7 @@ import { framePortal, portalPixels, PortalPreviews } from '../engine/PortalPrevi
 import { WorldRegistry } from '../portal/registry';
 import catalog from '../../../../registry.json';
 import { catalogForTour } from '../portal/roomTour';
+import { WARP_GATE_RADIUS } from '../rooms/warpRoom';
 
 describe('room modules', () => {
   it('aligns custom doorway previews with the gate while retaining a separate safe landing', async () => {
@@ -43,9 +44,11 @@ describe('room modules', () => {
     for (const id of localIds) {
       const room = await registry.loadWorld(id);
       expect(room.manifest).toEqual(registry.getManifest(id));
-      // Palace Lagoon enters through its courtyard; other rooms use the standard gate.
+      // Palace has a courtyard landing; compact junctions use their closer entrance.
       const arrival = id === 'eric-palace-lagoon'
         ? { position: [-12.18, 0.02, 60.06], yaw: -0.7191 }
+        : ['jp-warp-jade', 'jp-warp-amber', 'jp-warp-violet'].includes(id)
+          ? { position: [0, 0, WARP_GATE_RADIUS - 0.5], yaw: 0 }
         : { position: threshold('entrance', 0.5).position, yaw: 0 };
       expect(room.manifest.spawns.default).toMatchObject(arrival);
     }

@@ -2,6 +2,18 @@
 
 Notable changes and design decisions in **Portalverse**, newest first. Each section names the commit(s) it shipped in and the *why* behind each decision so contributors and their agents stay in sync across sessions.
 
+## Warp rooms — compact crossings and direct room shortcuts — Unreleased (2026-11-28)
+
+### Changed
+
+- Moved all four portals to a 12 m radius, reducing the straight-through crossing from 72.5 m to 24 m. Reduced the floor, colonnade, inlays, and orbital crown to fit the closer doorways.
+- Removed all warp-to-warp links. Jade shortcuts to Laser Arena and Honey Hood; Amber to Jungle Path and Sector 9; Violet to Apartment and Alpine Snow Run. Every doorway now leads directly to a polished non-warp room, while the original north–south chain remains intact.
+
+### Design & engineering decisions
+
+- JP wanted a tighter junction with actual destination rooms around it. Custom route gates use exact compact doorway anchors for previews and continuous crossings, plus inset spawn positions for safe teleports. Existing destination rooms and their return routes remain unchanged; side portals are direct shortcuts into their normal entrance.
+- Tests verify the 24 m crossing, safe arrivals from both directions, direct non-warp targets, and preloading of the new destinations.
+
 ## Warp rooms — circular junctions in the polished-room tour — Unreleased (2026-11-28)
 
 ### Added / Changed

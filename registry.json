@@ -142,45 +142,37 @@
       "name": "Jade Warp Room",
       "owner": "jpwhitaker",
       "author": "JP (jpwhitaker)",
-      "description": "A circular stone warp room. Walk straight to continue the promenade, or take a side portal to another junction.",
+      "description": "A compact circular stone warp room. Walk straight to continue the promenade, or take a side portal directly to another polished room.",
       "accentColor": "#70dfbd",
       "kind": "local",
       "allowFlight": false,
       "spawns": {
         "default": {
-          "position": [0, 0, 35.75],
+          "position": [0, 0, 11.5],
           "yaw": 0
-        },
-        "west": {
-          "position": [-36.25, 0, 0],
-          "yaw": -1.5707963267948966
-        },
-        "east": {
-          "position": [36.25, 0, 0],
-          "yaw": 1.5707963267948966
         }
       },
       "portals": [
         {
           "id": "west",
-          "label": "Violet Warp Room",
-          "subtitle": "Warp to another junction",
-          "position": [-36.25, 0, 0],
+          "label": "Laser Forcefield Arena",
+          "subtitle": "Shortcut to another room",
+          "position": [-12, 0, 0],
           "yaw": 1.5707963267948966,
-          "targetWorldId": "jp-warp-violet",
-          "targetSpawnId": "east",
-          "colorA": "#bca1ef",
+          "targetWorldId": "laser-lab",
+          "targetSpawnId": "entrance",
+          "colorA": "#ff2a85",
           "oneWay": true
         },
         {
           "id": "east",
-          "label": "Amber Warp Room",
-          "subtitle": "Warp to another junction",
-          "position": [36.25, 0, 0],
+          "label": "Honey in da Hood Ya Heard",
+          "subtitle": "Shortcut to another room",
+          "position": [12, 0, 0],
           "yaw": -1.5707963267948966,
-          "targetWorldId": "jp-warp-amber",
-          "targetSpawnId": "west",
-          "colorA": "#efc276",
+          "targetWorldId": "honey-hood",
+          "targetSpawnId": "entrance",
+          "colorA": "#fbbf24",
           "oneWay": true
         }
       ]
@@ -321,45 +313,37 @@
       "name": "Amber Warp Room",
       "owner": "jpwhitaker",
       "author": "JP (jpwhitaker)",
-      "description": "A circular stone warp room. Walk straight to continue the promenade, or take a side portal to another junction.",
+      "description": "A compact circular stone warp room. Walk straight to continue the promenade, or take a side portal directly to another polished room.",
       "accentColor": "#efc276",
       "kind": "local",
       "allowFlight": false,
       "spawns": {
         "default": {
-          "position": [0, 0, 35.75],
+          "position": [0, 0, 11.5],
           "yaw": 0
-        },
-        "west": {
-          "position": [-36.25, 0, 0],
-          "yaw": -1.5707963267948966
-        },
-        "east": {
-          "position": [36.25, 0, 0],
-          "yaw": 1.5707963267948966
         }
       },
       "portals": [
         {
           "id": "west",
-          "label": "Jade Warp Room",
-          "subtitle": "Warp to another junction",
-          "position": [-36.25, 0, 0],
+          "label": "Jungle Path",
+          "subtitle": "Shortcut to another room",
+          "position": [-12, 0, 0],
           "yaw": 1.5707963267948966,
-          "targetWorldId": "jp-warp-jade",
-          "targetSpawnId": "east",
-          "colorA": "#70dfbd",
+          "targetWorldId": "jp-jungle-path",
+          "targetSpawnId": "entrance",
+          "colorA": "#0b8442",
           "oneWay": true
         },
         {
           "id": "east",
-          "label": "Violet Warp Room",
-          "subtitle": "Warp to another junction",
-          "position": [36.25, 0, 0],
+          "label": "Sector 9 Rain Corner",
+          "subtitle": "Shortcut to another room",
+          "position": [12, 0, 0],
           "yaw": -1.5707963267948966,
-          "targetWorldId": "jp-warp-violet",
-          "targetSpawnId": "west",
-          "colorA": "#bca1ef",
+          "targetWorldId": "doug-cassette-station",
+          "targetSpawnId": "entrance",
+          "colorA": "#22d3ee",
           "oneWay": true
         }
       ]
@@ -449,45 +433,37 @@
       "name": "Violet Warp Room",
       "owner": "jpwhitaker",
       "author": "JP (jpwhitaker)",
-      "description": "A circular stone warp room. Walk straight to continue the promenade, or take a side portal to another junction.",
+      "description": "A compact circular stone warp room. Walk straight to continue the promenade, or take a side portal directly to another polished room.",
       "accentColor": "#bca1ef",
       "kind": "local",
       "allowFlight": false,
       "spawns": {
         "default": {
-          "position": [0, 0, 35.75],
+          "position": [0, 0, 11.5],
           "yaw": 0
-        },
-        "west": {
-          "position": [-36.25, 0, 0],
-          "yaw": -1.5707963267948966
-        },
-        "east": {
-          "position": [36.25, 0, 0],
-          "yaw": 1.5707963267948966
         }
       },
       "portals": [
         {
           "id": "west",
-          "label": "Amber Warp Room",
-          "subtitle": "Warp to another junction",
-          "position": [-36.25, 0, 0],
+          "label": "Apartment",
+          "subtitle": "Shortcut to another room",
+          "position": [-12, 0, 0],
           "yaw": 1.5707963267948966,
-          "targetWorldId": "jp-warp-amber",
-          "targetSpawnId": "east",
-          "colorA": "#efc276",
+          "targetWorldId": "jp-apartment",
+          "targetSpawnId": "entrance",
+          "colorA": "#f4a259",
           "oneWay": true
         },
         {
           "id": "east",
-          "label": "Jade Warp Room",
-          "subtitle": "Warp to another junction",
-          "position": [36.25, 0, 0],
+          "label": "Alpine Snow Run",
+          "subtitle": "Shortcut to another room",
+          "position": [12, 0, 0],
           "yaw": -1.5707963267948966,
-          "targetWorldId": "jp-warp-jade",
-          "targetSpawnId": "west",
-          "colorA": "#70dfbd",
+          "targetWorldId": "alpine-sled",
+          "targetSpawnId": "entrance",
+          "colorA": "#818cf8",
           "oneWay": true
         }
       ]

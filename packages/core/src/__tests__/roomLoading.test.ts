@@ -271,11 +271,11 @@ describe('the room window', () => {
     const hub = await home('jp-warp-jade');
     await previews.syncPinnedForRoom(hub, 1, true);
     await settle();
-    expect(loads).toContain('jp-warp-amber');
-    expect(loads).toContain('jp-warp-violet');
+    expect(loads).toContain('laser-lab');
+    expect(loads).toContain('honey-hood');
     const pinned = (previews as unknown as { windowIds: Set<string> }).windowIds;
-    expect(pinned.has('jp-warp-amber')).toBe(true);
-    expect(pinned.has('jp-warp-violet')).toBe(true);
+    expect(pinned.has('laser-lab')).toBe(true);
+    expect(pinned.has('honey-hood')).toBe(true);
     expect(pinned.has('jp-abyss')).toBe(true);
     expect(pinned.has('jp-visage')).toBe(true);
     previews.clear();
