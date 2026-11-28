@@ -1,3 +1,4 @@
+import type { SkinAppearance } from './characters/appearance';
 import type * as THREE from 'three/webgpu';
 
 export type Vec3Tuple = [number, number, number];
@@ -48,6 +49,8 @@ export interface WorldManifest {
   description: string;
   accentColor: string;
   kind: 'local' | 'remote';
+  /** Set false to retain a room in the catalog without including it in the normal play rotation. */
+  inRotation?: boolean;
   /** Archived study available through an explicit comparison tour, outside the normal loop. */
   comparisonOnly?: boolean;
   remoteUrl?: string;
@@ -65,18 +68,75 @@ export interface RegistryFile {
   worlds: WorldManifest[];
 }
 
-export interface PlayerIdentity {
-  id: string;
-  name: string;
-  color: string;
-  characterId?: string;
+export type BubblePresetId =
+  | 'glass'
+  | 'comic'
+  | 'thought'
+  | 'cyber'
+  | 'shout'
+  | 'pixel'
+  | 'parchment'
+  | 'aurora';
+
+export type BubbleTailStyle = 'curved' | 'sharp' | 'dots' | 'none';
+export type BubbleFontStyle = 'sans' | 'comic' | 'mono' | 'serif';
+export type BubbleEffect = 'none' | 'glow' | 'shimmer' | 'sparkle' | 'pulse';
+
+export interface SpeechBubbleStyle {
+  preset: BubblePresetId;
+  /** Primary bubble fill hex color (#rrggbb). */
+  bgColor: string;
+  /** Border / accent hex color (#rrggbb). */
+  accentColor: string;
+  /** Text hex color (#rrggbb). */
+  textColor: string;
+  /** Speech bubble pointer tail style. */
+  tail: BubbleTailStyle;
+  /** Typography family. */
+  font: BubbleFontStyle;
+  /** Visual aura / animation effect. */
+  effect: BubbleEffect;
+  /** Optional short flair badge / emoji (up to 4 chars). */
+  badge?: string;
 }
 
-export interface AvatarState {
+export type RtcSignalPayload =
+  | { kind: 'offer'; sdp: string }
+  | { kind: 'answer'; sdp: string }
+  | {
+      kind: 'ice';
+      candidate: string;
+      sdpMid?: string | null;
+      sdpMLineIndex?: number | null;
+      usernameFragment?: string | null;
+    };
+
+export interface ChatMessage {
+  id: string;
+  senderId: string;
+  senderName: string;
+  senderColor: string;
+  worldId: string;
+  text: string;
+  bubbleStyle: SpeechBubbleStyle;
+  sentAt: number;
+  transport: 'webrtc' | 'ws-fallback' | 'local';
+}
+
+export interface PlayerIdentity extends Partial<SkinAppearance> {
   id: string;
   name: string;
   color: string;
   characterId?: string;
+  bubbleStyle?: SpeechBubbleStyle;
+}
+
+export interface AvatarState extends Partial<SkinAppearance> {
+  id: string;
+  name: string;
+  color: string;
+  characterId?: string;
+  bubbleStyle?: SpeechBubbleStyle;
   worldId: string;
   position: Vec3Tuple;
   yaw: number;
@@ -85,11 +145,12 @@ export interface AvatarState {
   updatedAt: number;
 }
 
-export interface PortalHandoffPayload {
+export interface PortalHandoffPayload extends Partial<SkinAppearance> {
   version: 1;
   playerName: string;
   playerColor: string;
   characterId?: string;
+  bubbleStyle?: SpeechBubbleStyle;
   fromWorldId: string;
   fromWorldName: string;
   returnUrl?: string;
@@ -128,9 +189,12 @@ export type ClientNetMessage =
     }
   | {
       type: 'update_profile';
+      skinTone?: number;
+      undertone?: number;
       name: string;
       color: string;
       characterId?: string;
+      bubbleStyle?: SpeechBubbleStyle;
     }
   | {
       type: 'spawn_portal';
@@ -141,6 +205,19 @@ export type ClientNetMessage =
       type: 'remove_portal';
       worldId: string;
       portalId: string;
+    }
+  | {
+      type: 'rtc_signal';
+      toPlayerId: string;
+      signal: RtcSignalPayload;
+    }
+  | {
+      type: 'chat_message';
+      id: string;
+      text: string;
+      bubbleStyle?: SpeechBubbleStyle;
+      /** Optional peer subset for WS fallback when WebRTC DataChannel is not open. */
+      toPlayerIds?: string[];
     }
   | {
       type: 'ping';
@@ -190,6 +267,23 @@ export type ServerNetMessage =
       type: 'portal_removed';
       worldId: string;
       portalId: string;
+    }
+  | {
+      type: 'rtc_signal';
+      fromPlayerId: string;
+      worldId: string;
+      signal: RtcSignalPayload;
+    }
+  | {
+      type: 'chat_message';
+      id: string;
+      senderId: string;
+      senderName: string;
+      senderColor: string;
+      worldId: string;
+      text: string;
+      bubbleStyle?: SpeechBubbleStyle;
+      sentAt: number;
     }
   | {
       type: 'pong';
@@ -269,6 +363,12 @@ export interface FallSettings {
 
 /** What a room can read about the local player while it is the active room. */
 export interface PlayerView {
+  /** True while the player's feet are supported, including on room platforms. */
+  readonly grounded: boolean;
+  /** Whether gameplay can currently receive player input. */
+  readonly inputEnabled: boolean;
+  /** Briefly turn toward a room-space point. Manual look can interrupt the turn. */
+  turnToFace(target: THREE.Vector3): void;
   /** The live player camera, for projecting room interactions into the viewport. */
   readonly camera: THREE.PerspectiveCamera;
   /** The player's feet, in this room's coordinates. Live and read-only: never modify it. */

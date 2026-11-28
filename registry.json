@@ -1,29 +1,10 @@
 {
   "version": 1,
-  "defaultWorldId": "eric-world",
+  "defaultWorldId": "jp-reef",
   "worlds": [
     {
-      "id": "eric-world",
-      "name": "Eric's Room",
-      "owner": "ericrius1",
-      "author": "Eric (ericrius1)",
-      "description": "Eric's placeholder studio room — cyan holographic workshop ready to build in worlds/eric-world.",
-      "accentColor": "#22d3ee",
-      "kind": "local",
-      "allowFlight": true,
-      "spawns": {
-        "default": {
-          "position": [0, 0, 35.75],
-          "yaw": 0
-        },
-        "from-jp": {
-          "position": [0, 0, 35.75],
-          "yaw": 0
-        }
-      }
-    },
-    {
       "id": "jp-world",
+      "inRotation": false,
       "name": "JP's Solarpunk Meadow",
       "owner": "jpwhitaker",
       "author": "JP (jpwhitaker)",
@@ -44,6 +25,7 @@
     },
     {
       "id": "jp-garden",
+      "inRotation": false,
       "name": "Breezy Plant Garden",
       "owner": "jpwhitaker",
       "author": "JP (jpwhitaker)",
@@ -60,6 +42,7 @@
     },
     {
       "id": "fishpond",
+      "inRotation": false,
       "name": "Kāneʻohe Fishpond",
       "owner": "jpwhitaker",
       "author": "JP (jpwhitaker)",
@@ -91,8 +74,24 @@
       }
     },
     {
-      "id": "jp-loft",
-      "name": "Night Loft",
+      "id": "jp-jungle-path",
+      "name": "Jungle Path",
+      "owner": "jpwhitaker",
+      "author": "JP (jpwhitaker)",
+      "description": "A winding dirt trail between towering, layered jungle hedges. Offset emerald and olive leaf screens reveal deeper teal and blue layers through their gaps, where yellow eyes blink into view.",
+      "accentColor": "#0b8442",
+      "kind": "local",
+      "allowFlight": false,
+      "spawns": {
+        "default": {
+          "position": [0, 0, 35.75],
+          "yaw": 0
+        }
+      }
+    },
+    {
+      "id": "jp-apartment",
+      "name": "Apartment",
       "owner": "jpwhitaker",
       "author": "JP (jpwhitaker)",
       "description": "An open-plan loft above the night city, with warm lamps, a kitchen island and a shiba who follows you around.",
@@ -107,8 +106,24 @@
       }
     },
     {
+      "id": "jp-relay",
+      "name": "Relay",
+      "owner": "jpwhitaker",
+      "author": "JP (jpwhitaker)",
+      "description": "A mirror-black floor in the dark, with ranks of square rack cages standing off it. Orange slashed-zero glyphs chase round the LED rims of their stacked platters, climbing each tower and growing tails, like cues on a lighting console.",
+      "accentColor": "#ff5a14",
+      "kind": "local",
+      "allowFlight": true,
+      "spawns": {
+        "default": {
+          "position": [0, 0, 35.75],
+          "yaw": 0
+        }
+      }
+    },
+    {
       "id": "jp-abyss",
-      "name": "Abyss Stepping Stones",
+      "name": "Abyss",
       "owner": "jpwhitaker",
       "author": "JP (jpwhitaker)",
       "description": "A crooked path of ancient floating stones high above a chasm of drifting fog, glowing from beneath and trailing smoke, with needle spires rising out of the murk.",
@@ -125,7 +140,7 @@
     {
       "id": "jp-visages",
       "comparisonOnly": true,
-      "name": "Avenue of Visages — Neon",
+      "name": "Visage — Neon",
       "owner": "jpwhitaker",
       "author": "JP (jpwhitaker)",
       "description": "Two endless rows of colossal ancient stone heads with obsidian-black eyes facing a rough matte stone path pooled with liquid crimson, marching past both portals into pitch darkness.",
@@ -142,7 +157,7 @@
     {
       "id": "jp-visages-claude",
       "comparisonOnly": true,
-      "name": "Visages (Claude variant)",
+      "name": "Visage (Claude variant)",
       "owner": "jpwhitaker",
       "author": "JP (jpwhitaker)",
       "description": "Two endless rows of colossal ancient stone heads, buried to the chin with polished black eyes, stare across a rough cobbled path pooled with blood, vanishing into the dark beyond both portals.",
@@ -159,7 +174,7 @@
     {
       "id": "jp-visages-codex",
       "comparisonOnly": true,
-      "name": "The Unending Witnesses — Codex",
+      "name": "Visage — Codex",
       "owner": "jpwhitaker",
       "author": "JP (jpwhitaker)",
       "description": "Two endless ranks of colossal ancient stone faces watch a rubble-strewn path. Black glass eyes and crimson liquid shine in the cold darkness.",
@@ -174,8 +189,8 @@
       }
     },
     {
-      "id": "jp-visages-synthesis",
-      "name": "Avenue of Visages",
+      "id": "jp-visage",
+      "name": "Visage",
       "owner": "jpwhitaker",
       "author": "JP (jpwhitaker)",
       "description": "A forgotten avenue of colossal weathered faces, black moon-mirroring eyes, broken monuments and dark crimson pools, stretching endlessly into the night.",
@@ -308,6 +323,22 @@
       "author": "simplesessions",
       "description": "A lava cave where a hilly path splits around a menacing horned lava monster who roars fire at you. Step on a switch to freeze the whole cavern to slippery ice, and back again.",
       "accentColor": "#ff6a1a",
+      "kind": "local",
+      "allowFlight": true,
+      "spawns": {
+        "default": {
+          "position": [0, 0, 35.75],
+          "yaw": 0
+        }
+      }
+    },
+    {
+      "id": "eric-starlight-pavilion",
+      "name": "Starlight Dance Pavilion",
+      "owner": "ericrius1",
+      "author": "Eric (ericrius1)",
+      "description": "Celestial Art-Deco festival pavilion where Soraya, Dex, and Ermelin dance together in 88 BPM harmony — select any of them to take over dancing with phone swipes, mouse/trackpad, or keyboard, cast 6 elemental spells, ride Zero-G Star Geysers, and light the Harmonic Chime Totems for Starlight Overdrive.",
+      "accentColor": "#fbbf24",
       "kind": "local",
       "allowFlight": true,
       "spawns": {

@@ -1,6 +1,16 @@
+import { normalizeSkinAppearance, type SkinAppearance } from '../characters/appearance';
 import { RUN_SPEED } from '../portal/roomLayout';
 import * as THREE from 'three/webgpu';
-import type { AvatarState, PlatformCollider, RoomCollider, SpawnPoint, TerrainHeight, Vec3Tuple, WalkBounds } from '../types';
+import type {
+  AvatarState,
+  PlatformCollider,
+  RoomCollider,
+  SpawnPoint,
+  SpeechBubbleStyle,
+  TerrainHeight,
+  Vec3Tuple,
+  WalkBounds,
+} from '../types';
 import {
   createCharacterRig,
   DEFAULT_CHARACTER_ID,
@@ -19,11 +29,13 @@ import {
   type MovementMode,
 } from './movement';
 import { createFloatingLabel } from './signage';
+import { AvatarSpeechBubble, createDefaultBubbleStyle } from '../chat';
 import { FLOOR_LIMIT } from './falling';
 
 interface RemoteAvatarVisual {
   rig: CharacterRig;
   label: { sprite: THREE.Sprite; dispose: () => void };
+  bubble: AvatarSpeechBubble;
   targetPos: THREE.Vector3;
   prevPos: THREE.Vector3;
   targetYaw: number;
@@ -34,6 +46,7 @@ interface RemoteAvatarVisual {
   name: string;
   color: string;
   characterId: string;
+  bubbleStyleKey: string;
   dispose: () => void;
 }
 
@@ -117,7 +130,9 @@ function smoothstep(edge0: number, edge1: number, x: number): number {
 
 export class AvatarController {
   readonly position = new THREE.Vector3(0, 0, 10);
+  /** Camera heading; also the movement reference for WASD and touch input. */
   yaw = 0;
+  private facingYaw = 0;
   pitch = 0;
   velocityY = 0;
   isFlying = false;
@@ -133,8 +148,14 @@ export class AvatarController {
   private virtualBoost = false;
   private virtualJumpHeld = false;
   private touchLookHandledExternally = false;
+  private chaseLift = 0;
+  private lookTurn?: { yaw: number; pitch: number; dyaw: number; dpitch: number; initialLift: number; start: number; duration: number };
   private activeDragPointerId: number | null = null;
   private readonly desiredCamPos = new THREE.Vector3();
+  private readonly fpsLookTarget = new THREE.Vector3();
+  private readonly chaseLookTarget = new THREE.Vector3();
+  /** Smooth 0 (FPS) -> 1 (3rd person) look-target blend so toggling out of FPS glides cleanly. */
+  private cameraViewBlend = 0;
   private readonly flyVel = new THREE.Vector3();
   private readonly takeoffDrift = new THREE.Vector3();
   private readonly stride = new THREE.Vector2();
@@ -155,8 +176,10 @@ export class AvatarController {
   private pendingJumpPresses = 0;
 
   private localRig: CharacterRig;
+  private localBubble: AvatarSpeechBubble;
   private localCharacterId: string;
   private localColor: string;
+  private localAppearance = normalizeSkinAppearance();
   private readonly localMotion: AvatarMotionState = { ...IDLE_MOTION_STATE };
   private readonly prevRigPos = new THREE.Vector3();
   private prevRigYaw = 0;
@@ -193,12 +216,15 @@ export class AvatarController {
     onMovementModeChange?: (mode: MovementMode) => void,
     initialCharacterId: string = DEFAULT_CHARACTER_ID,
     onCharacterChange?: (characterId: string) => void,
+    private readonly onSkinAppearanceChange?: (appearance: SkinAppearance) => void,
   ) {
     this.scene = scene;
     this.camera = camera;
     this.domElement = domElement;
     this.localColor = initialColor;
-    this.localCharacterId = getCharacterDefinition(initialCharacterId).id;
+    const initialCharacter = getCharacterDefinition(initialCharacterId);
+    this.localCharacterId = initialCharacter.id;
+    this.movementMode = initialCharacter.defaultMovementMode ?? 'classic';
     this.onFlightChange = onFlightChange;
     this.onColorChange = onColorChange;
     this.onCameraViewChange = onCameraViewChange;
@@ -207,6 +233,11 @@ export class AvatarController {
     this.onCharacterChange = onCharacterChange;
 
     this.localRig = createCharacterRig(this.localCharacterId, { accentColor: initialColor });
+    this.localBubble = new AvatarSpeechBubble({
+      baseHeight: getCharacterDefinition(this.localCharacterId).labelHeight + 0.18,
+      style: createDefaultBubbleStyle(initialColor),
+    });
+    this.localRig.group.add(this.localBubble.sprite);
     this.localRig.group.visible = !this.firstPerson;
     this.scene.add(this.localRig.group);
     this.scene.add(this.remoteRoot);
@@ -223,6 +254,7 @@ export class AvatarController {
   setInputLocked(locked: boolean): void {
     this.inputLocked = locked;
     if (locked) {
+      this.lookTurn = undefined;
       this.keys.clear();
       this.clearVirtualInputs();
       this.flyVel.set(0, 0, 0);
@@ -266,8 +298,45 @@ export class AvatarController {
   applyLookDelta(dx: number, dy: number, sensitivity = 0.0046): void {
     if (this.inputLocked) return;
     if (!Number.isFinite(dx) || !Number.isFinite(dy)) return;
+    if (dx || dy) this.lookTurn = undefined;
     this.yaw -= dx * sensitivity;
     this.pitch = THREE.MathUtils.clamp(this.pitch - dy * sensitivity, -1.32, 1.15);
+  }
+
+  /** One short eased turn along the shortest yaw arc. Mouse or touch look takes over immediately. */
+  turnToFace(target: THREE.Vector3): void {
+    if (this.inputLocked) return;
+    const x = target.x - this.position.x, z = target.z - this.position.z;
+    const range = Math.hypot(x, z);
+    const eyeY = this.position.y + 1.65;
+    const heading = range > 1e-6 ? Math.atan2(-x, -z) : this.yaw;
+    const dyaw = Math.atan2(Math.sin(heading - this.yaw), Math.cos(heading - this.yaw));
+    let pitch = Math.atan2(target.y - eyeY, range);
+    if (!this.firstPerson) {
+      // The chase camera sits behind the avatar and its boom stops at the ground.
+      // Solve for the orbit pitch that puts the target on its actual sightline.
+      const back = this.isFlying ? 7.2 : 5.6, ahead = this.isFlying ? 12 : 4;
+      const floor = this.sampleSurfaceHeight(this.position.x, this.position.z) + 0.65;
+      let low = -1.32, high = 1.15;
+      for (let i = 0; i < 14; i++) {
+        pitch = (low + high) / 2;
+        const cameraY = Math.max(floor, eyeY - Math.sin(pitch) * back + 1.15);
+        const offset = Math.cos(pitch) * back;
+        const aimY = eyeY + this.chaseRise(pitch, 1) * ahead;
+        if ((aimY - cameraY) * (range + offset) < (target.y - cameraY) * (ahead + offset)) low = pitch;
+        else high = pitch;
+      }
+    }
+    const dpitch = THREE.MathUtils.clamp(pitch, -1.32, this.firstPerson ? 1.38 : 1.15) - this.pitch;
+    const distance = Math.hypot(dyaw, dpitch);
+    if (distance < 1e-5) { this.lookTurn = undefined; return; }
+    this.lookTurn = { yaw: this.yaw, pitch: this.pitch, dyaw, dpitch,
+      initialLift: this.chaseLift, start: performance.now(), duration: distance / THREE.MathUtils.degToRad(330) * 1000 };
+  }
+
+  private chaseRise(pitch: number, lift = this.chaseLift): number {
+    // Once the boom nears the ground, continue tilting the view up over the character.
+    return Math.sin(pitch) * 0.7 + lift * 3 * Math.max(0, pitch - 0.65) ** 2;
   }
 
   /** When mobile touch controls own multi-touch look, ignore raw touch drags on the canvas. */
@@ -335,26 +404,126 @@ export class AvatarController {
     this.onColorChange?.(hexColor);
   }
 
+  private usesAdventureControls(): boolean {
+    return !this.firstPerson && getCharacterDefinition(this.localCharacterId).thirdPersonMovement === 'adventure';
+  }
+
+  /** Body heading for rendering, multiplayer and portal proxies. Camera yaw stays independent. */
+  getFacingYaw(): number {
+    return this.usesAdventureControls() ? this.facingYaw : this.yaw;
+  }
+
+  /** Carry camera and body headings through a portal by the same rotation. */
+  rotateHeading(yawDelta: number): void {
+    this.yaw += yawDelta;
+    this.facingYaw += yawDelta;
+    if (this.usesAdventureControls()) {
+      this.prevRigYaw += yawDelta;
+      this.skipMotionSample = true;
+    }
+  }
+
   getCharacterId(): string {
     return this.localCharacterId;
   }
 
-  setCharacter(characterId: string): void {
-    const resolved = getCharacterDefinition(characterId).id;
-    if (resolved === this.localCharacterId) return;
+  getLocalRig(): CharacterRig {
+    return this.localRig;
+  }
+
+  getSkinAppearance(): SkinAppearance {
+    return { ...this.localAppearance };
+  }
+
+  setSkinAppearance(appearance: Partial<SkinAppearance>): void {
+    this.localAppearance = normalizeSkinAppearance(appearance);
+    this.localRig.setSkinAppearance?.(this.localAppearance);
+    this.onSkinAppearanceChange?.(this.localAppearance);
+  }
+
+  setCharacter(characterId: string, prewarmedRig?: CharacterRig): void {
+    const resolvedDef = getCharacterDefinition(characterId);
+    const resolved = resolvedDef.id;
+    if (resolved === this.localCharacterId) {
+      if (prewarmedRig && prewarmedRig !== this.localRig) {
+        prewarmedRig.dispose();
+      }
+      return;
+    }
+    this.facingYaw = this.getFacingYaw();
     this.localCharacterId = resolved;
+    const defaultMode = getCharacterDefinition(resolved).defaultMovementMode;
+    if (defaultMode) this.setMovementMode(defaultMode);
 
     const wasVisible = this.localRig.group.visible;
+    this.localRig.group.remove(this.localBubble.sprite);
     this.scene.remove(this.localRig.group);
     this.localRig.dispose();
 
-    this.localRig = createCharacterRig(resolved, { accentColor: this.localColor });
+    if (prewarmedRig) {
+      this.localRig = prewarmedRig;
+      this.localRig.setAccentColor?.(this.localColor);
+      this.localRig.setSkinAppearance?.(this.localAppearance);
+    } else {
+      this.localRig = createCharacterRig(resolved, { accentColor: this.localColor, ...this.localAppearance });
+    }
     this.localRig.group.position.copy(this.position);
-    this.localRig.group.rotation.y = this.yaw;
+    this.localRig.group.rotation.y = this.getFacingYaw();
     this.localRig.group.visible = wasVisible;
+    this.localBubble.setBaseHeight(resolvedDef.labelHeight + 0.18);
+    this.localRig.group.add(this.localBubble.sprite);
     this.localRig.update(0, 0, this.localMotion);
     this.scene.add(this.localRig.group);
     this.onCharacterChange?.(resolved);
+  }
+
+  setLocalBubbleStyle(style: SpeechBubbleStyle): void {
+    this.localBubble.setStyle(style);
+  }
+
+  showLocalSpeechBubble(text: string, style?: SpeechBubbleStyle): void {
+    this.localBubble.showText(text, style);
+  }
+
+  setLocalVoiceActivity(speaking: boolean, level: number, style?: SpeechBubbleStyle): void {
+    this.localBubble.setVoiceState(speaking, level, style);
+  }
+
+  showRemoteSpeechBubble(playerId: string, text: string, style?: SpeechBubbleStyle): void {
+    const vis = this.remoteMap.get(playerId);
+    if (!vis) return;
+    vis.bubble.showText(text, style);
+  }
+
+  setRemoteVoiceActivity(
+    playerId: string,
+    speaking: boolean,
+    level: number,
+    style?: SpeechBubbleStyle,
+  ): void {
+    const vis = this.remoteMap.get(playerId);
+    if (!vis) return;
+    vis.bubble.setVoiceState(speaking, level, style);
+  }
+
+  setRemoteTyping(playerId: string, typing: boolean, style?: SpeechBubbleStyle): void {
+    const vis = this.remoteMap.get(playerId);
+    if (!vis) return;
+    vis.bubble.setTyping(typing, style);
+  }
+
+  setRemoteBubbleStyle(playerId: string, style: SpeechBubbleStyle): void {
+    const vis = this.remoteMap.get(playerId);
+    if (!vis) return;
+    vis.bubble.setStyle(style);
+    vis.bubbleStyleKey = JSON.stringify(style);
+  }
+
+  getRemotePlayerPosition(playerId: string): Vec3Tuple | null {
+    const vis = this.remoteMap.get(playerId);
+    if (!vis) return null;
+    const p = vis.rig.group.position;
+    return [p.x, p.y, p.z];
   }
 
   getMotionState(): Readonly<AvatarMotionState> {
@@ -369,6 +538,8 @@ export class AvatarController {
     collider: RoomCollider | null = null,
     bounds: WalkBounds | null = null,
   ): void {
+    this.lookTurn = undefined;
+    this.chaseLift = 0;
     this.platforms = platforms;
     this.terrainHeightFn = terrainHeightFn;
     this.lowestY = lowestY;
@@ -388,8 +559,11 @@ export class AvatarController {
   }
 
   applySpawn(spawn: SpawnPoint): void {
+    this.lookTurn = undefined;
+    this.chaseLift = 0;
     this.position.set(spawn.position[0], spawn.position[1], spawn.position[2]);
     this.yaw = spawn.yaw;
+    this.facingYaw = spawn.yaw;
     this.pitch = spawn.pitch ?? (this.firstPerson ? 0 : -0.14);
     this.velocityY = 0;
     this.setFlying(Boolean(spawn.flying));
@@ -403,11 +577,12 @@ export class AvatarController {
 
   syncRigTransform(elapsed = 0): void {
     this.localRig.group.position.copy(this.position);
-    this.localRig.group.rotation.y = this.yaw;
+    this.localRig.group.rotation.y = this.getFacingYaw();
     this.localRig.update(0, elapsed, this.localMotion);
   }
 
   snapCameraToTarget(): void {
+    this.cameraViewBlend = this.firstPerson ? 0 : 1;
     const eyeY = this.position.y + 1.65;
     if (this.firstPerson) {
       this.camera.position.set(this.position.x, eyeY, this.position.z);
@@ -427,7 +602,7 @@ export class AvatarController {
       const lookAhead = this.isFlying ? 12 : 4;
       this.camera.lookAt(
         this.position.x - Math.sin(this.yaw) * lookAhead,
-        eyeY + Math.sin(this.pitch) * lookAhead * 0.7,
+        eyeY + this.chaseRise(this.pitch) * lookAhead,
         this.position.z - Math.cos(this.yaw) * lookAhead,
       );
     }
@@ -493,14 +668,20 @@ export class AvatarController {
     this.setMovementMode(this.movementMode === 'classic' ? 'platformer' : 'classic');
   }
 
-  /** Keep Platformer momentum pointing the same way relative to the player through a portal. */
+  /** Carry platformer momentum and adventure travel direction through a rotated portal. */
   turnMomentum(yawDelta: number): void {
-    if (this.movementMode !== 'platformer') return;
+    const adventure = this.usesAdventureControls();
+    if (this.movementMode !== 'platformer' && !adventure) return;
     const state = this.platformer;
     state.velocity.x = this.stride.x;
     state.velocity.z = this.stride.y;
     turnMomentum(state, yawDelta);
     this.stride.set(state.velocity.x, state.velocity.z);
+    if (adventure) {
+      const axis = new THREE.Vector3(0, 1, 0);
+      this.flyVel.applyAxisAngle(axis, yawDelta);
+      this.takeoffDrift.applyAxisAngle(axis, yawDelta);
+    }
   }
 
   private resetPlatformerTimers(): void {
@@ -536,8 +717,17 @@ export class AvatarController {
 
   setFirstPerson(firstPerson: boolean): void {
     if (this.firstPerson === firstPerson) return;
+    this.lookTurn = undefined;
+    this.chaseLift = 0;
+    this.facingYaw = this.getFacingYaw();
     this.firstPerson = firstPerson;
-    this.localRig.group.visible = !this.firstPerson;
+    if (firstPerson) {
+      this.cameraViewBlend = 0;
+    }
+    if (getCharacterDefinition(this.localCharacterId).thirdPersonMovement === 'adventure') {
+      this.prevRigYaw = this.getFacingYaw();
+    }
+    this.updateCameraVisibility();
     this.onCameraViewChange?.(this.firstPerson);
   }
 
@@ -564,16 +754,25 @@ export class AvatarController {
       activeIds.add(p.id);
 
       const charDef = getCharacterDefinition(p.characterId);
+      const nextBubbleStyle = p.bubbleStyle ?? createDefaultBubbleStyle(p.color);
+      const nextBubbleKey = JSON.stringify(nextBubbleStyle);
       let vis = this.remoteMap.get(p.id);
       if (!vis) {
-        const rig = charDef.createRig({ accentColor: p.color });
+        const rig = charDef.createRig({ accentColor: p.color, ...normalizeSkinAppearance(p) });
         const label = createFloatingLabel({
           title: p.name,
           accentColor: p.color,
-          width: 2.4,
+          width: 1.45,
         });
         label.sprite.position.set(0, charDef.labelHeight, 0);
         rig.group.add(label.sprite);
+
+        const bubble = new AvatarSpeechBubble({
+          baseHeight: charDef.labelHeight + 0.22,
+          style: nextBubbleStyle,
+        });
+        rig.group.add(bubble.sprite);
+
         rig.group.position.set(p.position[0], p.position[1], p.position[2]);
         rig.group.rotation.y = p.yaw;
         this.remoteRoot.add(rig.group);
@@ -581,6 +780,7 @@ export class AvatarController {
         vis = {
           rig,
           label,
+          bubble,
           targetPos: startPos.clone(),
           prevPos: startPos.clone(),
           targetYaw: p.yaw,
@@ -591,9 +791,11 @@ export class AvatarController {
           name: p.name,
           color: p.color,
           characterId: charDef.id,
+          bubbleStyleKey: nextBubbleKey,
           dispose: () => {
             vis!.rig.dispose();
             vis!.label.dispose();
+            vis!.bubble.dispose();
           },
         };
         this.remoteMap.set(p.id, vis);
@@ -608,17 +810,27 @@ export class AvatarController {
           const pos = oldGroup.position.clone();
           const yaw = oldGroup.rotation.y;
           oldGroup.remove(vis.label.sprite);
+          oldGroup.remove(vis.bubble.sprite);
           this.remoteRoot.remove(oldGroup);
           vis.rig.dispose();
 
-          const newRig = charDef.createRig({ accentColor: p.color });
+          const newRig = charDef.createRig({ accentColor: p.color, ...normalizeSkinAppearance(p) });
           newRig.group.position.copy(pos);
           newRig.group.rotation.y = yaw;
           vis.label.sprite.position.set(0, charDef.labelHeight, 0);
           newRig.group.add(vis.label.sprite);
+          vis.bubble.setBaseHeight(charDef.labelHeight + 0.22);
+          newRig.group.add(vis.bubble.sprite);
           this.remoteRoot.add(newRig.group);
           vis.rig = newRig;
           vis.characterId = charDef.id;
+        }
+
+        vis.rig.setSkinAppearance?.(normalizeSkinAppearance(p));
+
+        if (vis.bubbleStyleKey !== nextBubbleKey) {
+          vis.bubble.setStyle(nextBubbleStyle);
+          vis.bubbleStyleKey = nextBubbleKey;
         }
 
         if (vis.name !== p.name || vis.color !== p.color) {
@@ -657,6 +869,17 @@ export class AvatarController {
   }
 
   update(dt: number, elapsed: number, inputLocked: boolean): void {
+    if (inputLocked) this.lookTurn = undefined;
+    const turn = this.lookTurn;
+    if (turn) {
+      const t = Math.min(1, (performance.now() - turn.start) / turn.duration);
+      const ease = t * t * (3 - 2 * t);
+      this.yaw = turn.yaw + turn.dyaw * ease;
+      this.pitch = turn.pitch + turn.dpitch * ease;
+      if (!this.firstPerson) this.chaseLift = THREE.MathUtils.lerp(turn.initialLift, 1, ease);
+      if (t === 1) this.lookTurn = undefined;
+    }
+    if (!this.lookTurn && this.pitch <= 0.65) this.chaseLift = 0;
     const clampedDt = Math.min(dt, 0.05);
     const jumpPresses = this.pendingJumpPresses;
     this.pendingJumpPresses = 0;
@@ -854,6 +1077,7 @@ export class AvatarController {
     let vx = 0;
     let vz = 0;
     let turnRate = 0;
+    const canSampleMotion = !this.skipMotionSample && clampedDt > 1e-5;
     if (this.skipMotionSample || clampedDt <= 1e-5) {
       this.skipMotionSample = false;
     } else {
@@ -865,22 +1089,34 @@ export class AvatarController {
         vx = dx / clampedDt;
         vz = dz / clampedDt;
       }
-      const dyaw = Math.atan2(
-        Math.sin(this.yaw - this.prevRigYaw),
-        Math.cos(this.yaw - this.prevRigYaw),
-      );
-      if (Math.abs(dyaw) < 1.2) {
-        turnRate = dyaw / clampedDt;
-      }
     }
-    this.prevRigPos.copy(this.position);
-    this.prevRigYaw = this.yaw;
-
-    const fwdX = -Math.sin(this.yaw);
-    const fwdZ = -Math.cos(this.yaw);
-    const rightX = Math.cos(this.yaw);
-    const rightZ = -Math.sin(this.yaw);
     const speed = Math.hypot(vx, vz);
+    const adventure = this.usesAdventureControls();
+    if (adventure) {
+      // Follow actual displacement (including momentum), and retain facing at rest
+      // so looking around a stationary character never spins their body.
+      if (speed > 0.15) {
+        const targetYaw = Math.atan2(-vx, -vz);
+        const delta = Math.atan2(Math.sin(targetYaw - this.facingYaw), Math.cos(targetYaw - this.facingYaw));
+        // Ease small corrections, but cap large reversals so alternating left/right
+        // cannot rotate most of a half-turn in a single frame.
+        const turnStep = delta * (1 - Math.exp(-clampedDt * 14));
+        const maxTurnStep = Math.PI * 4 * clampedDt;
+        this.facingYaw += THREE.MathUtils.clamp(turnStep, -maxTurnStep, maxTurnStep);
+      }
+    } else {
+      this.facingYaw = this.yaw;
+    }
+    const bodyYaw = this.getFacingYaw();
+    const dyaw = Math.atan2(Math.sin(bodyYaw - this.prevRigYaw), Math.cos(bodyYaw - this.prevRigYaw));
+    if (canSampleMotion && Math.abs(dyaw) < 1.2) turnRate = dyaw / clampedDt;
+    this.prevRigPos.copy(this.position);
+    this.prevRigYaw = bodyYaw;
+
+    const fwdX = -Math.sin(bodyYaw);
+    const fwdZ = -Math.cos(bodyYaw);
+    const rightX = Math.cos(bodyYaw);
+    const rightZ = -Math.sin(bodyYaw);
     const speedNorm = speed / RUN_SPEED;
     const targetGroundSprint =
       !this.isFlying && this.onGround && !inputLocked && this.isSprinting() && speedNorm > 0.5
@@ -897,17 +1133,22 @@ export class AvatarController {
     this.localMotion.grounded = this.onGround && !this.isFlying;
     this.localMotion.isFlying = this.isFlying;
     this.localMotion.boost = this.isFlying ? this.boostT : this.groundSprintBlend;
-    this.localMotion.pitch = this.pitch;
+    this.localMotion.pitch = adventure
+      ? this.isFlying && Math.hypot(speed, this.velocityY) > 0.2
+        ? Math.atan2(this.velocityY, Math.max(0.01, speed)) : 0
+      : this.pitch;
     this.localMotion.landImpact = this.landImpact;
 
-    // Update local avatar rig
+    // Update local avatar rig + 3D speech bubble
     this.localRig.group.position.copy(this.position);
-    this.localRig.group.rotation.y = this.yaw;
+    this.localRig.group.rotation.y = this.getFacingYaw();
     this.localRig.update(clampedDt, elapsed, this.localMotion);
+    this.localBubble.update(clampedDt, elapsed);
 
     // Update camera (3rd person chase OR 1st person eye)
     const eyeY = this.position.y + 1.65;
     if (this.firstPerson) {
+      this.cameraViewBlend = 0;
       this.camera.position.set(this.position.x, eyeY, this.position.z);
       const lookX = this.position.x - Math.sin(this.yaw) * Math.cos(this.pitch) * 10;
       const lookY = eyeY + Math.sin(this.pitch) * 10;
@@ -922,13 +1163,28 @@ export class AvatarController {
       );
       const camZ = this.position.z + Math.cos(this.yaw) * Math.cos(this.pitch) * camDist;
       this.desiredCamPos.set(camX, camY, camZ);
-      this.camera.position.lerp(this.desiredCamPos, Math.min(1, clampedDt * 12));
+      this.camera.position.lerp(this.desiredCamPos, 1 - Math.exp(-12 * clampedDt));
       const lookAhead = this.isFlying ? 12 : 4;
-      this.camera.lookAt(
+      this.chaseLookTarget.set(
         this.position.x - Math.sin(this.yaw) * lookAhead,
-        eyeY + Math.sin(this.pitch) * lookAhead * 0.7,
+        eyeY + this.chaseRise(this.pitch) * lookAhead,
         this.position.z - Math.cos(this.yaw) * lookAhead,
       );
+      if (this.cameraViewBlend < 1) {
+        this.cameraViewBlend = damp(this.cameraViewBlend, 1, 14, clampedDt);
+        if (this.cameraViewBlend > 0.998) this.cameraViewBlend = 1;
+      }
+      if (this.cameraViewBlend < 1) {
+        this.fpsLookTarget.set(
+          this.position.x - Math.sin(this.yaw) * Math.cos(this.pitch) * 10,
+          eyeY + Math.sin(this.pitch) * 10,
+          this.position.z - Math.cos(this.yaw) * Math.cos(this.pitch) * 10,
+        );
+        this.fpsLookTarget.lerp(this.chaseLookTarget, this.cameraViewBlend);
+        this.camera.lookAt(this.fpsLookTarget);
+      } else {
+        this.camera.lookAt(this.chaseLookTarget);
+      }
     }
 
     // Smoothly interpolate & animate remote players
@@ -968,9 +1224,11 @@ export class AvatarController {
       vis.motion.isFlying = vis.isFlying;
       vis.motion.grounded = !vis.isFlying && Math.abs(vis.velocityY) < 0.35;
       vis.motion.boost = vis.isFlying && rSpeed > FLY_CRUISE_SPEED + 2 ? 0.85 : 0;
-      vis.motion.pitch = 0;
+      vis.motion.pitch = getCharacterDefinition(vis.characterId).thirdPersonMovement === 'adventure' && vis.isFlying
+        ? Math.atan2(vis.velocityY, Math.max(0.01, rSpeed)) : 0;
       vis.motion.landImpact = 0;
       vis.rig.update(clampedDt, elapsed, vis.motion);
+      vis.bubble.update(clampedDt, elapsed);
     }
   }
 
@@ -1037,6 +1295,7 @@ export class AvatarController {
   };
 
   private readonly handleWindowBlur = (): void => {
+    this.lookTurn = undefined;
     this.keys.clear();
     if (this.movementMode === 'platformer') this.stride.set(0, 0);
     this.resetPlatformerTimers();
@@ -1074,6 +1333,7 @@ export class AvatarController {
       const dy = e.movementY;
       // Ignore occasional browser focus-change spikes in pointer lock deltas.
       if (Math.abs(dx) > 250 || Math.abs(dy) > 250) return;
+      if (dx || dy) this.lookTurn = undefined;
       this.yaw -= dx * 0.0022;
       this.pitch = THREE.MathUtils.clamp(this.pitch - dy * 0.0022, -1.38, 1.38);
       return;
@@ -1088,6 +1348,7 @@ export class AvatarController {
     this.lastPointerX = e.clientX;
     this.lastPointerY = e.clientY;
 
+    if (dx || dy) this.lookTurn = undefined;
     this.yaw -= dx * 0.0055;
     this.pitch = THREE.MathUtils.clamp(this.pitch - dy * 0.0045, -1.32, 1.15);
   };
@@ -1108,6 +1369,8 @@ export class AvatarController {
     window.removeEventListener('pointerup', this.handlePointerUp);
     document.removeEventListener('pointerlockchange', this.handlePointerLockChange);
     this.clearRemotePlayers();
+    this.localRig.group.remove(this.localBubble.sprite);
+    this.localBubble.dispose();
     this.scene.remove(this.localRig.group);
     this.scene.remove(this.remoteRoot);
     this.localRig.dispose();

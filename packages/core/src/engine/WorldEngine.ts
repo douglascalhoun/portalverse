@@ -22,8 +22,12 @@ import { PortalPreviews } from './PortalPreviews';
 import { PortalRipplePass } from './PortalRipplePass';
 import type { Heading } from './roomWindow';
 import { AvatarController } from './AvatarController';
-import { createCharacterRig, DEFAULT_CHARACTER_ID, type CharacterRig } from '../characters';
+import { NpcManager } from '../npc/npcManager';
+import type { NpcSpec } from '../npc/types';
+import { createCharacterRig, DEFAULT_CHARACTER_ID, getCharacterDefinition, type CharacterRig, type SkinAppearance } from '../characters';
 import { PERFORMANCE_PROFILES, type PerformanceProfile } from './performanceProfile';
+import { createSceneTarget } from './sceneTarget';
+import { needsViewportSync, resolvePixelRatio, resolveViewportSize } from './viewportSize';
 import { createArchwayPortal } from './PortalMesh';
 import { portalWarp, smoothSpeed, warpSpeedFactor } from './portalWarp';
 import { respawnHeight } from './falling';
@@ -37,6 +41,11 @@ import {
   type CrossingSide,
   type FrameMotion,
 } from './portalCrossing';
+
+export interface OverlaySceneView {
+  update: (dt: number, elapsed: number) => void;
+  render: (renderer: THREE.WebGPURenderer, aspect: number) => void;
+}
 
 export interface WorldEngineCallbacks {
   loadLocalWorld?: (id: string) => Promise<WorldModule> | undefined;
@@ -53,6 +62,10 @@ export interface WorldEngineCallbacks {
   performanceProfile?: PerformanceProfile;
   /** The player fell out of the room (true) or came back from a fall (false). */
   onFallChange?: (fallen: boolean) => void;
+  /** Nearest Keeper NPC within talk radius changed. */
+  onNearbyNpcChange?: (npc: NpcSpec | null) => void;
+  /** Player pressed the talk hotkey (R or E when no portal is closer) beside a Keeper NPC. */
+  onNpcTalkRequest?: (npc: NpcSpec) => void;
 }
 
 interface ActiveTransit {
@@ -82,6 +95,7 @@ export class WorldEngine {
   readonly camera: THREE.PerspectiveCamera;
   readonly renderer: THREE.WebGPURenderer;
   readonly avatar: AvatarController;
+  readonly npcs: NpcManager;
 
   private readonly container: HTMLElement;
   private readonly callbacks: WorldEngineCallbacks;
@@ -91,6 +105,14 @@ export class WorldEngine {
   private readonly previews?: PortalPreviews;
   private readonly ripplePass: PortalRipplePass;
   private transitRig: CharacterRig;
+  private transitRigCharacterId: string;
+  private transitRigTimer: number | null = null;
+  private avatarCompileSeq = 0;
+  private avatarCompileTarget: THREE.RenderTarget | null = null;
+  private readonly avatarCompileCamera = new THREE.PerspectiveCamera(62, 1, 0.1, 100);
+  private prewarmedRig: { id: string; rig: CharacterRig; compiledRoom: RoomInstance | null } | null = null;
+  private prewarmSeq = 0;
+  private skipNextLocalWarmup = false;
   private readonly transitAvatarPos = new THREE.Vector3();
   private mountSequence = 0;
   private readonly dynamicPortalRoot = new THREE.Group();
@@ -138,12 +160,19 @@ export class WorldEngine {
   /** Where the player came into the current room, for a respawn after a fall. */
   private respawnPoint: SpawnPoint = { position: [0, 0, 0], yaw: 0 };
   private nearestPortal: PortalVisualHandle | null = null;
+  private overlayView: OverlaySceneView | null = null;
   private inputLocked = false;
   private portalCooldownUntil = 0;
   private animFrameId = 0;
   private lastTime = 0;
   private elapsed = 0;
   private running = false;
+  private viewportWidth = 0;
+  private viewportHeight = 0;
+  private viewportPixelRatio = 0;
+  private viewportCheckFrames = 0;
+  private resizeObserver?: ResizeObserver;
+  private orientationTimer: number | null = null;
 
   constructor(
     container: HTMLElement,
@@ -158,10 +187,15 @@ export class WorldEngine {
     this.scene.add(this.dynamicPortalRoot);
     this.warpZones.visible = false;
     this.avatarScene.add(this.warpZones);
+    this.npcs = new NpcManager({
+      onNearbyNpcChange: (npc) => this.callbacks.onNearbyNpcChange?.(npc),
+    });
+    this.avatarScene.add(this.npcs.root);
 
+    const initialViewport = this.measureViewport();
     this.camera = new THREE.PerspectiveCamera(
       62,
-      Math.max(1, container.clientWidth) / Math.max(1, container.clientHeight),
+      initialViewport.aspect,
       0.1,
       this.performanceProfile.cameraFar,
     );
@@ -177,13 +211,16 @@ export class WorldEngine {
       });
     }
     this.ripplePass = new PortalRipplePass(this.renderer);
-    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, this.performanceProfile.maxPixelRatio));
-    this.renderer.setSize(container.clientWidth || window.innerWidth, container.clientHeight || window.innerHeight);
+    this.renderer.domElement.style.display = 'block';
+    this.renderer.domElement.style.width = '100%';
+    this.renderer.domElement.style.height = '100%';
+    this.syncViewportSize(true);
     this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
     this.renderer.toneMappingExposure = 1.05;
     container.appendChild(this.renderer.domElement);
 
-    this.transitRig = createCharacterRig(initialCharacterId, { accentColor: initialAvatarColor });
+    this.transitRigCharacterId = getCharacterDefinition(initialCharacterId).id;
+    this.transitRig = createCharacterRig(this.transitRigCharacterId, { accentColor: initialAvatarColor });
     this.transitAvatarState = {
       rig: this.transitRig.group,
       position: this.transitAvatarPos,
@@ -205,15 +242,23 @@ export class WorldEngine {
       callbacks.onMovementModeChange,
       initialCharacterId,
       (characterId) => {
-        this.transitRig.dispose();
-        this.transitRig = createCharacterRig(characterId, {
-          accentColor: this.avatar.getLocalColor(),
-        });
-        this.transitAvatarState.rig = this.transitRig.group;
+        const skipWarmup = this.skipNextLocalWarmup;
+        this.skipNextLocalWarmup = false;
+        this.scheduleTransitRigSync();
+        if (!skipWarmup) {
+          void this.warmUpLocalAvatar();
+        }
         callbacks.onCharacterChange?.(characterId);
       },
+      (appearance) => this.transitRig.setSkinAppearance?.(appearance),
     );
-    this.playerView = { position: this.avatar.position, camera: this.camera };
+    const engine = this;
+    this.playerView = {
+      position: this.avatar.position, camera: this.camera,
+      turnToFace: target => this.avatar.turnToFace(target),
+      get grounded() { return engine.avatar.getMotionState().grounded; },
+      get inputEnabled() { return !engine.inputLocked && !engine.fallen && !engine.transitPortal; },
+    };
     this.frameMotion = {
       previousFeet: this.previousFeet,
       feet: this.avatar.position,
@@ -222,6 +267,14 @@ export class WorldEngine {
     };
 
     window.addEventListener('resize', this.handleResize);
+    window.addEventListener('orientationchange', this.handleOrientationChange);
+    window.addEventListener('pageshow', this.handleResize);
+    window.visualViewport?.addEventListener('resize', this.handleResize);
+    document.addEventListener('visibilitychange', this.handleVisibilityChange);
+    if (typeof ResizeObserver !== 'undefined') {
+      this.resizeObserver = new ResizeObserver(this.handleResize);
+      this.resizeObserver.observe(container);
+    }
     window.addEventListener('keydown', this.handleKeyDown);
   }
 
@@ -232,9 +285,34 @@ export class WorldEngine {
     const backend = (this.renderer as unknown as { backend: { parameters?: { device?: GPUDevice } } }).backend;
     if (device && backend.parameters) backend.parameters.device = device;
     await this.renderer.init();
+    this.syncViewportSize(true);
     this.running = true;
     this.lastTime = performance.now();
     this.loop(this.lastTime);
+  }
+
+  /** True when a full-screen overlay 3D view (e.g. Cosmic Meta View) is rendering instead of the active room. */
+  get isOverlayViewActive(): boolean {
+    return this.overlayView !== null;
+  }
+
+  /** Switch rendering to a full-screen overlay 3D view (like Cosmic Meta View), or pass null to resume the room. */
+  setOverlayView(view: OverlaySceneView | null): void {
+    this.overlayView = view;
+    if (view) {
+      this.exitPointerLock();
+      this.walkThrough = undefined;
+      this.transitPortal = undefined;
+      this.callbacks.onPortalProximity?.(null);
+      this.nearestPortal = null;
+    } else {
+      this.skipNextSpeedSample = true;
+    }
+  }
+
+  /** Re-measure the container and re-sync renderer size, DPR, and camera aspect ratio. */
+  syncViewport(): void {
+    this.syncViewportSize();
   }
 
   setInputLocked(locked: boolean): void {
@@ -287,13 +365,8 @@ export class WorldEngine {
   /** Apply a new performance profile at runtime (DPR, portal limits, clip distance, post-pass). */
   setPerformanceProfile(profile: PerformanceProfile): void {
     this.performanceProfile = profile;
-    const dpr = Math.min(window.devicePixelRatio || 1, profile.maxPixelRatio);
-    this.renderer.setPixelRatio(dpr);
-    const w = this.container.clientWidth || window.innerWidth;
-    const h = this.container.clientHeight || window.innerHeight;
-    this.renderer.setSize(w, h);
     this.camera.far = profile.cameraFar;
-    this.camera.updateProjectionMatrix();
+    this.syncViewportSize(true);
     this.previews?.setPerformanceOptions({
       windowRadius: profile.roomWindowRadius,
       maxLivePortals: profile.maxLivePortals,
@@ -310,6 +383,15 @@ export class WorldEngine {
   triggerNearestPortal(): boolean {
     if (this.inputLocked || this.fallen || this.avatar.isFlying || !this.nearestPortal) return false;
     this.requestPortalEntry(this.nearestPortal.portal);
+    return true;
+  }
+
+  /** Start a conversation with the closest Keeper NPC within talk range. */
+  triggerNearestNpc(): boolean {
+    if (this.inputLocked || this.fallen) return false;
+    const npc = this.npcs.getNearestNpc();
+    if (!npc) return false;
+    this.callbacks.onNpcTalkRequest?.(npc);
     return true;
   }
 
@@ -380,6 +462,180 @@ export class WorldEngine {
     } else {
       this.renderMainPass();
     }
+    // Pre-compile the equipped local avatar rig behind the loading gate even while in FPS so
+    // the first switch to 3rd person never stalls on WebGPU shader/pipeline compilation.
+    await Promise.race([
+      this.warmUpLocalAvatar(),
+      new Promise<void>((resolve) => setTimeout(resolve, 3500)),
+    ]);
+  }
+
+  /**
+   * Pre-build and GPU-compile a candidate character rig (e.g. while previewed in Character
+   * Select) against the active room so equipping it and switching out of FPS is instant.
+   */
+  prewarmCharacter(characterId: string, appearance?: Partial<SkinAppearance>): void {
+    const id = getCharacterDefinition(characterId).id;
+    if (id === this.avatar.getCharacterId()) {
+      void this.warmUpLocalAvatar();
+      return;
+    }
+    const existing = this.prewarmedRig;
+    if (existing && existing.id === id) {
+      if (appearance) existing.rig.setSkinAppearance?.(appearance);
+      if (this.room && existing.compiledRoom !== this.room) {
+        void this.compilePrewarmedEntry(existing, this.room, ++this.prewarmSeq);
+      }
+      return;
+    }
+    this.clearPrewarmedCharacter();
+    const rig = createCharacterRig(id, {
+      accentColor: this.avatar.getLocalColor(),
+      ...(appearance ?? this.avatar.getSkinAppearance()),
+    });
+    const entry = { id, rig, compiledRoom: null as RoomInstance | null };
+    this.prewarmedRig = entry;
+    if (this.room) {
+      void this.compilePrewarmedEntry(entry, this.room, ++this.prewarmSeq);
+    }
+  }
+
+  /**
+   * Equip a character, adopting any prewarmed & compiled rig for that character so switching
+   * from FPS to 3rd person avoids both synchronous rig rebuilding and first-frame shader stalls.
+   */
+  equipCharacter(characterId: string, appearance?: Partial<SkinAppearance>): void {
+    const id = getCharacterDefinition(characterId).id;
+    if (appearance) {
+      this.avatar.setSkinAppearance(appearance);
+    }
+    if (this.prewarmedRig && this.prewarmedRig.id === id) {
+      const adopted = this.prewarmedRig;
+      this.prewarmedRig = null;
+      this.prewarmSeq++;
+      this.skipNextLocalWarmup = Boolean(this.room && adopted.compiledRoom === this.room);
+      this.avatar.setCharacter(id, adopted.rig);
+      return;
+    }
+    this.clearPrewarmedCharacter();
+    this.avatar.setCharacter(id);
+  }
+
+  /** Dispose any unused prewarmed character rig (e.g. when Character Select closes). */
+  clearPrewarmedCharacter(): void {
+    this.prewarmSeq++;
+    if (!this.prewarmedRig) return;
+    this.prewarmedRig.rig.dispose();
+    this.prewarmedRig = null;
+  }
+
+  private async compilePrewarmedEntry(
+    entry: { id: string; rig: CharacterRig; compiledRoom: RoomInstance | null },
+    room: RoomInstance,
+    seq: number,
+  ): Promise<void> {
+    if (entry.rig.ready) {
+      try {
+        await entry.rig.ready;
+      } catch {
+        return;
+      }
+    }
+    if (this.prewarmedRig !== entry || this.prewarmSeq !== seq || this.room !== room) return;
+    entry.rig.update(0, this.elapsed, this.avatar.getMotionState());
+    await this.compileRigForRoom(entry.rig, room);
+    if (this.prewarmedRig === entry && this.room === room) {
+      entry.compiledRoom = room;
+    }
+  }
+
+  private async warmUpLocalAvatar(): Promise<void> {
+    const room = this.room;
+    if (!room) return;
+    const seq = ++this.avatarCompileSeq;
+    const rig = this.avatar.getLocalRig();
+    if (rig.ready) {
+      try {
+        await rig.ready;
+      } catch {
+        return;
+      }
+    }
+    if (this.avatarCompileSeq !== seq || this.room !== room || this.avatar.getLocalRig() !== rig) return;
+    rig.update(0, this.elapsed, this.avatar.getMotionState());
+    await this.compileRigForRoom(rig, room);
+  }
+
+  private async compileRigForRoom(rig: CharacterRig, room: RoomInstance): Promise<void> {
+    const useSceneTarget = this.performanceProfile.useRipplePass;
+    if (this.previews) {
+      try {
+        await this.previews.compileObject(rig.group, room.scene, useSceneTarget);
+      } catch {
+        // Non-fatal: the rig will still compile lazily on first visible render.
+      }
+      return;
+    }
+    const prevVisible = rig.group.visible;
+    const culled: THREE.Object3D[] = [];
+    rig.group.visible = true;
+    rig.group.traverse((child) => {
+      if (!child.frustumCulled) return;
+      child.frustumCulled = false;
+      culled.push(child);
+    });
+    rig.group.updateMatrixWorld(true);
+    const compileTarget = useSceneTarget ? (this.avatarCompileTarget ??= createSceneTarget(1, 1)) : null;
+    const target = this.renderer.getRenderTarget();
+    const previous = this.avatarCompileTarget && target === this.avatarCompileTarget ? null : target;
+    let pending: Promise<unknown> | undefined;
+    try {
+      this.avatarCompileCamera.coordinateSystem = this.renderer.coordinateSystem;
+      this.avatarCompileCamera.updateProjectionMatrix();
+      this.renderer.setRenderTarget(compileTarget);
+      pending = this.renderer.compileAsync(rig.group, this.avatarCompileCamera, room.scene);
+    } catch {
+      // Non-fatal fallback
+    } finally {
+      rig.group.visible = prevVisible;
+      for (const child of culled) child.frustumCulled = true;
+      this.renderer.setRenderTarget(previous);
+    }
+    if (pending) {
+      try {
+        await pending;
+      } catch {
+        // Non-fatal fallback
+      } finally {
+        this.renderer.setRenderTarget(previous);
+      }
+    }
+  }
+
+  private scheduleTransitRigSync(): void {
+    if (this.transitRigTimer !== null) {
+      window.clearTimeout(this.transitRigTimer);
+    }
+    this.transitRigTimer = window.setTimeout(() => {
+      this.transitRigTimer = null;
+      this.syncTransitRigIfNeeded();
+    }, 120);
+  }
+
+  private syncTransitRigIfNeeded(): void {
+    const targetId = this.avatar.getCharacterId();
+    if (this.transitRigCharacterId === targetId) return;
+    if (this.transitRigTimer !== null) {
+      window.clearTimeout(this.transitRigTimer);
+      this.transitRigTimer = null;
+    }
+    this.transitRig.dispose();
+    this.transitRig = createCharacterRig(targetId, {
+      accentColor: this.avatar.getLocalColor(),
+      ...this.avatar.getSkinAppearance(),
+    });
+    this.transitRigCharacterId = targetId;
+    this.transitAvatarState.rig = this.transitRig.group;
   }
 
   private installRoom(
@@ -405,6 +661,7 @@ export class WorldEngine {
     this.room = room;
     this.previews?.applySnapshotsToRoom(room);
     room.scene.add(this.avatarScene);
+    this.npcs.mountForRoom(room);
     this.currentManifest = room.module.manifest;
     this.fallLimit = respawnHeight(room.falling);
     // Rooms that allow falling let you drop a little past the limit, into whatever is down there.
@@ -423,7 +680,7 @@ export class WorldEngine {
       const yawDelta = crossingYawDelta(crossing.portal.yaw ?? 0, crossing.side, anchor.yaw);
       carryThroughPortal(this.avatar.position, sourceOrigin, yawDelta, landing);
       carryThroughPortal(this.camera.position, sourceOrigin, yawDelta, landing);
-      this.avatar.yaw += yawDelta;
+      this.avatar.rotateHeading(yawDelta);
       this.avatar.turnMomentum(yawDelta);
       this.camera.quaternion.premultiply(new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), yawDelta));
       this.avatar.syncRigTransform(this.elapsed);
@@ -437,6 +694,9 @@ export class WorldEngine {
 
     // Move the room window: neighbours load immediately so transitions never stall
     this.adjacentReady = this.previews?.syncPinnedForRoom(room, heading, !prevRoom) ?? Promise.resolve();
+    // Pre-compile the local avatar rig for the newly installed room's lighting/shadows
+    // so switching from FPS to 3rd person in any room never hitches.
+    void this.warmUpLocalAvatar();
 
     // Brief portal reentry grace period so players don't immediately re-trigger a portal at spawn
     this.portalCooldownUntil = performance.now() + 900;
@@ -563,6 +823,7 @@ export class WorldEngine {
     this.dynamicPortals = [];
 
     this.avatar.clearRemotePlayers();
+    this.npcs.clear();
   }
 
   /** Place one warp-zone marker on each portal in the current room. */
@@ -615,6 +876,16 @@ export class WorldEngine {
     this.lastTime = now;
     this.elapsed += dt;
 
+    if (this.overlayView) {
+      if (this.elapsed < 2.0 || ++this.viewportCheckFrames >= 15) {
+        this.viewportCheckFrames = 0;
+        this.syncViewportSize();
+      }
+      this.overlayView.update(dt, this.elapsed);
+      this.overlayView.render(this.renderer, this.camera.aspect);
+      return;
+    }
+
     this.previousFeet.copy(this.avatar.position);
     this.previousCamera.copy(this.camera.position);
 
@@ -664,10 +935,12 @@ export class WorldEngine {
     // Keep transit avatar proxy animation synced with the live character
     this.transitAvatarPos.copy(this.avatar.position);
     if (!this.avatar.firstPerson) {
+      if (this.transitPortal) this.syncTransitRigIfNeeded();
       this.transitRig.update(dt, this.elapsed, this.avatar.getMotionState());
     }
 
     this.room?.update(dt, this.elapsed);
+    this.npcs.update(dt, this.elapsed, this.avatar.position);
 
     let portals = this.getAllPortals();
     let closest: PortalVisualHandle | null = null;
@@ -788,44 +1061,130 @@ export class WorldEngine {
     if (this.warpZones.visible) this.syncWarpZones(portals);
 
     this.avatar.updateCameraVisibility();
-    this.transitAvatarState.yaw = this.avatar.yaw;
+    this.transitAvatarState.yaw = this.avatar.getFacingYaw();
     this.transitAvatarState.visible = !this.avatar.firstPerson;
     this.currentFramePortals = portals;
     this.currentFrameDt = dt;
+
+    // Self-heal viewport/camera aspect after initial mobile layout or silent webview resizes
+    // (every frame during the first 2s after startup, then periodically ~4 Hz).
+    if (this.elapsed < 2.0 || ++this.viewportCheckFrames >= 15) {
+      this.viewportCheckFrames = 0;
+      this.syncViewportSize();
+    }
 
     // Render through the persistent post-processing buffer, or directly on lite mobile profiles
     if (this.performanceProfile.useRipplePass) {
       this.ripplePass.render(this.renderMainPass);
     } else {
+      // Guard against a background compileAsync yield leaving compileTarget (1x1) bound.
+      this.renderer.setRenderTarget(null);
       this.renderMainPass();
     }
   };
 
-  private readonly handleResize = (): void => {
-    const w = this.container.clientWidth || window.innerWidth;
-    const h = this.container.clientHeight || window.innerHeight;
-    this.camera.aspect = w / Math.max(1, h);
+  private measureViewport() {
+    const vv = window.visualViewport;
+    return resolveViewportSize({
+      containerWidth: this.container.clientWidth,
+      containerHeight: this.container.clientHeight,
+      windowWidth: window.innerWidth,
+      windowHeight: window.innerHeight,
+      visualWidth: vv?.width,
+      visualHeight: vv?.height,
+    });
+  }
+
+  private syncViewportSize(force = false): void {
+    const { width, height, aspect } = this.measureViewport();
+    const dpr = resolvePixelRatio(window.devicePixelRatio, this.performanceProfile.maxPixelRatio);
+    if (
+      !force &&
+      !needsViewportSync(
+        {
+          width: this.viewportWidth,
+          height: this.viewportHeight,
+          pixelRatio: this.viewportPixelRatio,
+          cameraAspect: this.camera.aspect,
+        },
+        width,
+        height,
+        dpr,
+      )
+    ) {
+      return;
+    }
+    this.viewportWidth = width;
+    this.viewportHeight = height;
+    this.viewportPixelRatio = dpr;
+    this.renderer.setPixelRatio(dpr);
+    this.renderer.setSize(width, height, false);
+    this.camera.aspect = aspect;
     this.camera.updateProjectionMatrix();
-    this.renderer.setSize(w, h);
+  }
+
+  private readonly handleResize = (): void => {
+    this.syncViewportSize();
+  };
+
+  private readonly handleOrientationChange = (): void => {
+    this.syncViewportSize();
+    if (this.orientationTimer !== null) window.clearTimeout(this.orientationTimer);
+    // iOS Safari & in-app webviews often report pre-rotation dimensions on the immediate event.
+    this.orientationTimer = window.setTimeout(() => {
+      this.orientationTimer = null;
+      this.syncViewportSize();
+    }, 250);
+  };
+
+  private readonly handleVisibilityChange = (): void => {
+    if (document.visibilityState === 'visible') {
+      this.syncViewportSize();
+    }
   };
 
   private readonly handleKeyDown = (e: KeyboardEvent): void => {
     if (this.inputLocked) return;
     // While flying, E descends and lands (matching Earth repo); fly directly through portals instead.
-    if (e.code === 'KeyE' && !this.avatar.isFlying && this.nearestPortal) {
-      this.requestPortalEntry(this.nearestPortal.portal);
+    if (e.code === 'KeyE' && !this.avatar.isFlying) {
+      if (this.nearestPortal) {
+        this.requestPortalEntry(this.nearestPortal.portal);
+      } else if (!e.repeat && this.npcs.getNearestNpc()) {
+        this.triggerNearestNpc();
+      }
+    } else if (e.code === 'KeyR' && !e.repeat && !e.ctrlKey && !e.metaKey && !e.altKey) {
+      this.triggerNearestNpc();
     }
   };
 
   dispose(): void {
     this.mountSequence++;
     this.running = false;
+    this.overlayView = null;
     this.walkThrough = undefined;
     this.transitPortal = undefined;
     cancelAnimationFrame(this.animFrameId);
+    if (this.orientationTimer !== null) {
+      window.clearTimeout(this.orientationTimer);
+      this.orientationTimer = null;
+    }
+    if (this.transitRigTimer !== null) {
+      window.clearTimeout(this.transitRigTimer);
+      this.transitRigTimer = null;
+    }
+    this.clearPrewarmedCharacter();
+    this.avatarCompileTarget?.dispose();
+    this.avatarCompileTarget = null;
+    this.resizeObserver?.disconnect();
+    this.resizeObserver = undefined;
     window.removeEventListener('resize', this.handleResize);
+    window.removeEventListener('orientationchange', this.handleOrientationChange);
+    window.removeEventListener('pageshow', this.handleResize);
+    window.visualViewport?.removeEventListener('resize', this.handleResize);
+    document.removeEventListener('visibilitychange', this.handleVisibilityChange);
     window.removeEventListener('keydown', this.handleKeyDown);
     const previewsCleared = this.unmountCurrentWorld();
+    this.npcs.dispose();
     this.ripplePass.dispose();
     this.warpSphereGeometry.dispose();
     this.warpSphereMaterial.dispose();

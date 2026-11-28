@@ -27,6 +27,7 @@ import {
 import { RoomInstance } from './RoomInstance';
 import { isOneWay } from './PortalMesh';
 import { createSceneTarget } from './sceneTarget';
+import { createPortalWindowMaterial } from './portalAtmosphere';
 import { roomWindow, type Heading } from './roomWindow';
 
 type Aperture = PortalVisualHandle['aperture'];
@@ -663,6 +664,66 @@ export class PortalPreviews {
     }
   }
 
+  /**
+   * Pre-compile a single object subtree (such as the hidden FPS local avatar rig) against
+   * `targetScene`'s lighting and environment using the same serialized compile lock as
+   * background room precompiles. Restores `object.visible` and render target synchronously
+   * before awaiting so an invisible FPS rig never flashes on screen.
+   */
+  async compileObject(
+    object: THREE.Object3D,
+    targetScene: THREE.Scene,
+    useSceneTarget = true,
+  ): Promise<void> {
+    while (this.compiling) await this.compiling;
+    const work = this.compileObjectNow(object, targetScene, useSceneTarget);
+    this.compiling = work.catch(() => {});
+    try {
+      await work;
+    } finally {
+      if (this.compiling) this.compiling = undefined;
+    }
+  }
+
+  private async compileObjectNow(
+    object: THREE.Object3D,
+    targetScene: THREE.Scene,
+    useSceneTarget: boolean,
+  ): Promise<void> {
+    const prevVisible = object.visible;
+    const culled: THREE.Object3D[] = [];
+    object.visible = true;
+    object.traverse((child) => {
+      if (!child.frustumCulled) return;
+      child.frustumCulled = false;
+      culled.push(child);
+    });
+    object.updateMatrixWorld(true);
+
+    const compileTarget = useSceneTarget ? (this.compileTarget ??= createSceneTarget(1, 1)) : null;
+    const target = this.renderer.getRenderTarget();
+    const previous = this.compileTarget && target === this.compileTarget ? null : target;
+    let pending: Promise<unknown> | undefined;
+    try {
+      this.compileCamera.coordinateSystem = this.renderer.coordinateSystem;
+      this.compileCamera.updateProjectionMatrix();
+      this.renderer.setRenderTarget(compileTarget);
+      pending = this.renderer.compileAsync(object, this.compileCamera, targetScene);
+    } finally {
+      // Projection into Three.js's precompile queue runs synchronously before the first await.
+      // Restore visibility, culling, and the active render target immediately so live FPS frames
+      // never flash the avatar or draw into the 1x1 compile target while pipelines finish.
+      object.visible = prevVisible;
+      for (const child of culled) child.frustumCulled = true;
+      this.renderer.setRenderTarget(previous);
+    }
+    try {
+      await pending;
+    } finally {
+      this.renderer.setRenderTarget(previous);
+    }
+  }
+
   prepare(id: string, urgent = true): Promise<RoomInstance> | undefined {
     const dest = this.destination(id, this.lastElapsed, urgent);
     if (dest) {
@@ -893,11 +954,10 @@ export class PortalPreviews {
       if (!snap) continue;
       if (this.snapshotMaterials.has(handle.aperture)) continue;
 
-      const mat = new THREE.MeshBasicNodeMaterial();
+      const mat = createPortalWindowMaterial();
       mat.side = isOneWay(handle) ? THREE.FrontSide : THREE.DoubleSide;
-      // Match live portal windows (`fog = false`) so distant depth-3 snapshots stay
-      // equally vibrant and never pop in saturation when promoted to depth-2 live.
-      mat.fog = false;
+      // Same source-room atmosphere as live windows, so promotion cannot pop
+      // from a hazy snapshot to a clear live image.
       mat.colorNode = buildSnapshotColorNode(snap, handle.aperture);
       this.snapshotMaterials.set(handle.aperture, mat);
 
@@ -968,9 +1028,8 @@ export class PortalPreviews {
     const targetW = Math.max(1, Math.round(this.size.x * scale));
     const targetH = Math.max(1, Math.round(this.size.y * scale));
     const target = createSceneTarget(targetW, targetH);
-    const material = new THREE.MeshBasicNodeMaterial();
+    const material = createPortalWindowMaterial();
     material.side = oneWay ? THREE.FrontSide : THREE.DoubleSide;
-    material.fog = false;
 
     const bounds = new THREE.Vector4(0, 0, this.size.x, this.size.y);
     const pixels = bounds.clone();

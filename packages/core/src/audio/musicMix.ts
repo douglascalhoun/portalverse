@@ -50,18 +50,20 @@ export const STEM_ROLES: Record<StemId, StemRole> = {
  * listed get DEFAULT_VIBE.
  */
 export const ROOM_VIBES: Record<string, Vibe> = {
-  'eric-world': { 'holo-bed': 1, 'shimmer-bells': 0.45, 'soft-beat': 0.35 },
   'jp-world': { 'golden-bed': 1, 'shimmer-bells': 0.35, 'soft-beat': 0.45 },
   'jp-garden': { 'golden-bed': 0.8, 'shimmer-bells': 0.6, 'lagoon-bed': 0.3, 'soft-beat': 0.4 },
   fishpond: { 'lagoon-bed': 1, 'golden-bed': 0.35, 'soft-beat': 0.35 },
+  'jp-jungle-path': { 'lagoon-bed': 0.8, 'abyss-bed': 0.25 },
   'jp-reef': { 'lagoon-bed': 1, 'shimmer-bells': 0.45 },
-  'jp-loft': { 'lofi-bed': 1, 'soft-beat': 0.6 },
+  'jp-apartment': { 'lofi-bed': 1, 'soft-beat': 0.6 },
+  // A dark bed under the beat its towers' chases are timed to.
+  'jp-relay': { 'abyss-bed': 0.75, 'soft-beat': 0.6 },
   // The abyss stems lean on A and G naturals for their eerie colour: they only play alone.
   'jp-abyss': { 'abyss-bed': 1, 'abyss-motif': 0.8 },
   'jp-visages': { 'abyss-bed': 1, 'abyss-motif': 0.55 },
   'jp-visages-claude': { 'abyss-bed': 1, 'abyss-motif': 0.6 },
   'jp-visages-codex': { 'abyss-bed': 0.85, 'abyss-motif': 0.35 },
-  'jp-visages-synthesis': { 'abyss-bed': 1, 'abyss-motif': 0.58 },
+  'jp-visage': { 'abyss-bed': 1, 'abyss-motif': 0.58 },
   'eric-palace-lagoon': { 'golden-bed': 1, 'lagoon-bed': 0.6, 'shimmer-bells': 0.5 },
   'laser-lab': { 'holo-bed': 0.9, 'soft-beat': 0.7 },
   'alpine-sled': { 'shimmer-bells': 0.9, 'golden-bed': 0.5 },
@@ -70,6 +72,8 @@ export const ROOM_VIBES: Record<string, Vibe> = {
   'honey-hood': { 'lofi-bed': 0.9, 'soft-beat': 0.8, 'golden-bed': 0.3 },
   'doug-cassette-station': { 'lofi-bed': 0.95, 'shimmer-bells': 0.55, 'holo-bed': 0.3, 'soft-beat': 0.35 },
   'frostfire-hollow': { 'abyss-bed': 0.8, 'soft-beat': 0.5, 'shimmer-bells': 0.45 },
+  'eric-starlight-pavilion': { 'holo-bed': 0.85, 'shimmer-bells': 0.9, 'golden-bed': 0.55, 'soft-beat': 0.95 },
+  '__cosmic-meta__': { 'shimmer-bells': 0.9, 'holo-bed': 0.55, 'golden-bed': 0.25 },
 };
 export const DEFAULT_VIBE: Vibe = { 'holo-bed': 0.6, 'shimmer-bells': 0.4, 'golden-bed': 0.3 };
 

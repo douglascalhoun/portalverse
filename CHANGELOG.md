@@ -2,6 +2,584 @@
 
 Notable changes and design decisions in **Portalverse**, newest first. Each section names the commit(s) it shipped in and the *why* behind each decision so contributors and their agents stay in sync across sessions.
 
+## Jungle Path — production preset and peripheral radius — Unreleased (2026-11-28)
+
+### Changed
+
+- Enabled peripheral eyes and kept pupil-only tracking off in the approved room defaults. Expanded both axes of the center-view detection radius by 15%, so eyes blink away slightly sooner as the reticle approaches them.
+- Made Jungle controls and their H shortcut development-only; the control module is excluded from production builds. Production uses the approved composition and eye settings without reading experimental browser overrides. Development tuning starts a new saved-settings version with this preset.
+
+### Design & engineering decisions
+
+- JP approved the current eye and foliage heights and requested the wider peripheral effect for release. Preserved the selected composition, blinking cadence, and all geometry; the radius multiplier applies to the complete size-aware detection ellipse.
+- Keep authoring tools available locally while shipping a clean room experience. Test coverage checks both radius boundaries and the approved eye defaults; the production bundle is checked for tuning-panel code.
+
+## Jungle Path — fixed eyes and peripheral watchers — Unreleased (2026-11-28)
+
+### Added / Changed
+
+- Added **Follow with pupils only**: eye pairs remain parallel to the nearby curved leaf layer while their flattened blue-black pupils follow the camera across the sphere surface. Eye heights and the selected foliage composition stay unchanged.
+- Added **Peripheral eyes**: twelve staggered pairs occupy both sides and multiple depths of the woods. Centering the view on a pair clips it shut in 0.1 seconds; it stays hidden while watched and for 0.9 seconds after looking away, then can return on its normal blink cycle.
+- Both toggles sit at the top of Jungle controls and persist in browser settings. They start off so the previously approved three-pair billboard mode remains available unchanged.
+
+### Design & engineering decisions
+
+- Leaf placement and fixed eye orientation share the same bowed surface function. Pupils move and rotate along a bounded spherical cap, retaining the flattened sphere shape and existing symmetric fragment-discard blink.
+- Gaze detection uses the actual camera projection, including pitch, aspect ratio, and apparent eye size. A small center-view ellipse triggers closure without per-frame raycasts through thousands of leaves; normal depth testing still lets foliage hide the eyes. Each pair has independent gaze suppression and blink timing, preventing repeated appearances while stared at.
+- Verified fixed body orientation, pupil movement, multiple visible pairs, fast closure, cooldown/reappearance, saved toggles, retained heights, and cleanup in WebGPU. Unit tests cover projection boundaries, timing, mode restoration, settings validation, and resource disposal.
+
+## Jungle Path — selected composition and appearing eyes — Unreleased (2026-11-28)
+
+### Added / Changed
+
+- Set JP's screenshot selection as the defaults: 45% leaf depth variation; 0.50 m / 14.83 m near/far heights; Terraces; 20% / 150% leaf sizes; 200% / 25% densities; 5 m path clearance; 1.30 m first gap; 1.30× gap multiplier; Gradual gap curve. **Reset to chosen look** restores these values. A new browser storage version adopts this selection while leaving earlier experiments stored under v1.
+- Added three pairs of pure-yellow sphere eyes with flattened, dark-blue/almost-black ellipsoid irises. They watch the player from the hedges, opening from a central slit, blinking, and disappearing on staggered cycles. Their positions follow foliage spacing adjustments.
+
+### Design & engineering decisions
+
+- JP wanted an eye appearing out of empty space, with top and bottom cuts meeting in the middle. Both the eye and iris use the same symmetric fragment-discard aperture: clipped pixels write no color or depth. There are no eyelid meshes, opacity fades, or scaling tricks. Unlit, untone-mapped, fog-free materials retain the requested flat yellow and blue-black colors while normal scene depth allows leaves to occlude them.
+- Kept the original geometry reference separate from the newly selected defaults so transforms, collision clearance, and deterministic foliage streams remain stable. Each mount owns its eye geometry, materials, blink uniforms, subscriptions, and cleanup.
+- WebGPU rendering verified the open, half-open, and fully closed states: exact `#ffff00` eye pixels, `#040b18` irises, and only background pixels when closed. Tests cover blink timing/looping, sphere/iris shape, material clipping policy, disposal, and the complete screenshot preset.
+
+## Jungle Path — independent near/far heights — Unreleased (2026-11-28)
+
+### Added / Changed
+
+- Replaced **Height multiplier** with **Height near** and **Height far**, in metres. The selected height curve interpolates the average wall height between the two endpoints while retaining each screen's rolling contour. Both controls appear near the top of Jungle controls.
+- Converted existing saved height multipliers into equivalent endpoints (near 3.6 m; far 3.6 + 8.04 × the old multiplier), preserving the existing composition and other tuning. Reset restores 3.6 m near and 11.64 m far.
+
+### Design & engineering decisions
+
+- Independent endpoints let the foreground be lowered without moving the back wall, or raise the back without changing the foreground. Equal and descending endpoint heights also work with all four curves; individual leaf sizes remain independent.
+- Tests cover independent endpoints, every curve, reversed/equal heights, migration, and bounds. Browser interaction checks confirm each endpoint leaves the other unchanged, saved values survive reload, and Reset restores the original heights.
+
+## Jungle Path — individual leaf depth and near/far density — Unreleased (2026-11-28)
+
+### Added / Changed
+
+- Added **Leaf depth variation**: stable inward/outward offsets and gentle individual tilts give each foliage screen thickness and more varied overlap. Starts at 45%; zero restores flat screens. Displacement follows each screen's normal, is bounded by neighboring layer gaps, and keeps foreground anchors out of the path.
+- Replaced the single density slider with **Density near** and **Density far**, interpolated across all seven layers independently of leaf sizes. Existing browser density values migrate to both endpoints; other saved tuning is preserved. Moved the leaf controls to the top of the panel.
+- **Reset to original look** still restores flat layers, original leaf sizes, and 100% density at both ends.
+
+### Design & engineering decisions
+
+- JP's screenshots showed that layered depth read well from some angles but looked too flat from others. Per-leaf offsets and tilts add parallax and irregular overlap without replacing the rolling screens. Reducing near density can expose more of the cool layers behind while keeping the distant wall dense.
+- Separate deterministic depth noise preserves existing colors, sizes, and counts when adjusting thickness. Density and depth changes use the existing cancellable, cooperative foliage rebuild, including spacing changes that affect safe layer depth.
+- Tests cover density interpolation, saved-value migration, deterministic depth variation, and layer-gap bounds. WebGPU checks verify inward and outward movement, unchanged colors/sizes/counts, per-layer density, reload persistence, and reset; frontal and oblique views were inspected.
+
+## Jungle Path — depth curves and near/far leaf sizes — Unreleased (2026-11-28)
+
+### Added / Changed
+
+- Added independent **Gap curve** choices (Gradual, Even gaps, Widen at the back, Widen near the path) and **Height curve** choices (Gradual rise, Back-loaded rise, Steep back rise, Terraces). Height now changes the tier rise while preserving the foreground and the rolling crowns' amplitude. Back-loaded curves keep intermediate walls lower so the rear foliage shows above them.
+- Added **Leaf size near** and **Leaf size far**, interpolated linearly through all seven layers. New near-size values start at 65%, far at 100%; existing tuning values are retained. Density remains an independent leaf-count control. **Reset to original look** still restores the original full-size composition.
+
+### Design & engineering decisions
+
+- The previous height multiplier scaled wall height and undulation together. Applying a curve to the rise between tiers gives control over which layers grow, while keeping both the first layer and the rolling character intact.
+- Size changes scale individual blades without moving their anchors, changing counts, or consuming different random values. Height curves and sizes use the existing cancellable foliage rebuild; gap curves move existing layers immediately. All new values persist with the current browser settings.
+- Added tests for curve endpoints, monotonic spacing, fixed foreground, rear-focused height, independent density, size interpolation, and saved-value validation. WebGPU interaction checks cover both selectors, near/far interpolation, density, reload persistence, and the original reset.
+
+## Jungle Path — live foliage controls — Unreleased (2026-11-28)
+
+### Added
+
+- Added **Jungle controls** with five sliders: distance from path, gap between layers, gap multiplier, height multiplier, and leaf density. The panel opens in the active room and toggles with **H**. Values persist in this browser; **Reset to original look** restores the approved `5df88bc` composition.
+- Distance moves both hedges and their walking boundaries outward. Gap adjusts the first separation, with the gap multiplier adding progressive outward growth. Height exaggerates successive outer crowns while preserving the front wall; density changes leaf count without stretching the leaves.
+
+### Design & engineering decisions
+
+- Preserved the approved rolling path and exact default layer spacing. Spacing edits move existing instances immediately. Height and density edits coalesce into cooperatively built replacements, keeping the previous foliage visible until the latest request is ready and disposing superseded work.
+- Captured deterministic random streams per layer from the approved arrangement, so changing outer heights cannot reshuffle the foreground or the opposite side. Mounted previews share settings, while only the active room owns the panel and shortcut. Extended the ground to cover the spacing controls' range.
+- Tested all five controls in WebGPU, including saved values after reload, exact reset, H, and panel cleanup. Added coverage for parameter bounds, default preservation, outward growth, queued rebuild cancellation, and resource replacement.
+
+## Jungle Path — spaced, perforated foliage layers — Unreleased (2026-11-28)
+
+### Changed / Removed
+
+- Replaced radial seven-finger leaf sprays and all opaque black shrub cores with individual, smooth-edged hanging leaves on seven curved foliage screens per side. Their scalloped crowns rise in uneven levels, and every screen has real geometric openings.
+- Spaced the screens 2–3.5 m apart across a 16.5 m depth, following JP's request for more separation. Offset leaf placement exposes progressively cooler emerald, teal, and blue leaves through the foreground gaps; their combined overlap closes the view through the hedge.
+- Reduced room geometry from about 2.8 million to 0.78 million triangles. Retained the winding dirt path, hedge collision, wind, sampled palette, and distance tint.
+
+### Design & engineering decisions
+
+- JP wanted the depth of overlapping perforated architectural skins, rather than marijuana-like rosettes covering black balls. The hedge now gets its opacity entirely from overlapping leaf silhouettes. Broad individual blades, visibly separated layers, and distinct depth colours make the intervening space readable through parallax.
+- A geometry ray test checks real apertures and combined coverage: in 160 sampled sightlines, the nearest screen blocks 101 while the full stack blocks all 160. Existing traversal, isolated-mount, cooperative-loading, and resource-disposal checks remain in place. WebGPU renders were checked in both travel directions without shader errors.
+
+## Jungle Path — Unreleased (2026-11-28)
+
+### Added
+
+- **`jp-jungle-path` / Jungle Path**: a winding dirt trail between 138 overlapping shrubs in three staggered tiers. Roughly 136,000 curved leaves form seven-blade sprays, with dark opaque interiors, uneven crowns, subtle wind, mossy banks, and dry leaf litter. Added between JP's Reef and Apartment rooms, with a quiet ambient music blend.
+- Directly sampled emerald, olive, teal, blue, and shadow colours from JP's supplied jungle painting. Rear tiers are cooler, and a per-view distance tint turns receding foliage blue in either travel direction. The source artwork is not shipped; sampling provenance is recorded in the room's credits.
+- A continuous hedge collider slides players along both bends, with clear, level landings at both portals. Flight is disabled for this enclosed walking room. Tests cover both travel directions, hedge containment, portal crossings, independent mounts, cooperative loading, and GPU disposal.
+
+### Design & engineering decisions
+
+- The request was for huge, nearly impenetrable abstract jungle hedges, with organic bushes and distinct levels. Real curved leaf geometry preserves silhouettes and parallax; rounded, irregular dark cores make the shrubs solid without transparent billboard overdraw. Instanced sprays and cores keep rendering to a small set of batches.
+- The dirt shader follows the same centreline as collision, shading its irregular edges per pixel. Bush cores stay outside the entire curved trail, including at bends. Setup yields inside the foliage and ground loops, animation uses one uniform, and each mount owns and disposes its resources.
+## Reef — production atmosphere preset — Unreleased (2026-11-28)
+
+### Changed
+
+- Restricted the Reef fog tuning panel and saved experimental density overrides to development. Production ships the approved 46% fog density without a tuning panel.
+
+### Design & engineering decisions
+
+- Release the approved undersea water and creature updates with the same clean production experience as Jungle Path; retain the authoring slider for local development.
+
+## Reef approved fog density — Unreleased (2026-11-28)
+
+### Changed
+
+- Set Reef's default fog density to **46%**, following JP's visual tuning. Bumped the saved-settings version so earlier experiments do not override the approved default; the slider remains available.
+
+## Reef fog controls, continuous jellyfish, and swimming creatures — Unreleased (2026-11-28)
+
+### Added / Fixed
+
+- Added an active-room **Fog density** slider (0–150%, saved locally), defaulting to 75% for a less hazy view. 100% restores the CollectivSea range. Mounted Reef instances share settings; the same fog object updates so portal shaders do not recompile on input.
+- Removed the jellyfish's hard reset from y=15 to y=2.5. They now drift continuously up and down on bounded, shared-clock paths. Corrected bell masking for the models' actual local coordinates and expanded culling bounds for shader movement.
+- Light shafts fade along both ends, across their sides, and before meeting the y=26 surface, removing their bright rectangular ceiling cutoffs.
+- Corrected the ray's forward axis to -X. Added procedural ray wing/tail strokes and turtle flipper strokes; both supplied GLBs are static meshes without animation clips or skeletons. Central bodies remain stable, with expanded culling bounds for the moving extremities.
+
+### Design & engineering decisions
+
+- Density adjusts the existing linear fog range, including its near-camera haze, rather than changing shared exposure or introducing a post-process. A near-zero fog contribution at 0% preserves the same material variants.
+- Animation runs in existing vertex shaders and uses the room's clock. No extra draw calls, rigs, model assets, or animation mixers are required. The light shafts remain inexpensive translucent planes with soft envelopes.
+
+## Portal windows inherit surrounding atmosphere — Unreleased (2026-11-28)
+
+### Fixed
+
+- Live portal windows and cached snapshots now receive the fog of the room displaying the aperture. Distant openings lose contrast and pick up the surrounding water/fog colour rather than appearing as crisp cutouts. Rooms without fog retain clear windows.
+- Both preview paths use the same material policy, including nested views and reused view slots, with no room IDs or neighbour assumptions.
+
+### Design & engineering decisions
+
+- The destination texture already contains its own atmosphere beyond the threshold; Three's scene fog now adds the source-room segment up to the aperture. This needs no extra texture samples or render pass.
+- Fade the source atmosphere out between 2 m and 0.6 m from the portal plane, before the existing direct-render switch at 0.55 m. This avoids a crossing discontinuity in rooms such as Reef whose negative fog.near would otherwise retain haze at zero distance. Portal rings and crossing geometry are unchanged.
+
+## Reef — CollectivSea water palette and caustics — Unreleased (2026-11-28)
+
+### Changed
+
+- Replaced Reef's dark blue water with CollectivSea's original `#0fa2ab` turquoise background and fog, including its -25/50 fog range. Softened the room lights and adjusted the overhead surface and shafts to the same palette.
+- Replaced the synthetic sine-wave caustics with the actual six-second light pattern from JP's CollectivSea project, projected consistently across sand, coral, and creatures through TSL.
+
+### Design & engineering decisions
+
+- The reference uses video-textured spotlight illumination rather than a standalone water-surface shader. Converted its clip to a 64-frame grayscale atlas and interpolate adjacent frames with the engine clock. This avoids autoplay policies, per-frame video uploads, and background decoder work while neighbouring rooms remain mounted.
+- The atlas is 2048×1152 and about 1.4 MiB, with half-texel insets to prevent adjacent animation frames bleeding together. Mirror tiling extends the source pattern across the canyon. No additional render pass, dynamic light, or shared-renderer setting is introduced. The lighting projection is an adaptation; the original camera, spotlight falloff, and scene layout are not reproduced.
+
+## Official room paths and final Relay floor — Unreleased (2026-11-28)
+
+### Changed / Removed
+
+- Renamed room IDs and folders to `jp-relay`, `jp-visage`, and `jp-apartment`; `jp-abyss` already matches. Updated catalog, room loading references, tour, music, metadata, tests, and current documentation. Old `?world=` bookmarks and incoming handoff destinations resolve to the new IDs; generated share links use the new paths.
+- Removed Relay's floor tuning panel, sliders, style dropdown, H shortcut, saved settings, and inspection light. The approved flat mirror finish is now fixed. Apartment retains its separate lighting controls and saved preferences.
+
+### Design & engineering decisions
+
+- Official names should agree with URLs and source folders without breaking existing links. Remote handoff origin IDs and return URLs are preserved because another deployment may still use the older catalog.
+- Flat reflections need no image distortion: restored direct blending over mirrored racks and removed ripple shaders and per-view framebuffer copies. This preserves the flat surface/reflection formula while removing copy bandwidth, temporary textures, and obsolete tuning code.
+
+## Relay flat floor selected — Unreleased (2026-11-28)
+
+### Changed
+
+- Set **Flat mirror** as Relay's default finish following JP's choice. Reset the floor settings version so saved ripple experiments no longer override it. The other styles remain available in the dropdown; house lights default off.
+
+## Relay ripple strength — Unreleased (2026-11-27)
+
+### Added
+
+- **Ripple strength** slider in Relay's floor panel: 0% is flat, 100% matches the glass/water preset, and 300% triples the distortion. It saves locally and is disabled for Flat mirror.
+
+### Design & engineering decisions
+
+- Controls the wave gradient shared by surface normals and full-image reflection distortion. Reflection brightness stays at its original full level. This replaces the briefly added reflection-brightness control following JP's clarification; any saved brightness setting is ignored while style and house lighting are preserved.
+
+## Relay reflection-image distortion — Unreleased (2026-11-27)
+
+### Fixed
+
+- The floor presets previously warped only glyph coordinates inside the mirrored LED rims; rack silhouettes stayed straight. The floor now captures the already-rendered mirrored scene and distorts that image, visibly bending cage outlines and platters as well as their orange lights.
+- Matched reflectance and roughness across all presets so switching styles no longer mostly changes brightness. Rippled glass has stationary distortion; Slow water animates it; Flat mirror samples without distortion.
+
+### Design & engineering decisions
+
+- A room-local, linear-filtered `ViewportTextureNode` performs one framebuffer copy per rendered view, with separate cached textures for portal targets. The floor writes the complete surface/reflection composite instead of alpha-blending an undistorted image behind it. Disposal tracks and releases all cached copies. This costs copy bandwidth and texture memory, but avoids re-rendering the scene.
+- Screen-space distortion can draw nearby foreground pixels into object boundaries, and fades near screen edges. This remains an approximation, but now affects the reflection geometry visibly rather than only its display patterns.
+- Compared all three styles in the running WebGPU browser: mirror outlines remain straight, glass outlines ripple, and water distortion changes over time. No browser console errors were reported during those checks. Production build and all 21 room tests pass.
+
+## Relay reflective floor styles — Unreleased (2026-11-27)
+
+### Changed / Removed
+
+- Replaced localized bubble/blob normals and all floor sliders with a **Floor style** dropdown: **Rippled glass**, **Slow water**, and **Flat mirror**. Glass uses stationary continuous ripples; water uses three slowly moving waves driven by the shared room clock; mirror has zero distortion.
+- Increased the reflective contribution and lowered glossy-surface roughness across the presets. Floor shading and reflected LEDs use the same analytic wave gradients, while the matte walkway remains flat.
+- House lights is now an inspection checkbox. Settings use a new storage version, intentionally ignoring the retired bubble presets and their strong lighting values.
+
+### Design & engineering decisions
+
+- The former isolated domes looked like raised droplets at glancing angles. Continuous low-amplitude waves provide glass/water character without those bumps. Presets replace the many tuning parameters and switch via uniforms, with no extra draw calls or render targets. Reflection transport is still mirrored room geometry with approximate LED-coordinate distortion, not full-scene rippled reflection sampling.
+
+## Denser irregular Relay bubbles — Unreleased (2026-11-27)
+
+### Added / Changed
+
+- Expanded **Bubble density** from 0–1 to 0–8 and layered three offset fields of compact domes. Above 1, cell spacing decreases; larger blobs overlap across layers without visible cell-edge discontinuities.
+- Added **Blobby shapes**: randomized ellipse orientation, elongation and lobed contours, with an analytic surface gradient shared by floor shading and mirrored LEDs.
+- Added **Reflection bend** (0–8), increasing both distortion gain and the previous fixed 2.5-LED cap, up to 20 LEDs. **Show orange ripples** applies a dense, stronger preset and dims house lighting to preserve the orange contrast.
+
+### Design & engineering decisions
+
+- The old bubbles were sparse circles and reflection distortion was tightly capped, making slider changes hard to read. The new controls expose those limitations directly. This increases shader arithmetic but adds no draw calls, geometry, textures, or render passes. Reflections still warp the existing mirrored LED surfaces rather than sampling additional scene geometry.
+
+## Relay house lights for floor tuning — Unreleased (2026-11-27)
+
+### Added
+
+- **House lights** slider at the top of Relay's floor controls. Raises ambient fill and a low-angle white directional light to make the black surface and its bump highlights easier to inspect. Zero restores the original lighting; the setting persists locally and applies to mounted previews.
+
+### Design & engineering decisions
+
+- One unshadowed inspection light stays in the scene at zero intensity when off, so dragging changes light values without rebuilding materials, adding shadow maps, or changing shared renderer exposure. Floor uniforms remain separate from the lighting setting. The matte walkway intentionally has no irregularity; inspect the glossy sides.
+
+## Official room names and Relay floor controls — Unreleased (2026-11-27)
+
+### Added / Changed
+
+- Official display names are now **Relay**, **Abyss**, **Visage**, and **Apartment**. Updated the catalog, current documentation, room/control headings and tour name assertion; archived Visage variants retain their distinguishing suffixes. Stable IDs, folder names and existing links remain compatible. Older changelog/research entries retain their historical names.
+- Relay's active-room **Relay floor** button / **H** opens five sliders: overall irregularity, bubble height (mm), bubble width, bubble coverage, and broad ripple strength. Settings persist in the visitor's browser, update mounted previews and reset to the original subtle surface. Apartment's panel now says **Apartment lighting**.
+
+### Design & engineering decisions
+
+- Per-mount uniforms drive both floor shading and mirrored LED distortion, with no material rebuilds or geometry changes while dragging. Zero overall irregularity produces a flat normal; the matte walkway and physical collision remain flat. Bubble width is bounded so domes stay inside their noise cells. Reflection distortion retains the existing 2.5-pixel cap.
+
+## Obsidian Relay white solo chases — Unreleased (2026-11-27)
+
+### Added
+
+- Occasional solo effects on one inner-rank rack at a time: a six-second burst of scattered white slashed-zero flashes, alternating with a fast white zero that visits all 32 display positions around each platter before moving down to the next. Each lap takes 0.8 seconds; the descent starts at the top and has exactly one lit glyph across the stack.
+- `specials.ts` exposes timings and a deterministic event sampler. Every 26-second slot selects one nearby rack and starts after a 4–8-second delay. Other racks continue their orange sequences. Cage glow, haze and floor reflections follow the white tint.
+- Tests verify all module positions and platter ordering, single-glyph descent, deterministic independent flashes, real-layout selection and quiet gaps.
+
+### Design & engineering decisions
+
+- A single shared solo scheduler prevents unrelated towers from flashing white simultaneously. The underlying orange cue clocks continue, so the chosen stack resumes its current program after the override. One tint attribute and CPU sampling reuse existing meshes and materials; no added draw calls, lights, render targets or post-processing.
+
+## Night Loft lamp placement and glowing shades — Unreleased (2026-11-27)
+
+### Fixed / Changed
+
+- Replaced the bedroom's floating light over the middle of the bed with two half-strength lights located inside the bedside lamps. Living-room and reading-nook lights now follow the model's bulb position too, including its grounding and scale.
+- Added warm shade-only emission to the lamp model; the metal stems and bases stay non-emissive. The Lamp light slider controls both emission and illumination. This adds one unshadowed point light overall (six total), no bloom passes or shadow maps.
+- Adopted JP's visible tuning values as defaults: city 0.02, HDRI lighting 0.06, lamps 1.01. Ambient fill remains 0.15 because its value was obscured in the screenshot; existing browser-saved choices remain intact.
+
+### Design & engineering decisions
+
+- The bed's central hotspot came from a light at Z = −22 with no fixture. Bulb markers in the lamp model now determine light placement, while a local-space shade mask makes the fixture visibly luminous without turning the whole textured model emissive. The two bedroom lights split the former intensity instead of doubling it.
+
+## Night Loft lighting controls — Unreleased (2026-11-27)
+
+### Added / Changed
+
+- **Room-local lighting controls (`worlds/jp-loft/lighting.ts`, `index.ts`):** an active-room “Loft lighting” button (or H) opens independent sliders for the visible HDR city, HDRI surface lighting/reflections, hemisphere fill, and the existing five warm point lights. Settings persist on the visitor's browser and update mounted Loft previews too; controls and subscriptions clean up on leaving/disposal.
+- **Darker night defaults:** city multiplier 1.7 → 0.12, environment intensity 0.45 → 0.12, ambient fill 0.55 → 0.15. Lamp strengths stay unchanged by default. Reset restores these night settings.
+
+### Design & engineering decisions
+
+- The city and ambient lighting were washing out the interior. Separate controls let the skyline stay readable while retaining contrast around lamps. This changes room-local material/light values only, with no shared renderer exposure changes, new lights, shadow maps, or post-processing passes. Lamp shade emission and halos remain a proposed follow-up, not part of this change.
+
+## Obsidian Relay room — Unreleased (2026-11-27)
+
+### Added
+
+- **`jp-obsidian-relay` (`worlds/jp-obsidian-relay/`, `registry.json`)**: a new room of JP's. A mirror-black floor runs either side of a matte walkway of 4 ft plates, and 169 square rack cages stand off in the dark. The racks are 4 ft square and 10.8–18.8 ft tall, holding 4 in platters with 12 in gaps. Each platter's rim is a ring of 32 orange 8 × 8 LED modules. A slashed zero chases round the bottom platter, the platters above join one beat apart a glyph behind, then tails of fading echoes grow up the tower. Each tower starts at its own deterministic time. You slide along the racks and can fly up and land on their lids. It sits between `jp-loft` and `jp-abyss` in the loop, so only JP's rooms get new neighbours (the Abyss → Visages → Palace order the tour test pins stays put).
+- **Soundtrack vibe (`packages/core/src/audio/musicMix.ts`)**: one `ROOM_VIBES` line for the room, a dark `abyss-bed` under the `soft-beat` its chases are timed to. `musicMix.test.ts` requires a vibe for every room in rotation.
+- **A lighting-console cue scheduler (`cues.ts`, `programs.ts`)**: programs are looping cue lists. Each cue fades attributes (dimmer, tail, falloff, phase, heads, glyph, spacing) with an easing and a per-platter delay fan from the top or bottom of the tower. Three named programs (`relay` as the default, plus `twist` and `weave`) are timed in beats of the soundtrack's 88 BPM. The schema and an example are in the room's `README.md`.
+- **Tests (`relay.test.ts`)**: cover bottom-up activation one beat apart, the one-glyph lag at equal speed, tail growth order, seamless loop wraparound for every program at both tower heights, program validation, the layout's clearances and sizes, collision and lid landing, and a mount smoke test that checks disposal.
+- **Cue authoring guards:** reject non-finite timings, negative rest jitter, and empty zero-duration loops before they can produce invalid display coordinates. Compare stored Float32 style values at the same precision so constant echo falloff does not trigger redundant GPU uploads.
+
+### Design & engineering decisions
+
+- **Pure time sampling:** every platter's state is a function of the engine's shared clock and the rack's integer seed: no timers, no `Math.random`, no `Date.now`. Previews, snapshots and the active view always agree. Glyph position is `speed × time`, not a cue attribute, so it never jumps when a cue fires or a loop wraps. `compileProgram` rejects any program whose fades would still be running when its loop wraps, and a cue only takes effect after its GO. Together these mean each loop ends exactly where the next one starts.
+- **Shader-drawn LEDs, CPU-sampled cues:** 1,727 platters are drawn with one instanced draw for the rims and one for their faces (plus the mirrored copies). The CPU samples every platter into instanced attributes (about 0.25 ms a frame); `aStyle` and cage glow upload only when they change. The shader reads glyph bits from an 8 × 32 atlas. Where LEDs shrink below a pixel it switches to analytic coverage, so distant towers don't shimmer (the canvas has no MSAA).
+- **Reflections without render targets:** the floor reflects a mirrored copy of the racks drawn under it. The floor is a translucent layer blended as `colour + behind × Fresnel`, and fogged by hand. Vinyl blisters exist only as surface normals; reflected LEDs are nudged by twice the floor slope. Players, portals and engine objects don't appear in the reflection (documented in the README).
+
+## Relocate All Keeper NPCs to Eric's Rooms — Unreleased (2026-11-27)
+
+### Changed
+
+- **Multi-NPC room support & Eric-only Keeper placement (`packages/core/src/npc/dialogueData.ts`, `placements.ts`, `npcManager.ts`, `packages/core/src/__tests__/npcDialogue.test.ts`, `npcRuntime.test.ts`)**:
+  - Removed all Keepers from non-Eric rooms (JP's, Doug's, and Charles's/`simplesessions` worlds now mount zero Keepers so contributors' rooms stay untouched).
+  - Relocated all 14 Keepers across Eric's four rooms, spread across verified walkable spots (>= 11 m apart, clear of portals, water, and colliders):
+    - **Palace Lagoon** (`eric-palace-lagoon`, 4): Soraya (Alhambra star plaza), Keola (rotunda north arch), Nori (lagoon cove bridge crest), Solenne (golden wildflower meadow).
+    - **Bioluminescent Redwood Grove** (`eric-biolum-grove`, 4): Myrrow, Fen, Cairn, Vesper staggered down the illuminated forest trail.
+    - **Sun Observatory** (`eric-sun-observatory`, 4): Halcyon & Ermelin on opposite rims of the central armillary plaza, Juno & Dex on the south and north marble bridge approaches.
+    - **Starlight Dance Pavilion** (`eric-starlight-pavilion`, 2): Dre & Lulu bracketing the south and north lantern promenades while Soraya, Dex & Ermelin perform live on the central dance stage (zero duplicates).
+  - Added `NPC_SPECS_BY_WORLD`, `getNpcsForWorld(worldId)`, `NPC_PLACEMENTS_BY_ID`, and multi-actor mounting in `NpcManager.mountForRoom` with one-at-a-time ambient bark gating so NPCs sharing a room never talk over each other.
+  - Updated Seam Clue Journal links automatically via each Keeper's updated `worldId`, and added test coverage verifying Eric-only ownership, multi-NPC mounting, spacing, and portal clearance.
+
+## Speech Bubble Framing & Clipping Fix — Unreleased (2026-11-27)
+
+### Fixed
+
+- **3D speech bubbles getting cut off at top of screen & inside thought/shout canvases (`packages/core/src/chat/speechBubble3D.ts`, `speechBubbleCanvas.ts`, `packages/core/src/npc/npcRig.ts`, `packages/core/src/engine/AvatarController.ts`, `app/styles.css`)**:
+  - Scaled 3D speech bubble sprites from an oversized `3.45 m` down to a crisp, human-proportioned `2.0 m` wide (`1.55 m` voice, `1.35 m` typing), tightened NPC & remote player nameplates (`1.32 m` / `1.45 m`) and bubble `baseHeight`, and gently softened the NPC nameplate while a bubble is active — lowering a 4-line bubble's top edge by over `1.1 m` so close-up NPC conversations stay cleanly inside the viewport below the top HUD.
+  - Added automatic font-size fitting and generous outer margins (`52–56 px` for `thought` clouds and `shout` bursts) in `renderSpeechBubbleToCanvas` so 3–4 line bubbles always stay strictly inside `fixedHeight` (`864×448`) without clipping cloud puffs/spikes or mutating WebGPU `CanvasTexture` dimensions after upload.
+  - Tightened the desktop lower-third `.dialogue-panel` with `max-height: calc(100dvh - 80px); overflow-y: auto;` so all dialogue choices remain visible on shorter widescreen viewports.
+  - Added regression coverage in `packages/core/src/__tests__/speechBubbles.test.ts`.
+
+## Zero-Hitch FPS to Character Switching — Unreleased (2026-11-27)
+
+### Fixed
+
+- **Eliminated FPS → 3rd-person / character switch hitch (`packages/core/src/engine/PortalPreviews.ts`, `packages/core/src/engine/WorldEngine.ts`, `packages/core/src/engine/AvatarController.ts`, `app/characterSelect.ts`, `app/main.ts`)**:
+  - Added `PortalPreviews.compileObject(object, targetScene, useSceneTarget)` to asynchronously pre-compile the hidden local avatar rig against the active room's lighting, fog, and render-target format (`HalfFloatType` scene target or direct swapchain on `mobile-lite`) while restoring `visible`, `frustumCulled`, and the active render target synchronously before awaiting so FPS frames never flash the character.
+  - Pre-compiles the equipped character behind the startup loading gate (`warmUpPortals`), whenever entering a new room in FPS (`installRoom`), and when switching characters — preventing Three.js WebGPU from stalling for 100–400ms on the first frame `localRig.group.visible` flips to `true`.
+  - Added `WorldEngine.prewarmCharacter`, `equipCharacter`, and `clearPrewarmedCharacter` wired to `CharacterSelectScreen.onPreview` so browsing a character in Character Select pre-builds and GPU-compiles its rig on `WorldEngine.renderer`, then adopts that exact rig directly on equip with zero rebuild or compile stall.
+  - Deferred `transitRig` rebuilding off the character-equip click frame (with lazy sync before portal transit) so equipping a character never builds two identical rigs synchronously.
+  - Made the FPS → 3rd-person camera pullback frame-rate independent (`1 - Math.exp(-12 * dt)`) and smoothly blended the look target from FPS aim to 3rd-person chase aim so switching out of FPS glides smoothly without an aim snap.
+  - Added unit tests in `packages/core/src/__tests__/avatarSwitchPrewarm.test.ts`.
+
+### Design & engineering decisions
+
+- **Synchronous projection + restore around `WebGPURenderer.compileAsync(object, camera, targetScene)`:** In Three.js r181+ WebGPU, `compileAsync` synchronously projects `object` with `targetScene`'s lights before its first `await`. Temporarily setting `visible = true` only across that synchronous call lets us pre-compile hidden FPS avatars without a 1-frame pop or a separate staging scene, while serializing through `PortalPreviews`'s existing `compiling` lock prevents overlapping `compileAsync` races.
+
+## Refractive liquid-glass snowglobes in the Meta View — Unreleased (2026-11-27)
+
+### Changed
+
+- **Snowglobe glass (`packages/core/src/meta/cosmicShaders.ts`, `CosmicMetaView.ts`)**:
+  - The glass now refracts its interior: each pixel traces the refracted ray into the sphere, projects the point halfway to the far wall back onto the screen and samples the frame there, so the diorama and flurry magnify like a water-filled ball and compress toward the rim.
+  - Chromatic aberration: the refraction is taken at 6 wavelengths (3 on phones) with a per-pixel jitter, giving smooth rainbow fringes on snowflakes and edges. Dispersion widens on hover and when the globe is shaken.
+  - Fresnel-mixed reflections of a studio environment (mullioned window softbox, tall strip light, warm floor bounce, nebula band and star glints), thin-film iridescence that drifts across the surface, a dark total-internal-reflection edge with a bright accent rim, a tight key specular and a light sweep on hover.
+  - An additive inner back wall drawn before the front glass, so its highlights get lensed by the front surface (the double highlight of real glass).
+  - Shaking a globe (`Space`) sloshes the liquid lens.
+
+### Design & engineering decisions
+
+- **One linear-filtered framebuffer copy shared by all globes:** a single module-level `viewportTexture` node is sampled with `.sample(uv)` from every glass material. three keys the copy on the texture, so 16 globes cost one copy per frame, and linear filtering keeps the magnified interior smooth (`viewportSharedTexture` is nearest-filtered). The frame target is half-float linear (ACES runs in the output pass), so the copy needs no colour conversion.
+- **Opaque output, depth write on:** what is behind the glass arrives through the refraction, so the glass writes alpha 1 and depth. Without depth write, the labels of globes further back (drawn later) painted over the lens unrefracted.
+- **Tradeoff:** where two globes overlap on screen, the front one refracts the back one without its glass (the copy is taken before the first glass draws). That's rare in the layout and not worth a copy per globe.
+
+## Cosmic Snowglobe Meta View & Celestial Constellations — Unreleased (2026-11-27)
+
+### Added
+
+- **Cosmic Snowglobe Meta View (`packages/core/src/meta/constellations.ts`, `cosmicShaders.ts`, `snowglobeDioramas.ts`, `CosmicMetaView.ts`, `app/metaViewUi.ts`)**:
+  - Added a full-screen WebGPU + TSL **Cosmic Meta View** accessible from everywhere: a dedicated always-visible **`✦ Meta View`** button pinned next to the top-left world badge (never scrolled off-screen on narrow viewports), the **`O`** global hotkey (works even during pointer-lock, modals, or dialogue), a **`✦ Cosmic Meta View`** button on the opening loading gate, a **`✦ Meta`** quick pill in mobile touch controls, a top banner inside the Rooms (`M`) modal, and `/?view=meta`.
+  - Crafted bespoke animated miniature 3D dioramas inside every world's snowglobe (`jp-world`, `jp-garden`, `fishpond`, `jp-reef`, `jp-loft`, `jp-abyss`, `jp-visages-synthesis`, `eric-palace-lagoon`, `laser-lab`, `alpine-sled`, `eric-biolum-grove`, `eric-sun-observatory`, `honey-hood`, `doug-cassette-station`, `eric-starlight-pavilion`, plus a dynamic accent-matched fallback diorama for community rooms like `frostfire-hollow`).
+  - Built a TSL crystal glass dome shader (Fresnel rim glow, curved specular reflections, prismatic iridescence), lathe-turned obsidian & brass pedestals pulsing at 88 BPM, biome-themed swirling snow/bubble/spore/stardust flurries with interactive **Shake (`Space`)** vortex physics, golden orbital astrolabe halo marking your current room, and live multiplayer explorer firefly orbs circling rooms where friends are active.
+  - Built a deep TSL cosmic sky dome (Milky Way nebula band, drifting translucent 3D nebula clouds, 2,200+ twinkling 3D parallax stars, periodic shooting stars) crowned by **12 interactive constellations** with starburst nodes, glowing star-to-star beams, and toggleable Uranometria-style celestial atlas art spanning **Creatures** (*The Great Buffalo*, *The Star Whale*, *The Lunar Moth*), **Aliens** (*The Star Visitor*, *The Star Saucer*), **Plants** (*The Cosmic Monstera*, *The Lotus of Worlds*, *The World Tree*), and **Concepts** (*The Seam Loop*, *The Luminous Idea*, *The Hourglass of Time*, *The Golden Spiral*).
+  - Added smooth orbit/pitch/pinch-zoom controls, click-to-inspect World & Constellation inspector cards, double-click / CTA dive-into-snowglobe world entry, a filterable bottom Celestial Sky-Guide dock, and a dedicated `'__cosmic-meta__'` soundtrack shimmer vibe in `packages/core/src/audio/musicMix.ts`.
+- **Shared overlay scene rendering in `WorldEngine` (`packages/core/src/engine/WorldEngine.ts`)**:
+  - Added `engine.setOverlayView(...)` so full-screen 3D meta views render directly on Portalverse's shared `WebGPURenderer` with zero extra GPU context overhead while keeping the active room mounted in memory for instant return.
+- **Automated test coverage (`packages/core/src/__tests__/cosmicMetaView.test.ts`)** covering all 12 constellations, orthonormal spherical projection, non-overlapping snowglobe layout math, bespoke & fallback diorama build/update/dispose across the full catalog, and headless `CosmicMetaView` focus/presence/shake/dive lifecycle.
+
+### Removed
+
+- **Eric's placeholder room (`worlds/eric-world/`, `registry.json`, `packages/core/src/npc/dialogueData.ts`, `placements.ts`, `musicMix.ts`)**:
+  - Removed the original placeholder studio room `eric-world` ("Eric's Room") now that Eric's finished worlds are in the loop, promoted `jp-reef` ("Coral Reef Walk", first active room in rotation) to `defaultWorldId`, removed `KESTREL` from the active Keeper roster (re-linking Soraya's cross-world callback cleanly to Halcyon's Observatory clue so all 8 bubble presets and the full dialogue web remain intact), and updated affected catalog/server tests.
+
+### Design & engineering decisions
+
+- **Shared `WebGPURenderer` overlay pass instead of a second canvas/context:** Rendering `CosmicMetaView` directly on `WorldEngine`'s existing `WebGPURenderer` avoids creating a second WebGPU device (preventing mobile memory pressure and context loss), inherits automatic viewport/DPR syncing, and leaves the current room alive in memory so returning to the same room is instantaneous.
+- **Instanced volumetric starlight beams & starburst sprites instead of 1px WebGPU `LineSegments`/`Points`:** Because WebGPU locks `PointList` and `LineList` primitives to 1 physical pixel regardless of DPI, drawing constellation edges as oriented additive instanced cylinders and stars as multi-point starburst sprites keeps constellations luminous and crisp on 2× Retina and 4K displays alike.
+- **Bespoke lightweight procedural 3D dioramas + automatic fallback:** Building every room's miniature world out of shared low-poly primitives keeps draw calls and memory minimal across all globes while automatically welcoming any future community world added to `registry.json`.
+
+## Mobile portrait viewport fix, Character Select mobile layout & Velveteen Moonbite — Unreleased (2026-11-27)
+
+### Added
+
+- **New playable character — Velveteen Moonbite (`packages/core/src/characters/moonMoth.ts`, `packages/core/src/characters/index.ts`, `packages/core/src/characters/types.ts`)**:
+  - Built a procedural Three.js WebGPU + TSL velvet luna moth rig (`moon-moth`) with feathery instanced plume antennae, a floating emissive crescent-moon tiara (88 BPM beat pulse + boost flare), a cream-lilac fur-stole ruff, six articulated limbs (expressive upper opera arms + dainty middle hands that periodically dab her chin with a scalloped lace napkin), fluffy violet pantaloon legs grounded at `Y = 0`, and four scalloped TSL-shaded luna wings with crescent-SDF eyespots, iridescent scale-dust glitter, and articulated 4-segment swallowtail hindwing trains that fold into an opera cape on foot and sweep into a figure-eight hover & moondust-trail Moonbite Dash in flight.
+- **Whimsical, subtly interconnected character backstories (`packages/core/src/characters/index.ts`, `app/characterSelect.ts`)**:
+  - Expanded **Barnaby Buzz**, **Zephyr**, and **Velveteen Moonbite** with full whimsical backstories (collaborated with Claude Opus 5.5) containing quiet, mystery-movie-opening cross-references woven unobtrusively across the three bios.
+- **Viewport sizing unit tests (`packages/core/src/engine/viewportSize.ts`, `packages/core/src/__tests__/viewportSize.test.ts`, `packages/core/src/__tests__/characters.test.ts`)**:
+  - Added regression coverage for zero-height/zero-width mobile container startup, `visualViewport` keyboard resilience, camera aspect drift detection, and `moon-moth` rig grounding/animation/switching.
+
+### Fixed
+
+- **Mobile portrait stretched / collapsed 3D view (`packages/core/src/engine/WorldEngine.ts`, `packages/core/src/engine/viewportSize.ts`, `index.html`, `app/main.ts`)**:
+  - Fixed a race condition on phones (especially iOS in-app browsers in vertical mode) where `new WorldEngine(viewport, ...)` initialized `PerspectiveCamera.aspect` from `Math.max(1, container.clientWidth) / Math.max(1, container.clientHeight)` without falling back to `window.innerWidth`/`innerHeight` — so when `#viewport` had `clientHeight === 0` before stylesheet layout settled, `camera.aspect` stuck at `~390` (crushing the room into a narrow vertical strip) while `renderer.setSize` used full portrait dimensions and `window.resize` never fired.
+  - Added critical inline `#viewport` sizing in `index.html`, `renderer.setSize(w, h, false)` so CSS keeps the canvas flush, `ResizeObserver` + `visualViewport` + `orientationchange` + `pageshow` + `visibilitychange` + startup self-healing sync in `WorldEngine`, explicit `camera.aspect` sync in `setPerformanceProfile()`, and a `setRenderTarget(null)` guard on the `mobile-lite` direct render path.
+- **iPhone vertical Character Select & Speech Bubble Studio modal overlap (`app/styles.css`, `app/characterSelect.ts`, `index.html`)**:
+  - Fixed flex-shrink overflow where `.character-select-layout` and `.bubble-studio-layout` had `min-height: 0` without `overflow-y: auto`, causing character cards and detail boxes to spill behind and overlap the modal footer buttons on vertical iPhone screens.
+  - Made both modals clean 3-band flex layouts (pinned header, single smooth touch-scrolling body, pinned footer with safe-area insets), improved mobile 3D turntable camera framing so tall heads/antennae don't clip, hid desktop-only `<kbd>V</kbd>` hints on touch devices, and prevented narrow-screen mobile HUD pill collisions.
+
+### Design & engineering decisions
+
+- **Container-first sizing with per-axis fallback instead of raw `visualViewport`:** Using `#viewport`'s positive dimensions first (falling back per-axis to `window` and `visualViewport` only when `<= 0`) fixes pre-layout mobile portrait distortion without letting the iOS/Android software keyboard squash the full-screen 3D scene when typing in chat.
+- **Three-band modal scroll on mobile portrait:** Removing nested `max-height` scroll boxes inside `.character-roster` on narrow viewports eliminates double-scroll friction on iOS touchscreens while keeping the action footer pinned and cleanly separated from character cards and backstories.
+
+## Starlight Dance Pavilion (`eric-starlight-pavilion`) — Unreleased (2026-11-27)
+
+### Added
+
+- **New interactive dance & spellcraft room `eric-starlight-pavilion` (`worlds/eric-starlight-pavilion/`, `registry.json`, `packages/core/src/audio/musicMix.ts`)**:
+  - **Live 3-Keeper Dancing Trio (`dancers.ts`)**: Mounts **Soraya Benali**, **Dex Arclight**, and **Ermelin** dancing together in synchronized 88 BPM choreography (full humanoid + bespoke bone animation for cloaks, tails, ears, lantern, and baton, plus `@ericrius1/cast` expressions & 3D speech bubbles).
+  - **Seamless Dancer Takeover for Phone & Desktop (`controlsUi.ts`, `app/main.ts`)**: Click/tap any of the three dancers in 3D or on the stage HUD (or press `1`/`2`/`3`) to take over dancing them while the other two dynamically orbit as your backup crew. Supports **phone multi-touch drag-to-steer, directional swipes (`←/→` Spin, `↑` Leap, `↓` Bass Drop, circular swirl Tornado Twirl, two-finger camera orbit)** alongside **mouse/trackpad swipes, scroll gestures, `WASD`, and beat-synced `Space`**. Press `Esc` or tap **Walk Free** anytime to return to free exploration.
+  - **6 Unique Character Powers / Spells (`spells.ts`, `audio.ts`)**:
+    - **Soraya**: *Zellige Starburst* (8 spinning gold-teal star blades ringing totems & orbs) & *Aurora Canopy* (overhead aurora ribbons granting zero-G levitation to all 3 dancers).
+    - **Dex**: *Prism Laser Nova* (360° rainbow concert laser fan supercharging disco orbs) & *Holo-Clone Rush* (3 translucent neon holographic dance clones).
+    - **Ermelin**: *Blizzard Ribbon Twirl* (60 swirling snowflakes & frost-crystal floor shader) & *Lantern Comet Ring* (5 homing golden lantern comets auto-ringing all Chime Totems).
+  - **4 Sculpted Blender Hero Stage Props (`worlds/eric-starlight-pavilion/assets/`, `tools/starlight_pavilion/build_stage_assets.py`)**: Uncompressed AA Art-Deco celestial GLBs (`2.18 MiB` combined) — `dance_gazebo.glb` (open octagonal pavilion with spinning `ChandelierCore`), `dj_gramophone.glb` (Celestial Turntable with spinning star-chart vinyl `TurntablePlatter` & 7 live-pulsing 88 BPM EQ bars `Starlight_Eq0`–`Starlight_Eq6`), `chime_totem.glb` (3 Harmonic Crystal Chime Totems that trigger **Starlight Overdrive** when all 3 resonate), and `star_fountain.glb` (2 walkable Zero-G Star Geyser Launch Pads), plus 12 musical G♯ minor floor tiles, 4 hovering mirror-prism disco orbs, and 8 rim sparkler cannons.
+  - **Tests (`worlds/eric-starlight-pavilion/starlightPavilion.test.ts`, `packages/core/src/__tests__/npcDialogue.test.ts`)**: Verifies trio choreography, takeover movement & spells, unobstructed `X = 0` promenade corridor, Starlight Overdrive trigger, and uncompressed GLB node integrity.
+
+### Design & engineering decisions
+
+- **Non-invasive room input capture (`portalverse:room-capture`):** Instead of coupling dance logic into `WorldEngine` or `AvatarController`, entering Dance Takeover dispatches a lightweight custom event that cleanly locks Explorer movement and hides the mobile walking joystick while keeping chat, voice, music, and modals responsive, and automatically restores control on `Esc` or room exit.
+- **Reusing `public/assets/npcs/` rigged models + compact 2.18 MiB stage GLBs:** Loading Soraya, Dex, and Ermelin from shared `/assets/npcs/<id>/model.glb` avoids duplicating character meshes while keeping `worlds/eric-starlight-pavilion/` at ~2.2 MiB (well inside the 12 MiB room budget).
+
+## Keepers of the Loop: AA-rigged NPCs, KOTOR/Zelda branching dialogue & Seam Clue Journal — Unreleased (2026-11-27)
+
+### Added
+
+- **Story bible & branching dialogue graph (`docs/npc-bible.md`, `packages/core/src/npc/types.ts`, `packages/core/src/npc/dialogueData.ts`, `packages/core/src/npc/index.ts`)**:
+  - Created 14 active Keepers across the portal promenade loop (with Vesper also shared across the 3 archived Visages comparison rooms) bound together by a subtle higher-dimensional mythos (**"The Seam & The G♯ Loom"**) tied to Portalverse's real 88 BPM G♯ minor soundtrack.
+  - Each Keeper has a 7–8 node KOTOR/Zelda-style branching dialogue tree, `@ericrius1/cast` facial expressions, body gestures, 3 ambient approach barks, a bespoke custom `SpeechBubbleStyle` (spanning all 8 speech bubble presets), a discoverable journal clue, and a cross-world callback choice unlocked by clues found in other rooms.
+- **Blender-modeled, rigged, PBR-textured GLB characters & 512×512 stylized portraits (`public/assets/npcs/<id>/{model.glb,portrait.webp}`, `tools/npcs/`)**:
+  - Built a reusable Blender 4.5+ modeling/rigging/turnaround-sheet kit (`tools/npcs/blender_kit.py`), three modular build scripts (`tools/npcs/build_batch_a.py`, `build_batch_b.py`, `build_batch_c.py`), and a Pillow/NumPy PBR texture & GLB/portrait verification pipeline (`tools/npcs/process_textures.py`).
+  - Exported all rigged Keepers as strictly uncompressed single-skin GLBs (`0.83–1.95 MiB`, zero Draco/meshopt/KTX2, feet grounded at `Y = 0`, facing `+Z`) alongside cohesive painterly 512×512 WebP dialogue portraits.
+- **Core NPC runtime & `@ericrius1/cast` facial animation (`packages/core/src/npc/npcRig.ts`, `npcManager.ts`, `npcMemory.ts`, `placements.ts`, `packages/core/src/engine/WorldEngine.ts`)**:
+  - Installed `@ericrius1/cast` (`0.7.6`) and integrated `Face` + `lineOf` into `NpcActor` for real-time phoneme lip-sync (`Jaw`), blinks/saccades/gaze tracking (`Head`, `Neck`, `EyeL`, `EyeR` with orientation-aware vertical blinking), 7 animated gestures, secondary bone physics (`Cloak`, `Tail1/2`, `EarL/R`, `Hat`, `Halo`, `Lantern`, `WingL/R`, `Tentacle1–4`), 88 BPM emissive pulsing, and floating 3D speech bubbles (`AvatarSpeechBubble`).
+  - Wired `NpcManager` into `WorldEngine` to mount and live-ground each room's Keeper onto `terrainHeight` / `platforms` without modifying contributor `worlds/*` folders, handle proximity prompts (`R`, or `E` when no portal is closer) & ambient barks, and dispose cleanly on room switches.
+- **KOTOR/Zelda Dialogue Panel & Seam Clue Journal UI (`app/dialogueUi.ts`, `index.html`, `app/main.ts`, `app/styles.css`)**:
+  - Built a lower-third RPG dialogue overlay dynamically themed to each Keeper's custom `SpeechBubbleStyle` (preset, fill/accent/text colors, font, aura effect, flair badge) with live expression mood pills, typewriter reveal (`Space`/click to skip), `1–4` keyboard response hotkeys, highlighted cross-world thread choices (`✦ Thread from <Keeper>`), and a one-click **"Wear Bubble"** button to equip any Keeper's speech bubble for WebRTC player chat.
+  - Added `NpcJournalStore` (`localStorage`-persisted) and the **Seam Journal** modal (`J` hotkey + top-bar counter) tracking discovered threads across the loop, quick room teleports, and the hidden final journal page (**"The Shuttle"**) unlocked once all clues are found.
+- **Automated test coverage (`packages/core/src/__tests__/npcDialogue.test.ts`, `packages/core/src/__tests__/npcRuntime.test.ts`)** — validates all dialogue node links, reachability, clue web invariants, bubble presets, safe room placements, `NpcJournalStore` progression, headless `@ericrius1/cast` lip-sync/actor lifecycle, and on-disk portrait + uncompressed rigged GLB integrity.
+
+### Design & engineering decisions
+
+- **Central engine mounting + `public/assets/npcs/` lazy assets instead of editing `worlds/*`:** Mounting Keepers via `NpcManager` inside `WorldEngine` and serving GLBs/portraits lazily from `public/assets/npcs/<id>/` populates worlds automatically while respecting contributor room ownership and keeping every room well inside the 12 MiB per-room bundle budget.
+- **Closed cross-world clue web ("the walker is the thread"):** Every Keeper holds one subtle sensory anomaly in their own trade and unlocks a unique callback when the player brings a clue from elsewhere in the loop, rewarding multi-lap exploration without breaking any room's standalone vibe (and keeping Uncle Keola's fishpond dialogue grounded in real loko iʻa stewardship with zero invented mythology).
+- **Orientation-aware bone blinking & pure-data dialogue tests:** Inspecting each rig's `EyeL`/`EyeR` rest world quaternion on load guarantees vertical blinking across rigs regardless of Blender bone tail orientation, while keeping `dialogueData.ts` DOM/engine-free lets Vitest verify the entire branching narrative headlessly.
+
+## WebRTC text & spatial voice chat + customizable 3D speech bubbles — Unreleased (2026-11-27)
+
+### Added
+
+- **WebRTC P2P full-mesh text & spatial voice chat (`packages/core/src/net/webrtcMesh.ts`, `packages/core/src/net/multiplayerClient.ts`, `packages/server/src/protocol.ts`, `packages/server/src/roomManager.ts`, `packages/server/src/index.ts`)**:
+  - Added W3C Perfect Negotiation WebRTC signaling (`rtc_signal` offer/answer/ICE) scoped per room over the existing `/ws` multiplayer socket, plus `/api/rtc-config` (serving public STUN servers with optional `ICE_SERVERS_JSON` override for TURN deployments).
+  - Established reliable peer-to-peer `RTCDataChannel`s (`"portalverse-chat"`) for instant room text chat, typing indicators, live voice status, and speech bubble style updates, with a deduplicated targeted WebSocket fallback (`chat_message`) whenever a peer's DataChannel is still negotiating or behind a strict NAT.
+  - Added opt-in WebRTC microphone voice chat with a dedicated Web Audio graph (`PannerNode` HRTF 3D spatialization + distance attenuation, toggleable to room-wide stereo), live `AnalyserNode` voice activity detection, Open Mic or Push-to-Talk (`B`), Mute, Deafen, microphone device picker, and per-player mute controls in the Explorers roster.
+- **Customizable 3D & HUD speech bubbles (`packages/core/src/chat/bubbleStyles.ts`, `packages/core/src/chat/speechBubbleCanvas.ts`, `packages/core/src/chat/speechBubble3D.ts`, `packages/core/src/engine/AvatarController.ts`)**:
+  - Added 8 distinct speech bubble presets (**Portal Glass**, **Pop Comic**, **Thought Cloud**, **Neon Cyber**, **Action Shout**, **Retro 8-Bit**, **Arcane Scroll**, and **Prism Aurora**) plus mix-and-match customization for **Fill / Border / Text colors**, **4 tail shapes** (`curved`, `sharp`, `dots`, `none`), **4 fonts** (`sans`, `comic`, `mono`, `serif`), **5 aura effects** (`none`, `glow`, `shimmer`, `sparkle`, `pulse`), and **optional flair badges**.
+  - Rendered matching animated speech bubbles in 3D above remote avatars (and your own avatar in 3rd-person view) for text messages, live voice-speaking equalizer waves, and `• • •` typing indicators using fixed-dimension WebGPU-safe `CanvasTexture` sprites.
+  - Persisted customized speech bubble styles in `localStorage` and synced them across `hello`, `update_profile`, WebRTC DataChannels, and federated `PortalHandoffPayload` links.
+- **Chat Dock, Voice Bar & Speech Bubble Studio (`index.html`, `app/chatUi.ts`, `app/bubbleCustomizer.ts`, `app/mobileControls.ts`, `app/styles.css`, `app/main.ts`)**:
+  - Added bottom-left speech-bubble Chat Dock (`T` / `Enter` to type, collapsible on mobile, auto-dimming when idle), top-bar Voice split control with live level meter and settings popover (`B` to toggle mic or hold for PTT), and the interactive **Speech Bubble Studio** modal (`U` or from Chat / Avatar Settings) with a live Text / Voice Wave / Typing preview canvas.
+- **Automated test coverage (`packages/core/src/__tests__/speechBubbles.test.ts`, `packages/core/src/__tests__/webrtcMesh.test.ts`, `packages/server/src/__tests__/roomManager.test.ts`, `packages/core/src/__tests__/handoffAndRegistry.test.ts`)** — added unit and integration tests for bubble sanitization/lifecycle, two-peer WebRTC Perfect Negotiation + DataChannel chat + voice track controls, room-scoped signaling relay, `/api/rtc-config`, and federated handoff round-tripping.
+
+### Design & engineering decisions
+
+- **Dedicated Voice `AudioContext` separate from `Soundtrack`.** Because `Soundtrack.setMuted(true)` suspends its own `AudioContext` to save CPU when music is muted, routing WebRTC voice through an independent `AudioContext` guarantees voice chat remains audible whether soundtrack music is muted or playing.
+- **Fixed-size bottom-anchored WebGPU `CanvasTexture` sprites for 3D speech bubbles.** Keeping every 3D bubble sprite canvas at a constant `768×400` avoids WebGPU `GPUTexture` dimension-mismatch errors when message line counts change, while bottom-anchoring the bubble keeps the tail planted cleanly above each character's nameplate regardless of bubble height.
+- **Zero-prompt P2P DataChannels with opt-in microphone tracks.** Negotiating the `"portalverse-chat"` DataChannel on room entry makes peer-to-peer text chat and typing indicators work immediately without triggering a browser microphone permission prompt; enabling Voice seamlessly attaches the local audio track via Perfect Negotiation renegotiation.
+
+## Visages pentagram response — Unreleased (2026-11-27)
+
+### Changed
+
+- Darkened the pentagram carving by 15%. Walking over it eases the purple floor glow up to half strength over 0.35 seconds, without the vertical ring glow.
+- Added a subtle flicker to the dim engraving and a smooth 0.35-second fade-out for the floor and rim. Re-entry blends from the current glow to avoid snapping during quick jumps or steps across the edge.
+- Full glow arrives after three seconds grounded within the carving, including while walking. The prayer prompt fades in one second later. Jumping or leaving resets the charge; movement within the pentagram preserves it.
+
+### Design & engineering decisions
+
+- Control the engraving and vertical rim separately: only the later charge raises the rim, with both effects easing to full strength over the final 0.45 seconds of the wait. Reuse the prompt's 0.35-second fade-in (respecting reduced-motion preferences), delayed until one second after full glow.
+
+## Room rotation and Abyss apparition fade — Unreleased (2026-11-27)
+
+### Changed
+
+- Removed Breezy Plant Garden, Kāneʻohe Fishpond, and JP's Solarpunk Meadow from the normal play rotation, directory, and portal previews; retained their source files and catalog metadata.
+- The Abyss shadow figure stays fully opaque through 75% of its spawn animation, then fades smoothly to zero opacity at 100%.
+
+### Design & engineering decisions
+
+- An optional `inRotation` catalog flag lets rooms leave the shared play loop without deleting their implementation or treating them as comparison studies.
+- Tie the apparition's fade to animation playback time so it disappears as the clip finishes, instead of lingering through an additional fade afterward. Preserve its once-per-landing trigger.
+
+## Adventurers default to Platformer physics — Unreleased (2026-11-27)
+
+### Changed
+
+- Both adventurers start with Platformer physics on startup and when switching to them. Their character sheets mention the default and the G shortcut for changing physics.
+
+### Design & engineering decisions
+
+- Store the default in character metadata and prevent an old global Classic preference from overriding it on startup. Characters without an explicit default retain the existing saved-physics behavior; manual physics switching remains available.
+
+## Adventurer turning and foot stability — Unreleased (2026-11-27)
+
+### Changed
+
+- Added a 720°/second cap to the adventurers’ existing eased third-person turns so quick left/right reversals visibly turn instead of snapping. Bee and sky drake controls remain unchanged.
+- Increased the authored walk clip’s playback cadence by 40%; retained the existing run playback rate.
+
+### Fixed
+
+- Keep each independent foot control attached to its animated ankle during grounded clip blending as well as flight. Repeated direction changes previously separated feet and shins by up to 34–37 cm, stretching the boot meshes.
+- Interrupted animation fades now start from their current weights, and movement clips preserve their step phase instead of restarting each time direction changes.
+
+### Design & engineering decisions
+
+- Preserve the original GLBs and authored animation curves, with a small runtime foot attachment constraint applied after sampling. This corrects the mismatch between independently blended foot positions and leg rotations.
+- Added rapid-reversal checks at 30/60/120 fps, a repeated interrupted-transition regression on both real models, and authored-clip comparisons confirming the faster walk cadence and unchanged run timing.
+
+## Adventurer third-person adventure controls — Unreleased (2026-11-27)
+
+### Changed
+
+- The man and woman now turn smoothly toward travel in third person, while WASD/touch movement remains relative to the camera. Stationary mouse/drag/touch orbit can circle around to their face without turning their body. Flight facing and pitch follow travel rather than camera look.
+- Added an adventure-controls explanation to their character selection sheets. First-person strafing stays familiar, and the bee and sky drake retain their existing camera-facing controls.
+
+### Design & engineering decisions
+
+- Opt in through character metadata; this control style is independent of the Classic/Platformer physics setting. Separate camera heading from body heading, and transmit body heading to multiplayer peers and portal proxies. Rotated portals carry both headings and adventure momentum together.
+- Retain facing at rest, ease turns along the shortest yaw arc, and use body-relative motion telemetry for the existing authored animation clips. Added regression coverage for both adventurers, both existing characters, both physics modes, orbit, flight, portal rotation, respawn, first person, and character switching.
+
+## Adventurer flight hands and matte materials — Unreleased (2026-11-27)
+
+### Fixed
+
+- Turned both adventurers’ hands inward during flight and boost so the thumbs face each other. The wrist roll blends out when returning to the authored ground animations.
+- Set roughness to 1 on every material of both adventurers to remove their overly glossy appearance.
+
+### Design & engineering decisions
+
+- Apply the hand correction only to the procedural flight pose; preserve Quaternius’s original animation clips. Override roughness on each instance’s materials without changing the source GLBs or the selected skin color.
+
+## Adventurer characters and skin customization — Unreleased (2026-11-27)
+
+### Added
+
+- Both supplied Quaternius Adventurer models (man and woman) in character select, with their embedded idle, walk, run, backward and strafe clips. Procedural jump, landing, flight and boost poses follow the existing movement telemetry; the preview now includes Run and Jump.
+- Continuous Skin tone and Undertone sliders, live material preview, and a warm medium-brown default. Appearance persists through character changes, profile saves, multiplayer joins/updates/reconnects, and remote portal handoffs.
+- Equal-probability adventurer selection at startup until the player explicitly equips a character. Explicit choices are remembered in a separate preference, including the existing bee and drake.
+
+### Design & engineering decisions
+
+- Use an artist-authored skin-color ramp with Oklab interpolation and restrained rosy/golden undertone adjustment: hue and chroma change with tone, rather than simply darkening one color. Research and asset attribution are recorded in `packages/core/src/characters/assets/CREDITS.md`; UI and data use color parameters only.
+- Preserve the source GLBs and their animation clips. Each live rig owns its skeleton and materials; shared geometry is released after the last instance. Skin alone is recolored and uses nonmetallic rough shading. Airborne posing carries the separate foot controls with the shins so the boots stay attached.
+- Keep the legacy network fallback character stable. The new startup preference distinguishes a deliberate selection from an old automatically saved default. Optional bounded appearance fields keep older clients compatible without resetting customized skin.
+- Model loading exposes readiness/error feedback in character select and ignores late results after disposal. Added real-asset tests for rig scale, animation states, resource isolation, tone range, startup choice, and appearance transport.
+
+## Avenue of Visages prayer — Unreleased (2026-11-27)
+
+### Added
+
+- A pentagram is carved into the cobbles halfway between the portals. Six seconds of grounded contact light the grooves bright violet. Patches of light flicker upward around the rim. At seven seconds, “Press E to pray” turns the camera toward the nearest visage and calls twin shafts of light from its irises.
+
+### Design & engineering decisions
+
+- The darker, 3.1 cm grooves catch the avenue’s moonlight. The ring uses the same vertical falloff as Honey Hood’s stepping tiles. Beam origins follow the exposed eye openings. The camera turns along the shortest yaw arc, with duration proportional to the angle and immediate manual override. Jumping or leaving interrupts the invitation. Once invoked, the gaze follows the player until they move nine metres from the carving, then releases over 0.35 seconds.
+
 ## Sector 9 Rain Corner — Neo-Tokyo Blade Runner Evolution (`doug-cassette-station`) — Unreleased (2026-11-27)
 
 ### Changed
