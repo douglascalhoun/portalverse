@@ -29,6 +29,9 @@ import roseShrineUrl from './assets/b612_rose_shrine.glb?url';
 import taxiSpinnerUrl from './assets/cyber_taxi_spinner.glb?url';
 import biplaneUrl from './assets/little_prince_biplane.glb?url';
 import streetKioskUrl from './assets/cyber_street_kiosk.glb?url';
+import hiveTenementUrl from './assets/hive_tenement_block.glb?url';
+import pipeGantryUrl from './assets/underhive_pipe_gantry.glb?url';
+import utilityClusterUrl from './assets/cyber_utility_cluster.glb?url';
 import type { CityPbrMaterialPack } from './pbrMaterials';
 
 export interface BlenderAssetPack {
@@ -41,10 +44,26 @@ export interface BlenderAssetPack {
   taxiSpinner: GLTF;
   biplane: GLTF;
   streetKiosk: GLTF;
+  hiveTenement: GLTF;
+  pipeGantry: GLTF;
+  utilityCluster: GLTF;
 }
 
 export async function loadBlenderAssets(): Promise<BlenderAssetPack> {
-  const [noodleBar, tower, trolley, scooter, human, roseShrine, taxiSpinner, biplane, streetKiosk] = await Promise.all([
+  const [
+    noodleBar,
+    tower,
+    trolley,
+    scooter,
+    human,
+    roseShrine,
+    taxiSpinner,
+    biplane,
+    streetKiosk,
+    hiveTenement,
+    pipeGantry,
+    utilityCluster,
+  ] = await Promise.all([
     loadGLB(noodleBarUrl),
     loadGLB(towerUrl),
     loadGLB(trolleyUrl),
@@ -54,8 +73,24 @@ export async function loadBlenderAssets(): Promise<BlenderAssetPack> {
     loadGLB(taxiSpinnerUrl),
     loadGLB(biplaneUrl),
     loadGLB(streetKioskUrl),
+    loadGLB(hiveTenementUrl),
+    loadGLB(pipeGantryUrl),
+    loadGLB(utilityClusterUrl),
   ]);
-  return { noodleBar, tower, trolley, scooter, human, roseShrine, taxiSpinner, biplane, streetKiosk };
+  return {
+    noodleBar,
+    tower,
+    trolley,
+    scooter,
+    human,
+    roseShrine,
+    taxiSpinner,
+    biplane,
+    streetKiosk,
+    hiveTenement,
+    pipeGantry,
+    utilityCluster,
+  };
 }
 
 export function disposeBlenderAssets(pack: BlenderAssetPack): void {
@@ -68,6 +103,9 @@ export function disposeBlenderAssets(pack: BlenderAssetPack): void {
   disposeObject(pack.taxiSpinner.scene);
   disposeObject(pack.biplane.scene);
   disposeObject(pack.streetKiosk.scene);
+  disposeObject(pack.hiveTenement.scene);
+  disposeObject(pack.pipeGantry.scene);
+  disposeObject(pack.utilityCluster.scene);
 }
 
 export interface ResourceBag {

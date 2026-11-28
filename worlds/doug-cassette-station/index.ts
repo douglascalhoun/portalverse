@@ -160,7 +160,7 @@ export default defineRoom('doug-cassette-station', {
     await ctx.breathe();
     const cityDistricts = await buildExpandedCityDistricts(root, res, blenderAssets, pbr, city.solids, perf);
     await ctx.breathe();
-    const underhive = await buildUnderhiveAndCanopy(root, res, pbr, city.solids, perf);
+    const underhive = await buildUnderhiveAndCanopy(root, res, blenderAssets, pbr, city.solids, perf);
 
     // Double-Sided Nested 3D Wireframe Polygon Cage that glitches around the player at Block 32
     // (visible in BOTH first-person AND third-person!)
