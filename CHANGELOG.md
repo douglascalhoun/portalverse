@@ -16,6 +16,44 @@ Notable changes and design decisions in **Portalverse**, newest first. Each sect
 
 ### Design & engineering decisions
 - **Why laptops lagged after the boundary-to-boundary Blender expansion:** Each Blender GLB exported 20–361 separate child nodes, so `.clone(true)` across 85+ placements generated ~17,000+ individual `THREE.Mesh` draw calls and matrix updates every frame. Merging by material at load time + GPU instancing preserves 100% of the sculpted Blender silhouettes and boundary-to-boundary city density while cutting total scene draw calls by roughly **60×**.
+## Mobile HUD: fix top-bar buttons (Rooms, Characters, Voice, etc.) being blocked by touch-look layer (2026-11-28)
+
+### Fixed
+
+- **Top-bar buttons unclickable on phones & touch devices (`app/styles.css`, `packages/core/src/__tests__/mobileProfile.test.ts`)**:
+  - Raised `.hud-top` (`position: relative; z-index: 35`) and `.presence-panel` (`z-index: 16`) above `.mobile-controls` (`z-index: 12`) inside `#hud`, restoring tap handling on **Rooms**, **Characters**, **+ Link Portal**, **Avatar**, **Controls**, **Journal**, **Voice**, **Muted**, and **Meta View** on phones and tablets.
+  - Set `pointer-events: none` on `.hud-top-left` and `.hud-actions` (with `pointer-events: auto` on their direct children) so empty horizontal space beside wrapped top-bar buttons still passes touches through to the drag-look pad.
+  - Added `touch-action: manipulation` on `.btn` for immediate single-tap response on iOS Safari.
+  - Added a Vitest stacking-order regression test in `mobileProfile.test.ts` verifying `.hud-top` and `.presence-panel` remain stacked above `.mobile-controls` and below `.dialogue-overlay`.
+
+### Design & engineering decisions
+
+- **Why tapping Rooms did nothing on phones:** `#mobile-controls` lives inside `#hud` at `z-index: 12` and its child `#mobile-look-zone` fills the viewport (`position: fixed; inset: 0; pointer-events: auto`) to capture camera drag-look. Because `.hud-top` was unpositioned (`z-index: auto`), `#mobile-look-zone` painted directly on top of the entire top bar and called `preventDefault()` + `setPointerCapture()` on every tap. Giving `.hud-top` `position: relative; z-index: 35` puts all top-bar buttons and the nested `#voice-popover` above the touch-look pad, chat dock, and prompts while staying beneath `#dialogue-overlay` (`z-index: 48`) and modals (`z-index: 50`).
+
+## Resonance Hall: a hall about sound in air, with a hearth, a pianist and a thermostat — Unreleased (2026-11-28)
+
+### Added
+
+- **New room `eric-resonance-hall` ("Resonance Hall"), after Starlight Dance Pavilion (`worlds/eric-resonance-hall/`, `registry.json`)**, drawn entirely with weft (custom WGSL passes on the shared device) and heard through Web Audio's HRTF:
+  - **The hall** (`hallMesh.ts`, its coplanar faces separated in `coplanar.worker.ts`; `shaders/hall.wgsl`): a 77 m vaulted hall with herringbone oak, walnut wainscot and ribs, a midnight vault painted with gold rings, Schroeder QRD diffusers (N = 7) on the walls, wall sconces, a bookcase, tall arched windows onto a moonlit snowfield whose panes cut the moonlight into shafts across the floor, and brass rings inlaid round the piano at 1, 2, 4, 8, 16, 32 m (−6 dB a doubling).
+  - **The hearth (the keystone)**: a stone inglenook with a raymarched fire (`shaders/fire.wgsl`: fbm tongues, blue roots, blackbody ramp; sparks riding the draught up the chimney), whose light casts a shadow map from the firebox (the breast, the piano, the pianist), with the hot air's **shimmer** over it (`shaders/post.wgsl`), candles on the mantel and the room's brass rosette.
+  - **The pianist** (`pianist.ts`, `shaders/pianist.wgsl`): a @ericrius1/cast body (June, from Earth; CC0 MakeHuman hands) skinned on the GPU from HeroRig's dual quaternions, played by cast's `Pianist` on the score's clock: every finger on its key on the note's second, the hands moving ahead of the notes, the right foot on the sustain pedal, a rock into the phrase, a glance at you when you come close. The 88 keys (`shaders/keys.wgsl`) go down with her fingers. A brass piano lamp lights her hands and the page.
+  - **The nocturne** (`score.ts`): "Nocturne for a Warm Room", written for the room in B major at the soundtrack's 88 BPM, 32 bars and a rest, looped; the piano synthesised from a string's physics in a worker (`audio.worker.ts`: stiffness-stretched partials, hammer position, unison strings, two-stage decay, a felt knock).
+  - **Sound you can see** (`shaders/post.wgsl`): every note leaves the soundboard as a train of wavefront crests a *true* wavelength apart (λ = c/f), drawn at 1/70 of sound's speed (or true speed), fading as 1/r and by the air's absorption at its pitch, and coming back off the six surfaces as the image sources' spheres; the fire's crackles leave little white fronts. **Show paths** draws the direct path and the six first-order reflection paths from the soundboard to your ears as threads carrying pulses.
+  - **Sound you can hear in space** (`audio.ts`): seven HRTF-panned paths for the piano (the direct sound and the six image sources), each with its own propagation delay (length / c, so moving is a real Doppler shift), its own ISO 9613-1 air absorption (two treble shelves) and its wall's absorption; a convolution tail built from the hall's Sabine-Eyring RT60 per octave band; three glass organ pipes holding B and F♯ (f = c/2L) and the fire's rumble and crackle, each at its place.
+  - **The thermostat** (`hud.ts`, and a brass dial with a thermometer on a pedestal by the path): drag the dial or press `[` `]` from −20 to 50 °C, set the humidity, and everything follows from first principles (`physics.ts`, unit-tested against ISO 9613-1's tables): the speed of sound (every delay and wavelength), the air's density and impedance, the air's treble absorption (with its curve against 20 °C), the reverb's tail, the pipes going sharp in heat (+90 cents at 48 °C) while the strings go a little flat (−7), their beating, the warm vault's refraction lifting the wavefronts, the fire's size, the haze and the white balance, frost growing on the windows and diamond dust in the moon shafts when it freezes. Live readouts show your distance's delay, your ears' time difference (Woodworth), each path's delay and level, and the RT60. Toggles: wall reflections, paths, wave speed, and distances ×1 / ×4 / ×16 (every path stretched so the air's absorption and the echoes' delays become audible).
+
+### Changed
+
+- **`npcDialogue.test.ts`**: Eric's rooms no longer each need two Keepers (Eric: not every room needs them); the test still checks that Keepers live only in Eric's rooms, in loop order. The Resonance Hall has none.
+- **`musicMix.ts`**: the soundtrack rests in the Resonance Hall (`{}`): the room's piano, pipes and fire are its music, and the dial detunes them on purpose.
+
+### Design & engineering decisions
+
+- **Physics, not effects:** every change the dial makes comes from one pure module (`physics.ts`) shared by the sound, the picture and the panel, so what you hear, see and read always agree. Where the real effect is too small to hear in a 77 m hall (the air's absorption over 10 m is a fraction of a dB), the panel says so and offers "Distances ×N" rather than exaggerating the physics silently.
+- **Image sources, not a reverb plugin:** the early reflections are seven real paths with their own delays and HRTF directions (which is how spatial hearing tells a room's size and shape), and the same image sources draw the reflected wavefronts; the late tail is a convolution built from the hall's own RT60, where the air's absorption (4mV) is what shortens the treble.
+- **Analytic wavefronts:** the waves are spheres intersected per pixel in the post pass (no volume to march), with a fresnel-like weighting so they read as crisp rims; previews draw them without reflections and with two crests.
+- **Loading budget:** the hall's mesh is built in stages with `breathe` between them (~20 ms in all), its coplanar faces (~100 ms) separated in a worker through weft's worker-safe `@ericrius1/weft/coplanar` entry (a worker importing weft's index would need weft's Vite plugin for workers, which regenerates every room's `.d.wgsl.ts` with different line endings), and uploaded in 1 MiB slices; the piano's notes and the reverb's impulse responses are synthesised in another; the pianist's body (1.7 MiB, the room's only asset) parses in ~15 ms.
 
 ## Sector 9 Rain Corner (`doug-cassette-station`) — Boundary-to-Boundary Blender 4.0 Cityscape, 3 New City-Kit GLBs & Overhead Pipe-Gantry Bridges (2026-11-28)
 
@@ -80,6 +118,42 @@ Notable changes and design decisions in **Portalverse**, newest first. Each sect
 ### Design & engineering decisions
 - **Zero-overlap corridor guarantee:** Every building footprint is exported (`DISTRICT_BUILDING_FOOTPRINTS`) and verified in Vitest to keep the N–S pedestrian/portal avenue (`|X| ≤ 4.5`) and perpendicular E–W trolley/taxi boulevard (`|Z| ≤ 5.8`) completely unobstructed, with zero building-to-building overlaps.
 - **Instanced framerate budget:** Distant skyline towers, rooftop crowns, aviation beacons, and extended streetlamps use `InstancedMesh` + shared PBR materials and `breathe()` scheduling so the dense full-world expansion stays fast on both desktop WebGPU and iPhone Safari.
+
+## Phone portrait: chat dock no longer covers the HUD buttons — Unreleased (2026-11-28)
+
+### Fixed
+
+- **Chat dock overlapping the top action row on phones (`app/main.ts`, `app/styles.css`)**: on a portrait phone the top bar wraps into two rows (room badge + Meta View, then Music / Voice / Journal / Rooms…), but the touch layout pinned the chat dock at a fixed `top: 66px`, right on top of the second row. `main.ts` now measures the bottom of `.hud-top` with a `ResizeObserver` into `--hud-top-bottom`, and the overlays that hang under the HUD on touch screens (chat dock, tutorial card, voice popover, toasts) sit just below it.
+
+### Design & engineering decisions
+
+- **Measure the bar, don't guess its height:** how many rows the top bar takes depends on width, safe-area insets, font size and which buttons are visible, so any fixed offset is wrong somewhere. The old fixed offsets stay as the fallback in `var(--hud-top-bottom, ...)` for the first frame.
+
+## Ember Havens: Seven Havens' south plaza with a firebender troupe — Unreleased (2026-11-28)
+
+### Added
+
+- **New room `eric-ember-havens` ("Ember Havens"), between Golden Cloud Observatory and Honey in da Hood (`worlds/eric-ember-havens/`, `registry.json`)**:
+  - Seven Havens' south plaza drawn by **Seven Havens' own weft code**: its `src/embed.ts` and everything it reaches (the canyon, the town, the riwaq's horseshoe arcades, the great star fountain, the lantern canopy, the Haven with its golden lotus temple and terraced gardens, the rocks, ~254k plants, the water, the sky, the aurora) copied into `worlds/eric-ember-havens/havens/` by the new `scripts/havens-sync.mjs` (modelled on Universe's `havens-sync`), built in workers once a session and drawn on the weft kit every weft room shares (`havenStage.ts`).
+  - The room's origin is the middle of Seven Havens' plaza (`CANYON_ORIGIN = [0, 0.07, 462]`): the entrance is on its south side, the exit up the processional carpet toward the stair square and the temple. Players walk Seven Havens' own collision (its `CollisionSet` / `HouseCollider.floorAt` and `move`), so the fountain, planters, palms and buildings are solid and floors/stairs are walkable; flight is allowed over the whole town.
+  - The canyon's clock swings slowly between the blue hour and night (`layout.ts canyonHour`), so the lanterns and windows are lit and the aurora is out for the fire.
+  - **The troupe (`troupe.ts`)**: eight firebenders (Portalverse's CC0 Quaternius adventurers, recoloured in crimson, maroon, charcoal and gold; the master burns blue) dancing in the four open sectors between the fountain and the palms, five 8-bar routines at the soundtrack's 88 BPM: **poi wheels** (fire poi on chains, wheels then butterflies then spins), **rising sun kata** (punches throw fireballs that arc over the fountain and meet in a sunburst each bar; kicks leave crescents of flame), **staff storm** (fire staffs twirled as wheels, slashed, then helicoptered overhead with leaps), **breath of fire** (a wave of fire-breath round the ring, then all at once, then a ring of fire closing on the fountain), and **dragon call** (they run, raise their arms and feed a fire dragon that coils round the fountain, climbs and bursts in gold).
+  - **Fire (`fire.ts`)**: one 40k-sprite TSL pool; each particle's whole life (drag, buoyancy, turbulence, swell, white-gold → orange → red ramp; sparks, smoke, blue and gold flame) is computed on the GPU from its birth row, so the CPU only writes the rows born each frame (partial `updateRanges` uploads).
+  - **Floor glow (`glow.ts`)**: the fire's light on Seven Havens' paving, an additive TSL disc depth-tested against the canyon (Seven Havens' renderer doesn't know the flames are there), plus per-dancer and centre point lights for the Three.js side.
+  - Keepers **Dex** (light-show rigger, now keeping the troupe on the beat) and **Juno** (stories for the town's lit windows) moved here from the Sun Observatory, which keeps Halcyon and Ermelin.
+  - `scripts/publish-havens-assets.mjs`: Seven Havens' textures, Milky Way and star catalogue on Portalverse's R2 under one content address (`objects/<sha256 of the set>/tex/...`, `havensAssets.json`); `--check` verifies them.
+
+### Changed
+
+- **weft 0.2.19 → 0.2.25 and `@ericrius1/loom` added (`package.json`, `pnpm-lock.yaml`, `vite.config.ts`)**: the vendored Seven Havens code needs loom (its film types and `#include "loom/..."` shaders) and a current weft. Palace Lagoon checked on the new weft.
+- **Asset Worker (`deploy/assets/worker.js`)**: content-addressed sets may keep folders under their address (`objects/<hex>/<up to 4 path segments>`), so a vendored app's asset root works unchanged. Deployed.
+
+### Design & engineering decisions
+
+- **Vendor and embed, not port:** Seven Havens already exposes `embed.ts` for a host that owns the kit (Universe's dive uses it). Drawing its real code keeps every building, plant and light exactly as in the game and lets future Seven Havens changes arrive with one `node scripts/havens-sync.mjs`. The copy gets a `// @ts-nocheck` header since Portalverse's tsc settings are stricter than Seven Havens'.
+- **A custom GPU layer instead of `WeftLayer`:** the Haven renders into its own render-sized targets with its own post chain (`Haven.passes()` + its `layer().whole` exposure pass), so `havenStage.ts` sets weft's camera from each engine view (room view × `T(-CANYON_ORIGIN)`, the engine's exact projection via `setWeftProjection`), runs the Haven, then blits its picture and its reversed-Z depth (same projection, so no reconstruction) into the view's viewport of the layer's targets for the engine's compositor. The Haven's lens chromatic aberration is turned off since players and portals are drawn over it without one.
+- **Render size held to the largest recent view:** the engine also draws tiny views (warm-up passes, snapshots); sizing the kit from them shrank Seven Havens' mip-chained AO targets to 1×1 and broke its views. The kit grows at once to the largest view, shrinks only after ~2 s without one as big, never below 256 px, and is capped at 3.7 MP (upsampled beyond).
+- **The troupe stays Three.js:** dancers and fire are composited over the canyon with real depth, which keeps the troupe in the room's own code (and visible in the room's portal previews) without touching the vendored renderer.
 
 ## Jungle Path — production preset and peripheral radius — Unreleased (2026-11-28)
 

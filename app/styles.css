@@ -75,6 +75,8 @@ body {
 }
 
 .hud-top {
+  position: relative;
+  z-index: 35;
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -83,6 +85,17 @@ body {
 }
 
 .hud-top > * {
+  pointer-events: auto;
+}
+
+/* Keep empty gaps in the wrapped header pass-through so touch-look still works around buttons */
+.hud-top-left,
+.hud-actions {
+  pointer-events: none;
+}
+
+.hud-top-left > *,
+.hud-actions > * {
   pointer-events: auto;
 }
 
@@ -151,6 +164,7 @@ body {
   font-size: 13px;
   font-weight: 600;
   cursor: pointer;
+  touch-action: manipulation;
   transition: transform 0.12s ease, background 0.15s ease, border-color 0.15s ease;
 }
 
@@ -189,6 +203,7 @@ body {
   position: fixed;
   top: 84px;
   right: 16px;
+  z-index: 16;
   width: 230px;
   padding: 12px;
 }
@@ -1985,13 +2000,13 @@ body.touch-ui-active .toast-stack {
     display: none;
   }
 
+  /* the actions wrap onto as many rows as they need: a hidden-scrollbar strip read as buttons cut off at the edge
+     (main.ts measures the bar's height into --hud-top-bottom, so what hangs under it moves down with it) */
   .hud-actions {
     gap: 6px;
-    flex-wrap: nowrap;
-    overflow-x: auto;
+    flex-wrap: wrap;
     max-width: 100%;
     padding-bottom: 2px;
-    scrollbar-width: none;
   }
 
   .hud-actions::-webkit-scrollbar {

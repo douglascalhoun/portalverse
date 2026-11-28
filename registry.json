@@ -363,6 +363,22 @@
           "yaw": 0
         }
       }
+    },
+    {
+      "id": "eric-resonance-hall",
+      "name": "Resonance Hall",
+      "owner": "ericrius1",
+      "author": "Eric (ericrius1)",
+      "description": "A vaulted hall about sound in air: by a roaring hearth a pianist plays a nocturne and every note leaves the piano as a wavefront you can watch bounce off the walls. Turn the thermostat from -20 to 50 °C and hear and see the air change the sound: its speed, the treble it swallows, the reverb, glass organ pipes going sharp as the strings go flat, wavefronts bent by the warm vault.",
+      "accentColor": "#ff9a52",
+      "kind": "local",
+      "allowFlight": true,
+      "spawns": {
+        "default": {
+          "position": [0, 0, 35.75],
+          "yaw": 0
+        }
+      }
     }
   ]
 }
