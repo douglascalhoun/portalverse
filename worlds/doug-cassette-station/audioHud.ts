@@ -10,6 +10,7 @@ import type { TalkableNpc } from './characters';
  * All tuned to Portalverse's shared B major / G# minor key.
  */
 export interface NeoTokyoAudio {
+  unlock: () => void;
   setRainLevel: (rain01: number) => void;
   playTrolleyBell: () => void;
   playNoodleOrder: () => void;
@@ -18,6 +19,10 @@ export interface NeoTokyoAudio {
   playDialogueBlip: () => void;
   playEasterEggChime: () => void;
   playPuddleStep: () => void;
+  playDematerializeWarp: () => void;
+  playSignalPulse: () => void;
+  playStarBells: () => void;
+  playFoxChime: () => void;
   dispose: () => void;
 }
 
@@ -83,6 +88,7 @@ export function createNeoTokyoAudio(): NeoTokyoAudio {
   };
   if (typeof window !== 'undefined') {
     window.addEventListener('pointerdown', unlock, { passive: true });
+    window.addEventListener('touchend', unlock, { passive: true });
     window.addEventListener('keydown', unlock, { passive: true });
   }
 
@@ -104,6 +110,9 @@ export function createNeoTokyoAudio(): NeoTokyoAudio {
   };
 
   return {
+    unlock() {
+      ensureContext();
+    },
     setRainLevel(rain01: number) {
       desiredRain = Math.max(0, Math.min(1, rain01));
       if (rainGain && ctx && ctx.state === 'running') {
@@ -144,10 +153,38 @@ export function createNeoTokyoAudio(): NeoTokyoAudio {
       playTone(370, 0.15, 0.022, 'sine', 0);
       playTone(554.37, 0.2, 0.015, 'sine', 0.04);
     },
+    playDematerializeWarp() {
+      // Sci-fi polygon deconstruction & neon reconstruction chord
+      playTone(880, 0.22, 0.06, 'sawtooth', 0);
+      playTone(622.25, 0.35, 0.055, 'triangle', 0.07);
+      playTone(493.88, 0.55, 0.06, 'sine', 0.16);
+      playTone(987.77, 0.75, 0.05, 'triangle', 0.24);
+    },
+    playSignalPulse() {
+      // Deep Blade Runner rooftop pirate transmission swell
+      playTone(123.47, 1.4, 0.07, 'sawtooth', 0);
+      playTone(246.94, 1.3, 0.055, 'triangle', 0.08);
+      playTone(739.99, 1.1, 0.045, 'sine', 0.18);
+    },
+    playStarBells() {
+      // The Little Prince "500 Million Laughing Little Bells" — delicate celestial B-major music-box chime!
+      playTone(987.77, 1.3, 0.042, 'sine', 0.0);
+      playTone(1244.51, 1.2, 0.036, 'sine', 0.09);
+      playTone(1479.98, 1.35, 0.038, 'triangle', 0.18);
+      playTone(1975.53, 1.5, 0.032, 'sine', 0.28);
+      playTone(1479.98, 1.1, 0.025, 'sine', 0.42);
+    },
+    playFoxChime() {
+      // Warm golden desert-fox B-major harmonic shimmer
+      playTone(622.25, 0.7, 0.04, 'triangle', 0.0);
+      playTone(739.99, 0.85, 0.042, 'sine', 0.11);
+      playTone(987.77, 1.1, 0.045, 'sine', 0.22);
+    },
     dispose() {
       disposed = true;
       if (typeof window !== 'undefined') {
         window.removeEventListener('pointerdown', unlock);
+        window.removeEventListener('touchend', unlock);
         window.removeEventListener('keydown', unlock);
       }
       if (rainSource) {
@@ -169,72 +206,118 @@ export function createNeoTokyoAudio(): NeoTokyoAudio {
 // - Auto-fading Lore / Easter Egg Discovery Toast
 // ---------------------------------------------------------------------------
 
+export interface NeoTokyoHudOptions {
+  iphoneMode?: boolean;
+  touchControls?: boolean;
+  onTalk?: () => void;
+  onToggleWeather?: () => string;
+  onShiftTime?: () => string;
+  onToggleEco?: () => boolean;
+}
+
 export interface NeoTokyoHud {
-  updateStatus: (cycle: CycleSnapshot, trolley: TrolleyState, eggsFound: number, eggsTotal: number) => void;
+  updateStatus: (
+    cycle: CycleSnapshot,
+    trolley: TrolleyState,
+    eggsFound: number,
+    eggsTotal: number,
+    fps?: number,
+  ) => void;
   setDialogue: (npc: TalkableNpc | null, routine: string, lineText: string, lineIdx: number, lineTotal: number) => void;
+  setOverheardChatter: (text: string | null) => void;
+  setDematerializeOverlay: (intensity01: number, flash01: number) => void;
+  setNearbyInteractLabel: (label: string | null) => void;
   showToast: (text: string) => void;
   dispose: () => void;
 }
 
-export function createNeoTokyoHud(): NeoTokyoHud {
+export function createNeoTokyoHud(options: NeoTokyoHudOptions = {}): NeoTokyoHud {
   if (typeof document === 'undefined') {
-    return { updateStatus() {}, setDialogue() {}, showToast() {}, dispose() {} };
+    return {
+      updateStatus() {},
+      setDialogue() {},
+      setOverheardChatter() {},
+      setDematerializeOverlay() {},
+      setNearbyInteractLabel() {},
+      showToast() {},
+      dispose() {},
+    };
   }
 
-  // 1. Compact Street Clock / Weather / Trolley Chip (tucked neatly below the toolbar on all viewport sizes)
+  const isIPhone = Boolean(options.iphoneMode);
+  const useTouchUI = Boolean(options.touchControls || isIPhone);
+
+  // 1. Compact Street Clock / Weather / Trolley Chip (clears wrapped 2-row mobile toolbar + Dynamic Island!)
   const chip = document.createElement('div');
   Object.assign(chip.style, {
     position: 'fixed',
-    left: '16px',
-    top: '116px',
-    padding: '6px 12px',
+    left: useTouchUI ? 'max(10px, env(safe-area-inset-left))' : '16px',
+    top: useTouchUI ? 'max(98px, calc(90px + env(safe-area-inset-top)))' : '116px',
+    padding: useTouchUI ? '5px 10px' : '6px 12px',
     borderRadius: '999px',
-    background: 'rgba(10, 14, 28, 0.72)',
+    background: 'rgba(10, 14, 28, 0.74)',
     backdropFilter: 'blur(10px)',
-    border: '1px solid rgba(34, 211, 238, 0.35)',
+    webkitBackdropFilter: 'blur(10px)',
+    border: isIPhone ? '1px solid rgba(56, 189, 248, 0.55)' : '1px solid rgba(34, 211, 238, 0.35)',
     color: '#e0f2fe',
     fontFamily: 'ui-monospace, SFMono-Regular, Menlo, monospace',
-    fontSize: '11.5px',
-    letterSpacing: '0.04em',
+    fontSize: useTouchUI ? '10.5px' : '11.5px',
+    letterSpacing: useTouchUI ? '0.02em' : '0.04em',
     pointerEvents: 'none',
     zIndex: '40',
     boxShadow: '0 4px 16px rgba(0, 0, 0, 0.35)',
+    maxWidth: useTouchUI ? 'calc(100vw - 118px)' : 'none',
+    whiteSpace: 'nowrap',
+    overflow: 'hidden',
+    textOverflow: 'ellipsis',
   });
   document.body.appendChild(chip);
 
-  // 2. NPC Cyberpunk Dialogue Card (floats cleanly above Portalverse's bottom controls bar)
+  // 2. NPC Cyberpunk Dialogue Card (on iPhone, docks cleanly below the status pill & clears thumb controls!)
   const dialog = document.createElement('div');
   Object.assign(dialog.style, {
     position: 'fixed',
-    left: '50%',
-    bottom: '128px',
-    transform: 'translateX(-50%) translateY(12px)',
-    maxWidth: '520px',
-    width: 'calc(100% - 32px)',
-    padding: '12px 16px',
+    left: useTouchUI ? 'max(10px, env(safe-area-inset-left))' : '50%',
+    top: useTouchUI ? 'max(134px, calc(126px + env(safe-area-inset-top)))' : 'auto',
+    bottom: useTouchUI ? 'auto' : '128px',
+    transform: useTouchUI ? 'translateY(10px)' : 'translateX(-50%) translateY(10px)',
+    maxWidth: useTouchUI ? 'calc(100vw - 116px)' : '520px',
+    width: useTouchUI ? 'calc(100vw - 116px)' : 'calc(100% - 32px)',
+    padding: useTouchUI ? '10px 13px' : '12px 16px',
     borderRadius: '14px',
-    background: 'rgba(9, 13, 26, 0.84)',
+    background: 'rgba(9, 13, 26, 0.86)',
     backdropFilter: 'blur(14px)',
-    border: '1px solid rgba(244, 114, 182, 0.48)',
+    webkitBackdropFilter: 'blur(14px)',
+    border: '1px solid rgba(244, 114, 182, 0.52)',
     color: '#f8fafc',
     fontFamily: 'system-ui, -apple-system, sans-serif',
-    fontSize: '13.5px',
-    lineHeight: '1.45',
+    fontSize: useTouchUI ? '12.5px' : '13.5px',
+    lineHeight: '1.4',
     boxShadow: '0 10px 32px rgba(0, 0, 0, 0.45)',
     pointerEvents: 'none',
+    touchAction: 'manipulation',
     opacity: '0',
-    transition: 'opacity 240ms ease, transform 240ms ease',
+    transition: 'opacity 220ms ease, transform 220ms ease',
     zIndex: '44',
   });
+  const onDialogTap = (e: Event) => {
+    e.preventDefault();
+    e.stopPropagation();
+    options.onTalk?.();
+  };
+  if (useTouchUI) {
+    dialog.addEventListener('click', onDialogTap);
+  }
+
   const dHeader = document.createElement('div');
   Object.assign(dHeader.style, {
     display: 'flex',
     justifyContent: 'space-between',
     alignItems: 'baseline',
-    gap: '10px',
+    gap: '8px',
     marginBottom: '4px',
     fontFamily: 'ui-monospace, SFMono-Regular, Menlo, monospace',
-    fontSize: '11.5px',
+    fontSize: useTouchUI ? '10.5px' : '11.5px',
   });
   const dName = document.createElement('span');
   dName.style.color = '#22d3ee';
@@ -250,29 +333,31 @@ export function createNeoTokyoHud(): NeoTokyoHud {
     marginTop: '6px',
     fontSize: '11px',
     fontFamily: 'ui-monospace, SFMono-Regular, Menlo, monospace',
-    color: '#94a3b8',
+    color: useTouchUI ? '#f472b6' : '#94a3b8',
+    fontWeight: useTouchUI ? '600' : '400',
   });
   dialog.append(dHeader, dBody, dHint);
   document.body.appendChild(dialog);
 
-  // 3. Discovery / Lore Toast (slightly above the dialogue area)
+  // 3. Discovery / Lore Toast (clears 2-row top toolbar, status pill & right-side iPhone buttons)
   const toast = document.createElement('div');
   toast.setAttribute('aria-live', 'polite');
   Object.assign(toast.style, {
     position: 'fixed',
-    left: '50%',
-    top: '74px',
-    transform: 'translateX(-50%) translateY(-8px)',
-    maxWidth: '540px',
-    padding: '9px 16px',
-    borderRadius: '999px',
-    background: 'rgba(12, 18, 34, 0.85)',
+    left: useTouchUI ? 'max(10px, env(safe-area-inset-left))' : '50%',
+    top: useTouchUI ? 'max(134px, calc(126px + env(safe-area-inset-top)))' : '74px',
+    transform: useTouchUI ? 'translateY(-8px)' : 'translateX(-50%) translateY(-8px)',
+    maxWidth: useTouchUI ? 'calc(100vw - 116px)' : '540px',
+    padding: useTouchUI ? '8px 12px' : '9px 16px',
+    borderRadius: '14px',
+    background: 'rgba(12, 18, 34, 0.88)',
     backdropFilter: 'blur(12px)',
+    webkitBackdropFilter: 'blur(12px)',
     border: '1px solid rgba(250, 204, 21, 0.55)',
     color: '#fefce8',
     fontFamily: 'ui-monospace, SFMono-Regular, Menlo, monospace',
-    fontSize: '12.5px',
-    textAlign: 'center',
+    fontSize: useTouchUI ? '11px' : '12.5px',
+    textAlign: useTouchUI ? 'left' : 'center',
     boxShadow: '0 8px 24px rgba(0, 0, 0, 0.4)',
     pointerEvents: 'none',
     opacity: '0',
@@ -281,15 +366,182 @@ export function createNeoTokyoHud(): NeoTokyoHud {
   });
   document.body.appendChild(toast);
 
+  // 4. Dedicated iPhone Sector 9 Control Dock (clears wrapped 2-row top bar & bottom thumb-arc!)
+  let iphoneDock: HTMLDivElement | null = null;
+  let btnTalk: HTMLButtonElement | null = null;
+  let btnSky: HTMLButtonElement | null = null;
+  let btnTime: HTMLButtonElement | null = null;
+  let btnEco: HTMLButtonElement | null = null;
+
+  if (useTouchUI) {
+    iphoneDock = document.createElement('div');
+    iphoneDock.setAttribute('aria-label', 'Sector 9 iPhone Controls');
+    Object.assign(iphoneDock.style, {
+      position: 'fixed',
+      right: 'max(10px, env(safe-area-inset-right))',
+      top: 'max(98px, calc(90px + env(safe-area-inset-top)))',
+      display: 'flex',
+      flexDirection: 'column',
+      alignItems: 'flex-end',
+      gap: '8px',
+      zIndex: '45',
+      pointerEvents: 'auto',
+      touchAction: 'manipulation',
+    });
+
+    const makeIPhoneBtn = (label: string, accentBorder: string): HTMLButtonElement => {
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.textContent = label;
+      Object.assign(btn.style, {
+        appearance: 'none',
+        webkitAppearance: 'none',
+        minHeight: '38px',
+        minWidth: '84px',
+        padding: '7px 11px',
+        borderRadius: '999px',
+        border: `1px solid ${accentBorder}`,
+        background: 'rgba(9, 14, 28, 0.78)',
+        backdropFilter: 'blur(12px)',
+        webkitBackdropFilter: 'blur(12px)',
+        color: '#f8fafc',
+        fontFamily: 'ui-monospace, SFMono-Regular, Menlo, monospace',
+        fontSize: '11.5px',
+        fontWeight: '700',
+        letterSpacing: '0.02em',
+        boxShadow: '0 6px 18px rgba(0, 0, 0, 0.36)',
+        cursor: 'pointer',
+        touchAction: 'manipulation',
+        webkitTapHighlightColor: 'transparent',
+        transition: 'transform 100ms ease, background 150ms ease, border-color 150ms ease',
+      });
+      btn.addEventListener('pointerdown', (e) => {
+        e.stopPropagation();
+        btn.style.transform = 'scale(0.94)';
+      });
+      const resetScale = () => {
+        btn.style.transform = 'scale(1)';
+      };
+      btn.addEventListener('pointerup', resetScale);
+      btn.addEventListener('pointercancel', resetScale);
+      return btn;
+    };
+
+    btnTalk = makeIPhoneBtn('💬 Talk', 'rgba(244, 114, 182, 0.75)');
+    btnTalk.style.background = 'linear-gradient(135deg, rgba(244, 63, 94, 0.36), rgba(34, 211, 238, 0.32))';
+    btnTalk.style.display = 'none';
+    btnTalk.addEventListener('click', (e) => {
+      e.preventDefault();
+      e.stopPropagation();
+      options.onTalk?.();
+    });
+
+    btnSky = makeIPhoneBtn('🌧️ Auto', 'rgba(34, 211, 238, 0.45)');
+    btnSky.addEventListener('click', (e) => {
+      e.preventDefault();
+      e.stopPropagation();
+      const next = options.onToggleWeather?.();
+      if (btnSky && next) btnSky.textContent = next;
+    });
+
+    btnTime = makeIPhoneBtn('🌙 Time', 'rgba(250, 204, 21, 0.45)');
+    btnTime.addEventListener('click', (e) => {
+      e.preventDefault();
+      e.stopPropagation();
+      const next = options.onShiftTime?.();
+      if (btnTime && next) btnTime.textContent = next;
+    });
+
+    btnEco = makeIPhoneBtn('⚡ Eco', 'rgba(52, 211, 153, 0.45)');
+    btnEco.addEventListener('click', (e) => {
+      e.preventDefault();
+      e.stopPropagation();
+      const ecoOn = options.onToggleEco?.() ?? false;
+      if (btnEco) {
+        btnEco.textContent = ecoOn ? '🔋 Eco ON' : '⚡ Eco';
+        btnEco.style.borderColor = ecoOn ? 'rgba(52, 211, 153, 0.9)' : 'rgba(52, 211, 153, 0.45)';
+        btnEco.style.background = ecoOn ? 'rgba(16, 185, 129, 0.32)' : 'rgba(9, 14, 28, 0.78)';
+      }
+    });
+
+    iphoneDock.append(btnTalk, btnSky, btnTime, btnEco);
+    document.body.appendChild(iphoneDock);
+  }
+
+  // 5. Overheard Ambient Sims Street Chatter Pill (when standing near two chatting NPCs!)
+  const chatter = document.createElement('div');
+  Object.assign(chatter.style, {
+    position: 'fixed',
+    left: '50%',
+    bottom: useTouchUI ? '210px' : '192px',
+    transform: 'translateX(-50%)',
+    maxWidth: useTouchUI ? 'calc(100vw - 32px)' : '560px',
+    padding: '7px 13px',
+    borderRadius: '12px',
+    background: 'rgba(15, 23, 42, 0.78)',
+    backdropFilter: 'blur(10px)',
+    webkitBackdropFilter: 'blur(10px)',
+    border: '1px solid rgba(56, 189, 248, 0.42)',
+    color: '#bae6fd',
+    fontFamily: 'ui-monospace, SFMono-Regular, Menlo, monospace',
+    fontSize: useTouchUI ? '10.5px' : '11.5px',
+    lineHeight: '1.35',
+    textAlign: 'center',
+    pointerEvents: 'none',
+    opacity: '0',
+    transition: 'opacity 220ms ease',
+    zIndex: '41',
+  });
+  document.body.appendChild(chatter);
+
+  // 6. Block 32 Polygon Dematerialization Screen Vignette & Re-Materialization Flash
+  const dematOverlay = document.createElement('div');
+  Object.assign(dematOverlay.style, {
+    position: 'fixed',
+    inset: '0',
+    pointerEvents: 'none',
+    zIndex: '42',
+    opacity: '0',
+    display: 'flex',
+    alignItems: 'center',
+    justifyContent: 'center',
+    background:
+      'radial-gradient(circle at center, rgba(34,211,238,0.04) 22%, rgba(34,211,238,0.34) 76%, rgba(244,63,94,0.52) 100%), ' +
+      'repeating-linear-gradient(60deg, rgba(34,211,238,0.16) 0 1px, transparent 1px 28px), ' +
+      'repeating-linear-gradient(-60deg, rgba(244,114,182,0.14) 0 1px, transparent 1px 28px)',
+    transition: 'opacity 90ms linear',
+  });
+  const dematLabel = document.createElement('div');
+  dematLabel.textContent = '⬡ BLOCK 32 BOUNDARY — DEMATERIALIZING INTO POLYGONS';
+  Object.assign(dematLabel.style, {
+    padding: '8px 16px',
+    borderRadius: '999px',
+    background: 'rgba(6, 12, 24, 0.84)',
+    border: '1px solid rgba(34, 211, 238, 0.72)',
+    color: '#67e8f9',
+    fontFamily: 'ui-monospace, SFMono-Regular, Menlo, monospace',
+    fontSize: useTouchUI ? '10.5px' : '12.5px',
+    letterSpacing: '0.06em',
+    boxShadow: '0 0 24px rgba(34, 211, 238, 0.45)',
+  });
+  dematOverlay.appendChild(dematLabel);
+  document.body.appendChild(dematOverlay);
+
   let toastTimer: number | null = null;
   let lastStatusStr = '';
   let lastNpcId: string | null = null;
   let lastLineIdx = -1;
+  let lastInteractLabel: string | null = null;
+  let lastChatterText: string | null = null;
+  let lastDematOp = -1;
 
   return {
-    updateStatus(cycle, trolley, eggsFound, eggsTotal) {
-      const wLabel = cycle.weather === 'DOWNPOUR' ? 'RAIN' : cycle.weather === 'DRIZZLE' ? 'DRIZZLE' : 'STATIC SKY';
-      const nextStr = `${cycle.clockLabel} ${cycle.period} • ${wLabel} • ${trolleyStatusLabel(trolley)} • SECRETS ${eggsFound}/${eggsTotal}`;
+    updateStatus(cycle, trolley, eggsFound, eggsTotal, fps) {
+      const wLabel = cycle.weather === 'DOWNPOUR' ? 'RAIN' : cycle.weather === 'DRIZZLE' ? 'DRIZZLE' : 'STATIC';
+      const tLabel = trolleyStatusLabel(trolley);
+      const nextStr = useTouchUI
+        ? `${isIPhone ? '⚡iPhone' : 'TOUCH'}${fps ? ` ${fps}fps` : ''} • ${cycle.clockLabel} • ${wLabel} • ${eggsFound}/${eggsTotal}`
+        : `${cycle.clockLabel} ${cycle.period} • ${wLabel === 'STATIC' ? 'STATIC SKY' : wLabel} • ${tLabel} • SECRETS ${eggsFound}/${eggsTotal}`;
       if (nextStr !== lastStatusStr) {
         lastStatusStr = nextStr;
         chip.textContent = nextStr;
@@ -301,7 +553,8 @@ export function createNeoTokyoHud(): NeoTokyoHud {
           lastNpcId = null;
           lastLineIdx = -1;
           dialog.style.opacity = '0';
-          dialog.style.transform = 'translateX(-50%) translateY(12px)';
+          dialog.style.pointerEvents = 'none';
+          dialog.style.transform = useTouchUI ? 'translateY(10px)' : 'translateX(-50%) translateY(10px)';
         }
         return;
       }
@@ -311,27 +564,73 @@ export function createNeoTokyoHud(): NeoTokyoHud {
         dName.textContent = `${npc.name} · ${npc.speciesLabel}`;
         dRoutine.textContent = routine;
         dBody.textContent = `"${lineText}"`;
-        dHint.textContent = lineTotal > 1 ? `[F] Talk more (${lineIdx + 1}/${lineTotal}) • ${npc.role}` : npc.role;
+        dHint.textContent = useTouchUI
+          ? (lineTotal > 1 ? `Tap card or 💬 Talk (${lineIdx + 1}/${lineTotal}) ›` : npc.role)
+          : (lineTotal > 1 ? `[T] Talk more (${lineIdx + 1}/${lineTotal}) • ${npc.role}` : npc.role);
       }
       dialog.style.opacity = '1';
-      dialog.style.transform = 'translateX(-50%) translateY(0)';
+      dialog.style.pointerEvents = useTouchUI ? 'auto' : 'none';
+      dialog.style.cursor = useTouchUI ? 'pointer' : 'default';
+      dialog.style.transform = useTouchUI ? 'translateY(0)' : 'translateX(-50%) translateY(0)';
+    },
+    setOverheardChatter(text) {
+      if (text === lastChatterText) return;
+      lastChatterText = text;
+      if (text) {
+        chatter.textContent = `🗣️ ${text}`;
+        chatter.style.opacity = '1';
+      } else {
+        chatter.style.opacity = '0';
+      }
+    },
+    setDematerializeOverlay(intensity01, flash01) {
+      const op = Math.max(0, Math.min(1, Math.max(intensity01 * 0.96, flash01)));
+      if (Math.abs(op - lastDematOp) < 0.015 && op < 0.05) return;
+      lastDematOp = op;
+      dematOverlay.style.opacity = op.toFixed(2);
+      if (op > 0.06) {
+        const jx = (Math.sin(performance.now() * 0.045) * 6 * op).toFixed(1);
+        const jy = (Math.cos(performance.now() * 0.037) * 3 * op).toFixed(1);
+        dematLabel.style.transform = `translate(${jx}px, ${jy}px)`;
+      } else {
+        dematLabel.style.transform = 'translate(0, 0)';
+      }
+      dematLabel.textContent = flash01 > 0.22
+        ? '⬡ POLYGON COLLAPSE — RE-MATERIALIZED AT SECTOR 09 CROSSWALK'
+        : `⬡ BLOCK 32 BOUNDARY — MATTER DECONSTRUCTING (${Math.round(intensity01 * 100)}%)`;
+    },
+    setNearbyInteractLabel(label) {
+      if (!btnTalk || label === lastInteractLabel) return;
+      lastInteractLabel = label;
+      if (label) {
+        btnTalk.textContent = label;
+        btnTalk.style.display = 'inline-flex';
+        btnTalk.style.alignItems = 'center';
+        btnTalk.style.justifyContent = 'center';
+      } else {
+        btnTalk.style.display = 'none';
+      }
     },
     showToast(text) {
       toast.textContent = text;
       toast.style.opacity = '1';
-      toast.style.transform = 'translateX(-50%) translateY(0)';
+      toast.style.transform = useTouchUI ? 'translateY(0)' : 'translateX(-50%) translateY(0)';
       if (toastTimer !== null) window.clearTimeout(toastTimer);
       toastTimer = window.setTimeout(() => {
         toast.style.opacity = '0';
-        toast.style.transform = 'translateX(-50%) translateY(-8px)';
+        toast.style.transform = useTouchUI ? 'translateY(-8px)' : 'translateX(-50%) translateY(-8px)';
         toastTimer = null;
       }, 4200);
     },
     dispose() {
       if (toastTimer !== null) window.clearTimeout(toastTimer);
+      if (useTouchUI) dialog.removeEventListener('click', onDialogTap);
       chip.remove();
       dialog.remove();
       toast.remove();
+      chatter.remove();
+      dematOverlay.remove();
+      iphoneDock?.remove();
     },
   };
 }

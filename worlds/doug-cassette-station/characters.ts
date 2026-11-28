@@ -21,6 +21,19 @@ import {
 } from './worldState';
 import { createOrganicTailGeo } from './models';
 import { createVolumetricConeTex, type BlenderAssetPack, type ResourceBag } from './city';
+import { DESKTOP_ROOM_PROFILE, type IPhonePerformanceProfile } from './iphoneMode';
+import {
+  FLOOR_2_Y,
+} from './terrain';
+import {
+  Sector9SimsEngine,
+  activityStatusLabel,
+  buildReactiveSimLine,
+  moodPlumbobColor,
+  type NarrativeProgress,
+  type OverheardChatter,
+  type SimAgentState,
+} from './simsEngine';
 
 export type CharacterSpecies = 'future-punk' | 'kitsune-hybrid' | 'neko-hybrid' | 'okami-hybrid' | 'usagi-hybrid';
 
@@ -71,17 +84,20 @@ export function buildCharacterModel(
   assets: BlenderAssetPack,
   tails: SharedTailGeos,
   palette: CharacterPalette,
+  includeWireframe = true,
 ): CharacterRig {
   const group = new THREE.Group();
   const solidMats: THREE.Material[] = [];
-  const wireMat = res.mat(new THREE.MeshBasicMaterial({
-    color: palette.wireColor,
-    wireframe: true,
-    transparent: true,
-    opacity: 0,
-    blending: THREE.AdditiveBlending,
-    depthWrite: false,
-  }));
+  const wireMat = includeWireframe
+    ? res.mat(new THREE.MeshBasicMaterial({
+        color: palette.wireColor,
+        wireframe: true,
+        transparent: true,
+        opacity: 0,
+        blending: THREE.AdditiveBlending,
+        depthWrite: false,
+      }))
+    : null;
   const wireClones: THREE.Object3D[] = [];
 
   // Clone the Blender articulated figure & customize PBR material colors cleanly
@@ -100,7 +116,7 @@ export function buildCharacterModel(
   for (const mesh of solidMeshes) {
     const src = mesh.material as THREE.MeshStandardMaterial;
     const mat = src.clone();
-    mat.transparent = true;
+    mat.transparent = includeWireframe;
     mat.envMapIntensity = 1.55;
     if (src.name === 'TrenchCoat') mat.color.copy(coatColor);
     else if (src.name === 'HumanSkin') mat.color.copy(skinColor);
@@ -114,12 +130,14 @@ export function buildCharacterModel(
     mesh.material = mat;
     solidMats.push(mat);
 
-    // Attach a co-animated glowing wireframe clone to each limb mesh so dissolve tracks stride!
-    const wMesh = new THREE.Mesh(mesh.geometry, wireMat);
-    wMesh.scale.setScalar(1.028);
-    wMesh.visible = false;
-    mesh.add(wMesh);
-    wireClones.push(wMesh);
+    // Attach a co-animated glowing wireframe clone only on roaming characters that dissolve at distance!
+    if (wireMat) {
+      const wMesh = new THREE.Mesh(mesh.geometry, wireMat);
+      wMesh.scale.setScalar(1.028);
+      wMesh.visible = false;
+      mesh.add(wMesh);
+      wireClones.push(wMesh);
+    }
   }
   group.add(solidRoot);
 
@@ -131,26 +149,28 @@ export function buildCharacterModel(
   const rightArm = solidRoot.getObjectByName('ArmR') ?? new THREE.Group();
 
   // Species-specific bio-hybrid ears, organic curved tails & future-punk mohawks
-  const hairMat = res.mat(new THREE.MeshStandardMaterial({ color: palette.hair, roughness: 0.52, transparent: true, envMapIntensity: 1.3 }));
-  const innerEarMat = res.mat(new THREE.MeshStandardMaterial({ color: '#fda4af', roughness: 0.68, transparent: true }));
+  const hairMat = res.mat(new THREE.MeshStandardMaterial({ color: palette.hair, roughness: 0.52, transparent: includeWireframe, envMapIntensity: 1.3 }));
+  const innerEarMat = res.mat(new THREE.MeshStandardMaterial({ color: '#fda4af', roughness: 0.68, transparent: includeWireframe }));
   const accentMat = res.mat(new THREE.MeshStandardMaterial({
     color: palette.accent,
     emissive: palette.accent,
     emissiveIntensity: 1.9,
-    transparent: true,
+    transparent: includeWireframe,
   }));
-  const chromeMat = res.mat(new THREE.MeshStandardMaterial({ color: '#cbd5e1', metalness: 0.92, roughness: 0.16, transparent: true, envMapIntensity: 1.6 }));
+  const chromeMat = res.mat(new THREE.MeshStandardMaterial({ color: '#cbd5e1', metalness: 0.92, roughness: 0.16, transparent: includeWireframe, envMapIntensity: 1.6 }));
   solidMats.push(hairMat, innerEarMat, accentMat, chromeMat);
 
   const addBioPart = (parent: THREE.Object3D, geo: THREE.BufferGeometry, mat: THREE.Material, pos: [number, number, number], rot?: [number, number, number]) => {
     const m = new THREE.Mesh(geo, mat);
     m.position.set(pos[0], pos[1], pos[2]);
     if (rot) m.rotation.set(rot[0], rot[1], rot[2]);
-    const wm = new THREE.Mesh(geo, wireMat);
-    wm.scale.setScalar(1.03);
-    wm.visible = false;
-    m.add(wm);
-    wireClones.push(wm);
+    if (wireMat) {
+      const wm = new THREE.Mesh(geo, wireMat);
+      wm.scale.setScalar(1.03);
+      wm.visible = false;
+      m.add(wm);
+      wireClones.push(wm);
+    }
     parent.add(m);
     return m;
   };
@@ -210,6 +230,10 @@ export function buildCharacterModel(
   umbrella.position.set(0.32, 1.14, 0.16);
   group.add(umbrella);
 
+  let lastSolid = -1;
+  let lastWire = -1;
+  let lastVisible = true;
+
   return {
     group,
     leftLeg,
@@ -219,15 +243,25 @@ export function buildCharacterModel(
     tail,
     umbrella,
     applyDissolve(f: DissolveFactors) {
-      group.visible = f.visible;
-      const showSolid = f.solidOpacity > 0.02;
-      for (const m of solidMats) {
-        m.opacity = m === umbDomeMat ? f.solidOpacity * 0.38 : f.solidOpacity;
-        m.visible = showSolid;
+      if (f.visible !== lastVisible) {
+        group.visible = f.visible;
+        lastVisible = f.visible;
       }
-      const showWire = f.wireOpacity > 0.02;
-      wireMat.opacity = f.wireOpacity;
-      for (const wc of wireClones) wc.visible = showWire;
+      if (!f.visible) return;
+      if (Math.abs(f.solidOpacity - lastSolid) > 0.015) {
+        lastSolid = f.solidOpacity;
+        const showSolid = f.solidOpacity > 0.02;
+        for (const m of solidMats) {
+          m.opacity = m === umbDomeMat ? f.solidOpacity * 0.38 : f.solidOpacity;
+          m.visible = showSolid;
+        }
+      }
+      if (wireMat && Math.abs(f.wireOpacity - lastWire) > 0.015) {
+        lastWire = f.wireOpacity;
+        const showWire = f.wireOpacity > 0.02;
+        wireMat.opacity = f.wireOpacity;
+        for (const wc of wireClones) wc.visible = showWire;
+      }
     },
   };
 }
@@ -334,20 +368,28 @@ export interface TalkableNpc {
   shopId?: ShopId;
   getPosition: () => { x: number; y: number; z: number };
   getRoutine: (cycle: CycleSnapshot, trolley: TrolleyState) => string;
+  getLine?: (cycle: CycleSnapshot, narrative: NarrativeProgress, lineIdx: number) => string;
   lines: ReadonlyArray<string>;
 }
 
 export interface StreetLifeHandle {
   npcs: TalkableNpc[];
+  simsEngine: Sector9SimsEngine;
+  getActiveChatter: () => OverheardChatter | null;
   update: (dt: number, elapsed: number, cycle: CycleSnapshot, trolley: TrolleyState) => void;
 }
 
-export function buildStreetLife(root: THREE.Group, res: ResourceBag, assets: BlenderAssetPack): StreetLifeHandle {
+export function buildStreetLife(
+  root: THREE.Group,
+  res: ResourceBag,
+  assets: BlenderAssetPack,
+  perf: IPhonePerformanceProfile = DESKTOP_ROOM_PROFILE,
+): StreetLifeHandle {
   const rand = seededRandom(204977);
   const tails = createSharedTailGeos(res);
   const npcs: TalkableNpc[] = [];
 
-  // 1. Named Shopkeepers Attached to Each Corner Shop
+  // 1. Named Shopkeepers Attached to Each Corner Shop (opaque, no distant dissolve shells needed!)
   const chefKenta = buildCharacterModel(res, assets, tails, {
     species: 'future-punk',
     skin: '#e0b899',
@@ -356,7 +398,7 @@ export function buildStreetLife(root: THREE.Group, res: ResourceBag, assets: Ble
     pants: '#1e293b',
     hair: '#334155',
     wireColor: '#fb7185',
-  });
+  }, false);
   chefKenta.umbrella.visible = false;
   chefKenta.group.position.set(NOODLE_BAR_POS.x + 0.85, stationHeight(NOODLE_BAR_POS.x, NOODLE_BAR_POS.z), NOODLE_BAR_POS.z);
   chefKenta.group.rotation.y = Math.PI / 2;
@@ -385,7 +427,7 @@ export function buildStreetLife(root: THREE.Group, res: ResourceBag, assets: Ble
     pants: '#1e293b',
     hair: '#f97316',
     wireColor: '#22d3ee',
-  });
+  }, false);
   const sableBaseX = OPTICS_SHOP_POS.x - 2.15;
   const sableBaseZ = OPTICS_SHOP_POS.z + 0.6;
   drSable.group.position.set(sableBaseX, stationHeight(sableBaseX, sableBaseZ), sableBaseZ);
@@ -415,7 +457,7 @@ export function buildStreetLife(root: THREE.Group, res: ResourceBag, assets: Ble
     pants: '#0f172a',
     hair: '#22d3ee',
     wireColor: '#f472b6',
-  });
+  }, false);
   const minaX = ANALOG_SHOP_POS.x + 2.4;
   const minaZ = ANALOG_SHOP_POS.z - 1.2;
   mina9.group.position.set(minaX, stationHeight(minaX, minaZ), minaZ);
@@ -445,7 +487,7 @@ export function buildStreetLife(root: THREE.Group, res: ResourceBag, assets: Ble
     pants: '#1e293b',
     hair: '#94a3b8',
     wireColor: '#fbbf24',
-  });
+  }, false);
   const bakuX = CONBINI_POS.x - 2.35;
   const bakuZ = CONBINI_POS.z - 1.4;
   baku.group.position.set(bakuX, stationHeight(bakuX, bakuZ), bakuZ);
@@ -506,7 +548,7 @@ export function buildStreetLife(root: THREE.Group, res: ResourceBag, assets: Ble
       pants: '#0f172a',
       hair: s.hair,
       wireColor: s.accent,
-    });
+    }, false);
     rig.umbrella.visible = false;
     const sz = NOODLE_BAR_POS.z - 2.6 + s.seatIdx * 1.04;
     const sx = NOODLE_BAR_POS.x + 2.72;
@@ -588,7 +630,152 @@ export function buildStreetLife(root: THREE.Group, res: ResourceBag, assets: Ble
     ],
   });
 
-  // 4. 14 Strolling Pedestrians along BOTH East–West Boulevard & North–South Pedestrian Alley
+  // 4. Autonomous "The Sims" AI Street & Upstairs Residents with Floating Mood Plumbobs & Live Conversations!
+  const simsEngine = new Sector9SimsEngine();
+  interface SimVisual {
+    state: SimAgentState;
+    rig: CharacterRig;
+    plumbob: THREE.Mesh;
+    plumbobMat: THREE.MeshBasicMaterial;
+    phase: number;
+  }
+  const plumbobGeo = res.geo(new THREE.OctahedronGeometry(0.11, 0));
+  plumbobGeo.scale(0.65, 1.35, 0.65);
+
+  const simConfigs: Array<{
+    id: string;
+    name: string;
+    species: CharacterSpecies;
+    speciesLabel: string;
+    startAnchorId: string;
+    jacket: string;
+    accent: string;
+    hair: string;
+    hunger: number;
+    social: number;
+    curiosity: number;
+    floorLocked?: number;
+    lines: string[];
+  }> = [
+    {
+      id: 'sim-kiko',
+      name: 'Kiko',
+      species: 'kitsune-hybrid',
+      speciesLabel: 'Kitsune Sim',
+      startAnchorId: 'crosswalk-nw',
+      jacket: '#581c87',
+      accent: '#fb923c',
+      hair: '#fb923c',
+      hunger: 48,
+      social: 42,
+      curiosity: 78,
+      lines: [
+        'I live on this corner — grab noodles when I\'m hungry, chat at the crosswalk, and watch the static sky crack open.',
+        'Try climbing the glowing cyan steel stairs right beside White Dragon — Deckard\'s 2nd-floor Rain Loft is unlocked!',
+      ],
+    },
+    {
+      id: 'sim-vex',
+      name: 'Vex',
+      species: 'future-punk',
+      speciesLabel: 'Future-Punk Sim',
+      startAnchorId: 'noodle-east',
+      jacket: '#1e293b',
+      accent: '#22d3ee',
+      hair: '#f43f5e',
+      hunger: 32,
+      social: 46,
+      curiosity: 65,
+      lines: [
+        'Every time my hunger drops I drift right back to White Dragon. You can walk inside Analog Ghost, Kuro\'s Clinic, and Gekko Mart too!',
+        'Whatever you do, watch out past Block 32 on the boulevard — walk too far and you dissolve into polygons and snap right back here.',
+      ],
+    },
+    {
+      id: 'sim-tama',
+      name: 'Tama',
+      species: 'neko-hybrid',
+      speciesLabel: 'Neko Sim',
+      startAnchorId: 'conbini-front',
+      jacket: '#134e4a',
+      accent: '#5eead4',
+      hair: '#c084fc',
+      hunger: 72,
+      social: 38,
+      curiosity: 70,
+      lines: [
+        'Baku finally opened the doors to Gekko 24H! Step inside for chilled matcha or to find Mochi-X snoozing.',
+        'Mina-9 hid a pirate radio rig all the way up on the 3rd-floor roof above White Dragon — climb both flights of stairs to pulse the sky!',
+      ],
+    },
+    {
+      id: 'sim-kira',
+      name: 'Kira-X',
+      species: 'usagi-hybrid',
+      speciesLabel: 'Usagi Sim (2F Lounge)',
+      startAnchorId: 'lounge-2f',
+      jacket: '#701a75',
+      accent: '#34d399',
+      hair: '#fde047',
+      hunger: 80,
+      social: 52,
+      curiosity: 82,
+      floorLocked: FLOOR_2_Y,
+      lines: [
+        'Welcome up to the 2nd-Floor Bio-Hybrid Synth Arcade! Best rain view of the Shibuya crosswalk and Line 09 Trolley.',
+        'Wait till you see the apartment windows across the street — neighbors pacing, TVs flickering, patrol spinner sweeping the mist.',
+      ],
+    },
+  ];
+
+  const simVisuals: SimVisual[] = [];
+  for (let i = 0; i < simConfigs.length; i++) {
+    const cfg = simConfigs[i];
+    const st = simsEngine.registerSim({
+      id: cfg.id,
+      name: cfg.name,
+      speciesLabel: cfg.speciesLabel,
+      startAnchorId: cfg.startAnchorId,
+      hunger: cfg.hunger,
+      social: cfg.social,
+      curiosity: cfg.curiosity,
+      floorLocked: cfg.floorLocked,
+    });
+    const rig = buildCharacterModel(res, assets, tails, {
+      species: cfg.species,
+      skin: '#efd0bc',
+      jacket: cfg.jacket,
+      accent: cfg.accent,
+      pants: '#0f172a',
+      hair: cfg.hair,
+      wireColor: cfg.accent,
+    }, false);
+    const plumbobMat = res.mat(new THREE.MeshBasicMaterial({
+      color: moodPlumbobColor(st.mood),
+      transparent: true,
+      opacity: 0.88,
+    }));
+    const plumbob = new THREE.Mesh(plumbobGeo, plumbobMat);
+    plumbob.position.set(0, 2.28, 0);
+    rig.group.add(plumbob);
+    rig.group.position.set(st.x, st.y, st.z);
+    rig.group.rotation.y = st.yaw;
+    root.add(rig.group);
+    simVisuals.push({ state: st, rig, plumbob, plumbobMat, phase: i * 1.6 });
+
+    npcs.push({
+      id: cfg.id,
+      name: cfg.name,
+      role: 'Sector 9 Autonomous Resident',
+      speciesLabel: cfg.speciesLabel,
+      getPosition: () => rig.group.position,
+      getRoutine: () => activityStatusLabel(st),
+      getLine: (c, nav, idx) => buildReactiveSimLine(st, c, nav, cfg.lines, idx),
+      lines: cfg.lines,
+    });
+  }
+
+  // 5. Strolling Boulevard Passersby (dissolve into translucent polygon wireframes near Block 32!)
   interface Walker {
     rig: CharacterRig;
     axis: 'x' | 'z';
@@ -611,14 +798,15 @@ export function buildStreetLife(root: THREE.Group, res: ResourceBag, assets: Ble
   ];
 
   const walkers: Walker[] = [];
-  for (let i = 0; i < 14; i++) {
+  const walkerCount = perf.strollerCount;
+  for (let i = 0; i < walkerCount; i++) {
     const p = walkerPalettes[i % walkerPalettes.length];
-    const rig = buildCharacterModel(res, assets, tails, p);
-    const axis: 'x' | 'z' = i < 8 ? 'x' : 'z';
+    const rig = buildCharacterModel(res, assets, tails, p, true);
+    const axis: 'x' | 'z' = i < Math.ceil(walkerCount * 0.6) ? 'x' : 'z';
     const side = i % 2 === 0 ? -1 : 1;
     const lane = axis === 'x' ? side * (6.75 + (i % 3) * 0.45) : side * (4.15 + (i % 2) * 0.45);
     const dir = i % 4 < 2 ? -1 : 1;
-    const pos = -28 + (i / 14) * 56;
+    const pos = -28 + (i / walkerCount) * 56;
     const wx = axis === 'x' ? pos : lane;
     const wz = axis === 'x' ? lane : pos;
     rig.group.position.set(wx, stationHeight(wx, wz), wz);
@@ -666,11 +854,12 @@ export function buildStreetLife(root: THREE.Group, res: ResourceBag, assets: Ble
     { species: 'okami-hybrid', skin: '#cfa488', jacket: '#334155', accent: '#fb923c', pants: '#0f172a', hair: '#94a3b8', wireColor: '#fb923c' },
     { species: 'future-punk', skin: '#e6be9e', jacket: '#1e3a8a', accent: '#38bdf8', pants: '#0f172a', hair: '#f472b6', wireColor: '#38bdf8' },
   ];
-  for (let i = 0; i < 6; i++) {
+  const scooterCount = Math.min(scooterPalettes.length, perf.scooterCount);
+  for (let i = 0; i < scooterCount; i++) {
     const dir = i % 2 === 0 ? -1 : 1;
     const sz = dir < 0 ? SCOOTER_LANE_WEST_Z : SCOOTER_LANE_EAST_Z;
     const sc = buildCyberScooter(res, assets, tails, scooterPalettes[i]);
-    const sx = -31 + i * 11;
+    const sx = -31 + (i / scooterCount) * 62;
     sc.group.position.set(sx, 0, sz);
     sc.group.rotation.y = dir > 0 ? 0 : Math.PI;
     root.add(sc.group);
@@ -786,6 +975,41 @@ export function buildStreetLife(root: THREE.Group, res: ResourceBag, assets: Ble
       w.rig.applyDissolve(computeDissolveFactors(w.pos));
     }
 
+    // Step autonomous "The Sims" residents: walk between shops, chat face-to-face, spin mood plumbobs!
+    simsEngine.update(safeDt, elapsed, cycle, trolley);
+    for (const sv of simVisuals) {
+      const s = sv.state;
+      sv.rig.group.position.set(s.x, s.y, s.z);
+      sv.rig.group.rotation.y = s.yaw;
+      sv.rig.umbrella.visible = openUmbrellas && s.y < 1.0 && Math.abs(s.x) < 7.2;
+      if (sv.rig.tail) sv.rig.tail.rotation.y = Math.sin(elapsed * 3.2 + sv.phase) * 0.32;
+
+      if (s.walking) {
+        const stride = Math.sin(elapsed * 7.2 + sv.phase) * 0.56;
+        sv.rig.leftLeg.rotation.x = stride;
+        sv.rig.rightLeg.rotation.x = -stride;
+        sv.rig.leftArm.rotation.x = -stride * 0.65;
+        sv.rig.rightArm.rotation.x = sv.rig.umbrella.visible ? -0.9 : stride * 0.65;
+      } else {
+        sv.rig.leftLeg.rotation.x = 0;
+        sv.rig.rightLeg.rotation.x = 0;
+        if (s.activity === 'CHATTING') {
+          sv.rig.leftArm.rotation.x = -0.55 + Math.sin(elapsed * 4.2 + sv.phase) * 0.25;
+          sv.rig.rightArm.rotation.x = -0.65 + Math.cos(elapsed * 3.6 + sv.phase) * 0.28;
+        } else if (s.activity === 'EATING_NOODLES' || s.activity === 'LOUNGE_ARCADE') {
+          sv.rig.rightArm.rotation.x = -0.85 + Math.sin(elapsed * 3.4 + sv.phase) * 0.18;
+          sv.rig.leftArm.rotation.x = -0.7;
+        } else {
+          sv.rig.leftArm.rotation.x = -0.15;
+          sv.rig.rightArm.rotation.x = sv.rig.umbrella.visible ? -0.9 : -0.15;
+        }
+      }
+
+      sv.plumbob.rotation.y = elapsed * 2.1 + sv.phase;
+      sv.plumbob.position.y = 2.26 + Math.sin(elapsed * 3.0 + sv.phase) * 0.08;
+      sv.plumbobMat.color.set(moodPlumbobColor(s.mood));
+    }
+
     for (const s of scooters) {
       s.x += s.dir * s.speed * safeDt;
       if (s.x > 33.8) s.x = -33.8;
@@ -795,5 +1019,10 @@ export function buildStreetLife(root: THREE.Group, res: ResourceBag, assets: Ble
     }
   };
 
-  return { npcs, update };
+  return {
+    npcs,
+    simsEngine,
+    getActiveChatter: () => simsEngine.activeChatter,
+    update,
+  };
 }

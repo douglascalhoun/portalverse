@@ -1,12 +1,23 @@
 import { describe, expect, it } from 'vitest';
 import {
+  BOUNDARY_RESPAWN_POS,
+  BOUNDARY_TELEPORT_X,
   CROSS_ROAD_HALF_WIDTH,
   EASTER_EGGS,
   ENTRANCE_Z,
   EXIT_Z,
+  FLOOR_2_Y,
+  FLOOR_3_Y,
   PEDESTRIAN_HALF_WIDTH,
+  SIT_SPOTS,
+  SPIRE_FLOORS,
+  SUB_1_Y,
+  SUB_2_Y,
+  addRoomWallColliders,
+  computePlayerBoundaryFactor,
   createStationCollider,
   stationHeight,
+  type SolidBox,
 } from './terrain';
 import {
   DISSOLVE_END_DIST,
@@ -22,6 +33,16 @@ import {
   stepTrolley,
   trolleyStatusLabel,
 } from './worldState';
+import { DESKTOP_ROOM_PROFILE, IPHONE_ROOM_PROFILE, detectIPhoneMode } from './iphoneMode';
+import { Sector9SimsEngine, buildReactiveSimLine } from './simsEngine';
+import {
+  FOX_TAMING_LINES,
+  advanceFoxTaming,
+  getFoxStageLine,
+  stepCyberTaxi,
+  type CyberTaxiSim,
+} from './littlePrinceAndTraffic';
+import { DISTRICT_BUILDING_FOOTPRINTS } from './cityDistricts';
 
 describe('Sector 9 Rain Corner perpendicular intersection & portal contract', () => {
   it('keeps entrance and exit portals completely flat at Y = 0', () => {
@@ -87,8 +108,13 @@ describe('Neo-Tokyo day/night cycle, dynamic rain, and shop schedules', () => {
     expect(wRainy).toBeLessThan(85);
   });
 
-  it('gives each of the 4 shops distinct schedule activities across periods', () => {
-    expect(EASTER_EGGS).toHaveLength(5);
+  it('gives each of the 4 shops distinct schedule activities across periods and registers all 14 secrets', () => {
+    expect(EASTER_EGGS).toHaveLength(14);
+    expect(EASTER_EGGS.some(e => e.id === 'b612-glass-rose')).toBe(true);
+    expect(EASTER_EGGS.some(e => e.id === 'box-with-sheep')).toBe(true);
+    expect(EASTER_EGGS.some(e => e.id === 'golden-scarf-note')).toBe(true);
+    expect(EASTER_EGGS.some(e => e.id === 'underhive-cistern-pearl')).toBe(true);
+    expect(EASTER_EGGS.some(e => e.id === 'sump-smuggler-reel')).toBe(true);
     expect(getShopSchedule('noodles', 'MIDNIGHT').status).toBe('RUSH');
     expect(getShopSchedule('optics', 'HAZY_DAY').status).toBe('OPEN');
     expect(getShopSchedule('analog', 'PREDAWN').status).toBe('RUSH');
@@ -142,5 +168,326 @@ describe('polygon-mesh distance dissolve and perpendicular Electro-Punk Trolley'
     expect(boarded).toBe(true);
     expect(trolley.phase).toBe('DEPARTING');
     expect(TROLLEY_BOARDING_SECONDS).toBeGreaterThan(5);
+  });
+});
+
+describe('iPhone 17e Safari performant mode detection and budgets', () => {
+  it('auto-detects iPhone Safari user agents and selects the lighter iPhone performance budget + touch controls', () => {
+    const iphone = detectIPhoneMode({
+      userAgent:
+        'Mozilla/5.0 (iPhone; CPU iPhone OS 18_6 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.6 Mobile/15E148 Safari/604.1',
+      platform: 'iPhone',
+      maxTouchPoints: 5,
+      coarsePointer: true,
+      innerWidth: 390,
+      innerHeight: 844,
+    });
+    expect(iphone).toBe(IPHONE_ROOM_PROFILE);
+    expect(iphone.isIPhone).toBe(true);
+    expect(iphone.enableTouchControls).toBe(true);
+    expect(iphone.rainCount).toBeLessThan(DESKTOP_ROOM_PROFILE.rainCount);
+    expect(iphone.towerCount).toBeLessThan(DESKTOP_ROOM_PROFILE.towerCount);
+    expect(iphone.pointLightCount).toBeLessThan(DESKTOP_ROOM_PROFILE.pointLightCount);
+    expect(iphone.strollerCount).toBeLessThan(DESKTOP_ROOM_PROFILE.strollerCount);
+    expect(iphone.scooterCount).toBeLessThan(DESKTOP_ROOM_PROFILE.scooterCount);
+    expect(iphone.signScale).toBeLessThan(DESKTOP_ROOM_PROFILE.signScale);
+  });
+
+  it('supports URL query overrides (?profile=iphone, ?iphone=1, ?profile=desktop) and defaults desktop to high fidelity', () => {
+    const desktop = detectIPhoneMode({
+      userAgent: 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 Chrome/131.0.0.0 Safari/537.36',
+      platform: 'MacIntel',
+      maxTouchPoints: 0,
+      coarsePointer: false,
+      innerWidth: 1440,
+      innerHeight: 900,
+    });
+    expect(desktop).toBe(DESKTOP_ROOM_PROFILE);
+    expect(desktop.isIPhone).toBe(false);
+    expect(desktop.enableTouchControls).toBe(false);
+
+    expect(detectIPhoneMode({ search: '?world=doug-cassette-station&profile=iphone' }).isIPhone).toBe(true);
+    expect(detectIPhoneMode({ search: '?world=doug-cassette-station&iphone=1' }).isIPhone).toBe(true);
+    expect(
+      detectIPhoneMode({
+        userAgent: 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_6 like Mac OS X) Mobile/15E148 Safari/604.1',
+        search: '?world=doug-cassette-station&profile=desktop',
+      }).isIPhone,
+    ).toBe(false);
+  });
+});
+
+describe('multi-story stairs, solid interior walls, Sims AI engine, and Block 32 polygon warp', () => {
+  it('supports climbing NW exterior stairs smoothly to 2F Deckard Loft and 3F Pirate Roof while keeping ground level clear underneath', () => {
+    // Ground level under Deckard's 2F Loft remains at 0.14m when walking on Floor 1
+    expect(stationHeight(-10.2, -11.4, 0.14)).toBeCloseTo(0.14, 3);
+    // Climbing NW stair ramp smoothly from X=-6.5 -> landing X=-13.8
+    let curY = 0.14;
+    for (let x = -6.5; x >= -13.8; x -= 0.45) {
+      curY = stationHeight(x, -6.8, curY);
+    }
+    curY = stationHeight(-13.8, -6.8, curY);
+    expect(curY).toBeCloseTo(FLOOR_2_Y, 2);
+    // Standing inside Deckard's 2nd-Floor Loft holds steady at FLOOR_2_Y
+    expect(stationHeight(-10.2, -11.4, curY)).toBeCloseTo(FLOOR_2_Y, 3);
+    // Climbing 2F -> 3F West catwalk stair ramp up to Rooftop Broadcast Deck
+    for (let z = -14.6; z <= -9.2; z += 0.4) {
+      curY = stationHeight(-14.8, z, curY);
+    }
+    curY = stationHeight(-14.8, -9.2, curY);
+    expect(curY).toBeCloseTo(FLOOR_3_Y, 2);
+    expect(stationHeight(-10.2, -11.4, curY)).toBeCloseTo(FLOOR_3_Y, 3);
+  });
+
+  it('keeps players inside multi-floor room walls while letting them walk cleanly through open doorways', () => {
+    const boxes: SolidBox[] = [];
+    addRoomWallColliders(boxes, {
+      minX: -14.3,
+      maxX: -6.1,
+      minZ: -15.2,
+      maxZ: -7.6,
+      minY: FLOOR_2_Y,
+      maxY: FLOOR_2_Y + 4.0,
+      thickness: 0.25,
+      doors: [{ side: 'west', center: -11.4, width: 2.3 }],
+    });
+    const col = createStationCollider(boxes, []);
+    // Walking through open West doorway at Z=-11.4 on Floor 2 passes unobstructed
+    const [dx, dz] = col.move([-14.8, FLOOR_2_Y, -11.4], [-14.0, FLOOR_2_Y, -11.4], 0.35, 1.8);
+    expect(dx).toBeCloseTo(-14.0, 2);
+    expect(dz).toBeCloseTo(-11.4, 2);
+    // Walking into solid East wall on Floor 2 pushes player back inside
+    const [wx] = col.move([-6.8, FLOOR_2_Y, -11.4], [-6.15, FLOOR_2_Y, -11.4], 0.35, 1.8);
+    expect(wx).toBeLessThan(-6.5);
+    // On Ground Floor (Y=0.14), the Floor 2 walls do NOT block ground movement
+    const [gx] = col.move([-6.8, 0.14, -11.4], [-6.15, 0.14, -11.4], 0.35, 1.8);
+    expect(gx).toBeCloseTo(-6.15, 2);
+  });
+
+  it('dematerializes players approaching Block 32 and teleports them back to Sector 9 crosswalk while keeping portals unobstructed', () => {
+    // Portals along X=0 remain completely clear of boundary dematerialization!
+    expect(computePlayerBoundaryFactor(0, ENTRANCE_Z).shouldTeleport).toBe(false);
+    expect(computePlayerBoundaryFactor(0, EXIT_Z).shouldTeleport).toBe(false);
+    expect(computePlayerBoundaryFactor(29.5, 0).dematerialize01).toBeGreaterThan(0.3);
+
+    let warped = false;
+    const col = createStationCollider([], [], {
+      onBoundaryTeleport: () => { warped = true; },
+    });
+    const [rx, rz] = col.move([29.5, 0, 0], [BOUNDARY_TELEPORT_X + 0.5, 0, 0], 0.35, 1.8);
+    expect(warped).toBe(true);
+    expect(rx).toBe(BOUNDARY_RESPAWN_POS[0]);
+    expect(rz).toBe(BOUNDARY_RESPAWN_POS[1]);
+  });
+
+  it('runs autonomous Sims motives, pairs nearby residents for overheard chatter, and adapts dialogue to narrative events', () => {
+    const engine = new Sector9SimsEngine();
+    const a = engine.registerSim({ id: 'a', name: 'Kiko', speciesLabel: 'Kitsune Sim', startAnchorId: 'noodle-east', social: 40 });
+    const b = engine.registerSim({ id: 'b', name: 'Vex', speciesLabel: 'Future-Punk Sim', startAnchorId: 'noodle-south', social: 40 });
+    const snap = sampleWorldCycle(40);
+    const trolley = createTrolleyState(14);
+    engine.update(0.1, 1.0, snap, trolley);
+    expect(a.chatPartnerId).toBe('b');
+    expect(b.chatPartnerId).toBe('a');
+    expect(engine.activeChatter?.line).toContain('Kiko');
+
+    const line = buildReactiveSimLine(
+      a,
+      snap,
+      { orderedNoodles: false, visitedLoft: false, pulsedRooftopSignal: true, teleportedFromBoundary: false, secretsFound: 2 },
+      ['Fallback line'],
+      0,
+    );
+    expect(line).toContain('pirate transmitter');
+  });
+
+  it('supports walking smoothly up all 6 weaving staircases of The Static Spire from 1F Casino to 7F Cloud Nine Rooftop (37.4m)', () => {
+    // 1F Casino floor
+    let y = stationHeight(15.2, 18.5, 0.14);
+    expect(y).toBeCloseTo(SPIRE_FLOORS[0], 2);
+
+    // S1: 1F -> 2F Moss Balcony (X: 15.2 -> 6.6 along Z=18.5)
+    for (let x = 15.2; x >= 6.6; x -= 0.4) y = stationHeight(x, 18.5, y);
+    y = stationHeight(5.8, 18.5, y);
+    expect(y).toBeCloseTo(SPIRE_FLOORS[1], 2);
+
+    // S2: 2F -> 3F Teahouse (Flat landing at X=6.4 -> Exterior South Fire Escape X: 7.2 -> 15.6 along Z=28.2)
+    y = stationHeight(6.4, 28.2, y);
+    expect(y).toBeCloseTo(SPIRE_FLOORS[1], 2);
+    for (let x = 7.2; x <= 15.6; x += 0.4) y = stationHeight(x, 28.2, y);
+    y = stationHeight(15.6, 28.2, y);
+    expect(y).toBeCloseTo(SPIRE_FLOORS[2], 2);
+
+    // S3: 3F -> 4F Clockwork Pigeon Roost (Exterior East Gallery Z: 26.4 -> 18.0 along X=17.2)
+    for (let z = 26.4; z >= 18.0; z -= 0.4) y = stationHeight(17.2, z, y);
+    y = stationHeight(17.2, 18.0, y);
+    expect(y).toBeCloseTo(SPIRE_FLOORS[3], 2);
+
+    // S4: 4F -> 5F Midnight Vinyl Library (Exterior North Neon Bridge X: 15.6 -> 7.0 along Z=16.6)
+    for (let x = 15.6; x >= 7.0; x -= 0.4) y = stationHeight(x, 16.6, y);
+    y = stationHeight(7.0, 16.6, y);
+    expect(y).toBeCloseTo(SPIRE_FLOORS[4], 2);
+
+    // S5: 5F -> 6F Cloud Bonsai Bridge (Exterior West Cloud Stair Z: 18.4 -> 26.6 along X=5.6)
+    for (let z = 18.4; z <= 26.6; z += 0.4) y = stationHeight(5.6, z, y);
+    y = stationHeight(5.6, 26.6, y);
+    expect(y).toBeCloseTo(SPIRE_FLOORS[5], 2);
+
+    // S6: 6F -> 7F Cloud Nine Super Chill Rooftop Deck (Warm Cedar Stair X: 7.2 -> 15.6 along Z=26.4)
+    for (let x = 7.2; x <= 15.6; x += 0.4) y = stationHeight(x, 26.4, y);
+    y = stationHeight(11.4, 22.4, y);
+    expect(y).toBeCloseTo(SPIRE_FLOORS[6], 2);
+  });
+
+  it('connects all 2F roofs in an unbroken 360-degree loop (including West Overpass), express ramp to Spire 2F, sit-able balconies, and trolley ride override', () => {
+    // Walk across North Glass Sky-Bridge (NW Loft -> NE 2F Arcade) at Y = 4.4
+    expect(stationHeight(0, -13.1, FLOOR_2_Y)).toBeCloseTo(FLOOR_2_Y, 2);
+    // Walk South along East Boulevard Elevated Overpass (NE Arcade -> SE Gekko 2F Terrace) directly over trolley tracks!
+    expect(stationHeight(12.2, 0, FLOOR_2_Y)).toBeCloseTo(FLOOR_2_Y, 2);
+    expect(stationHeight(10.6, 12.2, FLOOR_2_Y)).toBeCloseTo(FLOOR_2_Y, 2);
+    // Walk West across South Lantern Sky-Bridge to SW Analog Ghost 2F Listening Balcony!
+    expect(stationHeight(0, 12.2, FLOOR_2_Y)).toBeCloseTo(FLOOR_2_Y, 2);
+    expect(stationHeight(-10.5, 12.2, FLOOR_2_Y)).toBeCloseTo(FLOOR_2_Y, 2);
+    // Walk North along NEW West Neon Sky-Overpass back to NW Deckard's 2F Stair Landing (complete 360° loop!)
+    let westY = FLOOR_2_Y;
+    for (let z = 8.2; z >= -7.0; z -= 0.5) {
+      westY = stationHeight(-13.3, z, westY);
+      expect(westY).toBeCloseTo(FLOOR_2_Y, 2);
+    }
+    // Walk South up the glass connector sky-ramp from SE Gekko 2F (4.4) -> Static Spire 2F Moss Balcony (6.4)!
+    let rampY = FLOOR_2_Y;
+    for (let z = 15.7; z <= 17.5; z += 0.3) rampY = stationHeight(11.1, z, rampY);
+    rampY = stationHeight(11.1, 17.5, rampY);
+    expect(rampY).toBeCloseTo(SPIRE_FLOORS[1], 2);
+
+    // Plenty of scenic sit-able balconies across Ground, 2F Sky-Bridges, West Overpass, and Cloud Nine Summit
+    expect(SIT_SPOTS.length).toBeGreaterThanOrEqual(14);
+
+    // Collider overrideMove carries a seated trolley passenger smoothly with the moving tram!
+    const col = createStationCollider([], [], {
+      overrideMove: () => [-12.5, -2.5],
+    });
+    expect(col.move([7.4, 0.22, -3.2], [7.4, 0.22, -3.2], 0.35, 1.8)).toEqual([-12.5, -2.5]);
+  });
+
+  it('yields Cyber-Taxis before the Shibuya crosswalk on red, resumes on green, and wraps cleanly past Block 32', () => {
+    const taxi: CyberTaxiSim = { x: -8.5, z: 4.0, dir: 1, maxSpeed: 6.0, speed: 6.0, honkCooldown: 0 };
+    for (let i = 0; i < 40; i++) stepCyberTaxi(taxi, 0.05, true);
+    expect(taxi.speed).toBeLessThan(0.2);
+    expect(taxi.x).toBeLessThan(-5.0);
+
+    // Resumes smoothly when crosswalk yields clear
+    for (let i = 0; i < 30; i++) stepCyberTaxi(taxi, 0.05, false);
+    expect(taxi.speed).toBeGreaterThan(4.5);
+
+    // Wraps cleanly past Block 32 east edge back to west spawn
+    taxi.x = 33.7;
+    stepCyberTaxi(taxi, 0.1, false);
+    expect(taxi.x).toBeLessThan(-30);
+  });
+
+  it('progresses Renard-B612 Golden Fox taming arc and drives Little Prince reactive Sims dialogue', () => {
+    let stage = 0;
+    expect(getFoxStageLine(stage)).toContain('tame me');
+    stage = advanceFoxTaming(stage);
+    expect(stage).toBe(1);
+    expect(getFoxStageLine(stage)).toContain('four o\'clock');
+    stage = advanceFoxTaming(stage);
+    expect(stage).toBe(2);
+    expect(getFoxStageLine(stage)).toContain('invisible to the eyes');
+    stage = advanceFoxTaming(stage);
+    expect(stage).toBe(FOX_TAMING_LINES.length - 1);
+    expect(advanceFoxTaming(stage)).toBe(FOX_TAMING_LINES.length - 1);
+
+    const engine = new Sector9SimsEngine();
+    const sim = engine.registerSim({ id: 'p', name: 'Mina', speciesLabel: 'Neko Sim', startAnchorId: 'noodle-east' });
+    const snap = sampleWorldCycle(40);
+    const roseLine = buildReactiveSimLine(
+      sim,
+      snap,
+      { orderedNoodles: false, visitedLoft: false, pulsedRooftopSignal: false, teleportedFromBoundary: false, tendedRose: true, foxTameStage: 0, secretsFound: 3 },
+      ['Fallback'],
+      0,
+    );
+    expect(roseLine).toContain('B-612 Rose');
+  });
+
+  it('keeps all expanded North/South/Flank district buildings clear of the N-S portal avenue, E-W boulevard, and each other', () => {
+    expect(DISTRICT_BUILDING_FOOTPRINTS.length).toBeGreaterThanOrEqual(15);
+    expect(SIT_SPOTS.length).toBeGreaterThanOrEqual(16);
+
+    for (const b of DISTRICT_BUILDING_FOOTPRINTS) {
+      // Never encroach on the N-S pedestrian/portal avenue (X in [-4.5, +4.5])
+      const clearsPedestrianAve = b.maxX < -PEDESTRIAN_HALF_WIDTH || b.minX > PEDESTRIAN_HALF_WIDTH;
+      expect(clearsPedestrianAve, `${b.id} must clear N-S pedestrian avenue`).toBe(true);
+
+      // Never encroach on the E-W vehicle/trolley boulevard (Z in [-5.8, +5.8])
+      const clearsBoulevard = b.maxZ < -CROSS_ROAD_HALF_WIDTH || b.minZ > CROSS_ROAD_HALF_WIDTH;
+      expect(clearsBoulevard, `${b.id} must clear E-W vehicle boulevard`).toBe(true);
+    }
+
+    // Zero overlaps between any two district building footprints
+    for (let i = 0; i < DISTRICT_BUILDING_FOOTPRINTS.length; i++) {
+      for (let j = i + 1; j < DISTRICT_BUILDING_FOOTPRINTS.length; j++) {
+        const a = DISTRICT_BUILDING_FOOTPRINTS[i];
+        const b = DISTRICT_BUILDING_FOOTPRINTS[j];
+        const overlapsX = a.minX < b.maxX && a.maxX > b.minX;
+        const overlapsZ = a.minZ < b.maxZ && a.maxZ > b.minZ;
+        expect(overlapsX && overlapsZ, `${a.id} overlaps ${b.id}`).toBe(false);
+      }
+    }
+  });
+
+  it('connects all 3 street-to-Sub-1 descents, full Sub-1 tunnel network, Sub-2 Deep Geothermal Sump (-8.4m), and Clock Archive 2F Mezzanine seamlessly', () => {
+    expect(SIT_SPOTS.length).toBeGreaterThanOrEqual(18);
+
+    // 1. Descend U1 (SW Subway Concourse X: -7.8 -> -13.0 along Z=18.4) cleanly from 0.14m -> SUB_1_Y (-4.2m)
+    let y = stationHeight(-7.8, 18.4, 0.14);
+    for (let x = -7.8; x >= -13.2; x -= 0.4) {
+      y = stationHeight(x, 18.4, y);
+    }
+    expect(y).toBeCloseTo(SUB_1_Y, 2);
+
+    // 2. Walk North along the ENTIRE West Collector Tunnel (Z: 18.4 -> -17.8 at X=-12.4) staying at SUB_1_Y without snapping to street!
+    for (let z = 18.4; z >= -17.8; z -= 1.0) {
+      y = stationHeight(-12.4, z, y);
+      expect(y).toBeCloseTo(SUB_1_Y, 2);
+    }
+
+    // 3. Climb back UP U2 (NW Sewer-Market Alley X: -13.0 -> -7.6 along Z=-17.8) smoothly to street level (0.14m)
+    for (let x = -13.0; x <= -7.4; x += 0.4) {
+      y = stationHeight(x, -17.8, y);
+    }
+    expect(y).toBeCloseTo(0.14, 2);
+
+    // 4. Descend U3 (SE 1F Casino Basement Vault X: 13.2 -> 8.0 along Z=25.6) -> Central Spine -> Mid Cross-Gallery -> U4 -> Sub-2 (-8.4m)!
+    let y3 = stationHeight(13.2, 25.6, 0.14);
+    for (let x = 13.2; x >= 7.6; x -= 0.4) y3 = stationHeight(x, 25.6, y3);
+    expect(y3).toBeCloseTo(SUB_1_Y, 2);
+    // Cross SE Connector -> Central Spine -> North to Mid Cross-Gallery (Z: 25.6 -> 0.0 at X=0)
+    for (let x = 7.6; x >= 0; x -= 0.8) {
+      y3 = stationHeight(x, 25.6, y3);
+      expect(y3).toBeCloseTo(SUB_1_Y, 2);
+    }
+    for (let z = 25.6; z >= -1.6; z -= 1.2) {
+      y3 = stationHeight(0, z, y3);
+      expect(y3).toBeCloseTo(SUB_1_Y, 2);
+    }
+    // Walk West into U4 Ramp (X: -5.3 -> -10.8 along Z=-1.6) down to Sub-Level 2 Deep Geothermal Sump (-8.4m)!
+    for (let x = 0; x >= -11.2; x -= 0.4) {
+      y3 = stationHeight(x, -1.6, y3);
+    }
+    expect(y3).toBeCloseTo(SUB_2_Y, 2);
+    // Walk across Sub-2 Geothermal Turbine Hall (X: -11.2 -> +2.0 at Z=0) staying at SUB_2_Y!
+    for (let x = -11.2; x <= 2.0; x += 0.8) {
+      y3 = stationHeight(x, 0, y3);
+      expect(y3).toBeCloseTo(SUB_2_Y, 2);
+    }
+
+    // 5. Climb Clock Archive interior stair (Z: -29.4 -> -34.6 along X=-14.0) onto 2F Clock-Gear Mezzanine (4.4m)!
+    let cy = stationHeight(-14.0, -29.4, 0.0);
+    for (let z = -29.4; z >= -34.8; z -= 0.4) cy = stationHeight(-14.0, z, cy);
+    expect(cy).toBeCloseTo(FLOOR_2_Y, 2);
+    expect(stationHeight(-10.8, -32.2, cy)).toBeCloseTo(FLOOR_2_Y, 2);
   });
 });
