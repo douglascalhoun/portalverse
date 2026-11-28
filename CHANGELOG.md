@@ -2,6 +2,16 @@
 
 Notable changes and design decisions in **Portalverse**, newest first. Each section names the commit(s) it shipped in and the *why* behind each decision so contributors and their agents stay in sync across sessions.
 
+## Phone portrait: chat dock no longer covers the HUD buttons — Unreleased (2026-11-28)
+
+### Fixed
+
+- **Chat dock overlapping the top action row on phones (`app/main.ts`, `app/styles.css`)**: on a portrait phone the top bar wraps into two rows (room badge + Meta View, then Music / Voice / Journal / Rooms…), but the touch layout pinned the chat dock at a fixed `top: 66px`, right on top of the second row. `main.ts` now measures the bottom of `.hud-top` with a `ResizeObserver` into `--hud-top-bottom`, and the overlays that hang under the HUD on touch screens (chat dock, tutorial card, voice popover, toasts) sit just below it.
+
+### Design & engineering decisions
+
+- **Measure the bar, don't guess its height:** how many rows the top bar takes depends on width, safe-area insets, font size and which buttons are visible, so any fixed offset is wrong somewhere. The old fixed offsets stay as the fallback in `var(--hud-top-bottom, ...)` for the first frame.
+
 ## Ember Havens: Seven Havens' south plaza with a firebender troupe — Unreleased (2026-11-28)
 
 ### Added

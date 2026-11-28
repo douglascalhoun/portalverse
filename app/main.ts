@@ -179,6 +179,22 @@ async function boot(): Promise<void> {
 
   const btnShareLink = document.getElementById('btn-share-link')!;
   const hudEl = document.getElementById('hud')!;
+
+  // Overlays pinned under the HUD (chat dock, tutorial card, voice popover, touch toasts) sit
+  // below its real bottom edge. On phones the top bar wraps to two rows, so a fixed offset
+  // put the chat dock on top of the action buttons.
+  const hudTopEl = hudEl.querySelector<HTMLElement>('.hud-top');
+  if (hudTopEl) {
+    const syncHudTopBottom = () => {
+      const rect = hudTopEl.getBoundingClientRect();
+      if (rect.height > 0) {
+        document.documentElement.style.setProperty('--hud-top-bottom', `${Math.ceil(rect.bottom)}px`);
+      }
+    };
+    new ResizeObserver(syncHudTopBottom).observe(hudTopEl);
+    window.addEventListener('resize', syncHudTopBottom);
+    syncHudTopBottom();
+  }
   const metaViewOverlay = document.getElementById('meta-view-overlay')!;
   const btnCosmos = document.getElementById('btn-cosmos')!;
   const btnWorldsOpenCosmos = document.getElementById('btn-worlds-open-cosmos')!;
