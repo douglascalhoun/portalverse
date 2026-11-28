@@ -87,6 +87,12 @@
           "position": [0, 0, 35.75],
           "yaw": 0
         }
+      },
+      "routeLinks": {
+        "exit": {
+          "targetWorldId": "jp-warp-jade",
+          "targetSpawnId": "west"
+        }
       }
     },
     {
@@ -102,6 +108,12 @@
         "default": {
           "position": [0, 0, 35.75],
           "yaw": 0
+        }
+      },
+      "routeLinks": {
+        "entrance": {
+          "targetWorldId": "jp-warp-jade",
+          "targetSpawnId": "east"
         }
       }
     },
@@ -142,7 +154,7 @@
       "name": "Jade Warp Room",
       "owner": "jpwhitaker",
       "author": "JP (jpwhitaker)",
-      "description": "A compact circular stone warp room. Walk straight to continue the promenade, or take a side portal directly to another polished room.",
+      "description": "A compact circular crossing in the continuous room circuit. Walk straight to tour every polished room, or turn to join another point on the circuit.",
       "accentColor": "#70dfbd",
       "kind": "local",
       "allowFlight": false,
@@ -150,29 +162,37 @@
         "default": {
           "position": [0, 0, 11.5],
           "yaw": 0
+        },
+        "west": {
+          "position": [-12, 0, 0],
+          "yaw": -1.5707963267948966
+        },
+        "east": {
+          "position": [12, 0, 0],
+          "yaw": 1.5707963267948966
         }
       },
       "portals": [
         {
           "id": "west",
-          "label": "Laser Forcefield Arena",
-          "subtitle": "Shortcut to another room",
+          "label": "Jungle Path",
+          "subtitle": "Continue the circuit",
           "position": [-12, 0, 0],
           "yaw": 1.5707963267948966,
-          "targetWorldId": "laser-lab",
-          "targetSpawnId": "entrance",
-          "colorA": "#ff2a85",
+          "targetWorldId": "jp-jungle-path",
+          "targetSpawnId": "exit",
+          "colorA": "#0b8442",
           "oneWay": true
         },
         {
           "id": "east",
-          "label": "Honey in da Hood Ya Heard",
-          "subtitle": "Shortcut to another room",
+          "label": "Apartment",
+          "subtitle": "Continue the circuit",
           "position": [12, 0, 0],
           "yaw": -1.5707963267948966,
-          "targetWorldId": "honey-hood",
+          "targetWorldId": "jp-apartment",
           "targetSpawnId": "entrance",
-          "colorA": "#fbbf24",
+          "colorA": "#f4a259",
           "oneWay": true
         }
       ]
@@ -258,6 +278,12 @@
           "position": [-12.18, 0.02, 60.06],
           "yaw": -0.7191
         }
+      },
+      "routeLinks": {
+        "exit": {
+          "targetWorldId": "jp-warp-amber",
+          "targetSpawnId": "west"
+        }
       }
     },
     {
@@ -273,6 +299,12 @@
         "default": {
           "position": [0, 0, 35.75],
           "yaw": 0
+        }
+      },
+      "routeLinks": {
+        "entrance": {
+          "targetWorldId": "jp-warp-amber",
+          "targetSpawnId": "east"
         }
       }
     },
@@ -313,7 +345,7 @@
       "name": "Amber Warp Room",
       "owner": "jpwhitaker",
       "author": "JP (jpwhitaker)",
-      "description": "A compact circular stone warp room. Walk straight to continue the promenade, or take a side portal directly to another polished room.",
+      "description": "A compact circular crossing in the continuous room circuit. Walk straight to tour every polished room, or turn to join another point on the circuit.",
       "accentColor": "#efc276",
       "kind": "local",
       "allowFlight": false,
@@ -321,29 +353,37 @@
         "default": {
           "position": [0, 0, 11.5],
           "yaw": 0
+        },
+        "west": {
+          "position": [-12, 0, 0],
+          "yaw": -1.5707963267948966
+        },
+        "east": {
+          "position": [12, 0, 0],
+          "yaw": 1.5707963267948966
         }
       },
       "portals": [
         {
           "id": "west",
-          "label": "Jungle Path",
-          "subtitle": "Shortcut to another room",
+          "label": "Palace Lagoon",
+          "subtitle": "Continue the circuit",
           "position": [-12, 0, 0],
           "yaw": 1.5707963267948966,
-          "targetWorldId": "jp-jungle-path",
-          "targetSpawnId": "entrance",
-          "colorA": "#0b8442",
+          "targetWorldId": "eric-palace-lagoon",
+          "targetSpawnId": "exit",
+          "colorA": "#f2b866",
           "oneWay": true
         },
         {
           "id": "east",
-          "label": "Sector 9 Rain Corner",
-          "subtitle": "Shortcut to another room",
+          "label": "Laser Forcefield Arena",
+          "subtitle": "Continue the circuit",
           "position": [12, 0, 0],
           "yaw": -1.5707963267948966,
-          "targetWorldId": "doug-cassette-station",
+          "targetWorldId": "laser-lab",
           "targetSpawnId": "entrance",
-          "colorA": "#22d3ee",
+          "colorA": "#ff2a85",
           "oneWay": true
         }
       ]
@@ -378,6 +418,12 @@
           "position": [0, 0, 35.75],
           "yaw": 0
         }
+      },
+      "routeLinks": {
+        "exit": {
+          "targetWorldId": "jp-warp-violet",
+          "targetSpawnId": "west"
+        }
       }
     },
     {
@@ -393,6 +439,12 @@
         "default": {
           "position": [0, 0, 35.75],
           "yaw": 0
+        }
+      },
+      "routeLinks": {
+        "entrance": {
+          "targetWorldId": "jp-warp-violet",
+          "targetSpawnId": "east"
         }
       }
     },
@@ -433,7 +485,7 @@
       "name": "Violet Warp Room",
       "owner": "jpwhitaker",
       "author": "JP (jpwhitaker)",
-      "description": "A compact circular stone warp room. Walk straight to continue the promenade, or take a side portal directly to another polished room.",
+      "description": "A compact circular crossing in the continuous room circuit. Walk straight to tour every polished room, or turn to join another point on the circuit.",
       "accentColor": "#bca1ef",
       "kind": "local",
       "allowFlight": false,
@@ -441,29 +493,37 @@
         "default": {
           "position": [0, 0, 11.5],
           "yaw": 0
+        },
+        "west": {
+          "position": [-12, 0, 0],
+          "yaw": -1.5707963267948966
+        },
+        "east": {
+          "position": [12, 0, 0],
+          "yaw": 1.5707963267948966
         }
       },
       "portals": [
         {
           "id": "west",
-          "label": "Apartment",
-          "subtitle": "Shortcut to another room",
+          "label": "Honey in da Hood Ya Heard",
+          "subtitle": "Continue the circuit",
           "position": [-12, 0, 0],
           "yaw": 1.5707963267948966,
-          "targetWorldId": "jp-apartment",
-          "targetSpawnId": "entrance",
-          "colorA": "#f4a259",
+          "targetWorldId": "honey-hood",
+          "targetSpawnId": "exit",
+          "colorA": "#fbbf24",
           "oneWay": true
         },
         {
           "id": "east",
-          "label": "Alpine Snow Run",
-          "subtitle": "Shortcut to another room",
+          "label": "Sector 9 Rain Corner",
+          "subtitle": "Continue the circuit",
           "position": [12, 0, 0],
           "yaw": -1.5707963267948966,
-          "targetWorldId": "alpine-sled",
+          "targetWorldId": "doug-cassette-station",
           "targetSpawnId": "entrance",
-          "colorA": "#818cf8",
+          "colorA": "#22d3ee",
           "oneWay": true
         }
       ]

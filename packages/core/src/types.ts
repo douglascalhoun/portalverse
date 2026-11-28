@@ -60,6 +60,8 @@ export interface WorldManifest {
   /** Side portals placed by the room builder (reserved across all variants). */
   customPortalSlots?: number;
   portals?: PortalDefinition[];
+  /** Explicit route endpoints; unlisted ends keep the catalog-order promenade. */
+  routeLinks?: Partial<Record<'entrance' | 'exit', Pick<PortalDefinition, 'targetWorldId' | 'targetSpawnId'>>>;
 }
 
 export interface RegistryFile {

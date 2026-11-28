@@ -1,0 +1,126 @@
+<!doctype html>
+<html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"></head><body>
+<style>
+#warp-circuit { color:var(--foreground); font-family:var(--font-sans); display:grid; gap:12px; }
+#warp-circuit .controls { display:flex; flex-wrap:wrap; gap:8px; align-items:center; padding-right:90px; }
+#warp-circuit .actions { display:flex; flex-wrap:wrap; gap:8px; }
+#warp-circuit svg { display:block; width:100%; height:510px; overflow:visible; }
+#warp-circuit .track { fill:none; stroke:var(--muted-foreground); stroke-opacity:.55; stroke-width:3; }
+#warp-circuit .traced { fill:none; stroke:var(--chart-1); stroke-width:3; }
+#warp-circuit .junction { fill:var(--card); stroke:var(--foreground); stroke-width:1.5; }
+#warp-circuit .room { fill:var(--background); stroke:var(--muted-foreground); stroke-width:1; }
+#warp-circuit .seen { fill:var(--chart-1); fill-opacity:.22; stroke:var(--chart-1); }
+#warp-circuit text { fill:var(--foreground); font-family:var(--font-sans); font-size:var(--font-size-base,14px); text-anchor:middle; dominant-baseline:middle; }
+#warp-circuit .traveler { fill:var(--chart-2); stroke:var(--background); stroke-width:2; }
+#warp-circuit .legend { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:6px 12px; }
+#warp-circuit .legend span { min-width:0; }
+#warp-circuit .muted { color:var(--muted-foreground); }
+#warp-circuit .current { font-weight:500; }
+@media(max-width:480px) { #warp-circuit .legend { grid-template-columns:repeat(2,minmax(0,1fr)); } }
+</style>
+<div id="warp-circuit">
+  <div class="controls"><label class="form-label" for="wc-start">Start at</label><select id="wc-start" class="form-select"><option value="jp-warp-jade">Jade</option><option value="jp-warp-amber">Amber</option><option value="jp-warp-violet">Violet</option></select><span class="muted">15 rooms · 3 crossings · 1 circuit</span></div>
+  <svg id="wc-map" role="img" aria-label="A single continuous circuit crossing itself at Jade, Amber, and Violet warp rooms. Numbered stops are the fifteen polished rooms."></svg>
+  <div class="actions"><button type="button" class="btn" id="wc-left">Turn left</button><button type="button" class="btn btn-primary" id="wc-straight">Go straight</button><button type="button" class="btn" id="wc-right">Turn right</button><button type="button" class="btn" id="wc-lap">Trace a straight lap</button></div>
+  <div id="wc-status" class="current" aria-live="polite"></div>
+  <div class="legend" id="wc-legend" aria-label="Room names"></div>
+</div>
+<script id="wc-data" type="application/json">[{"id":"jp-reef","name":"Reef","hub":false,"doors":[{"id":"entrance","to":"jp-warp-violet","spawn":"exit"},{"id":"exit","to":"jp-jungle-path","spawn":"entrance"}]},{"id":"jp-jungle-path","name":"Jungle","hub":false,"doors":[{"id":"entrance","to":"jp-reef","spawn":"exit"},{"id":"exit","to":"jp-warp-jade","spawn":"west"}]},{"id":"jp-apartment","name":"Apartment","hub":false,"doors":[{"id":"entrance","to":"jp-warp-jade","spawn":"east"},{"id":"exit","to":"jp-relay","spawn":"entrance"}]},{"id":"jp-relay","name":"Relay","hub":false,"doors":[{"id":"entrance","to":"jp-apartment","spawn":"exit"},{"id":"exit","to":"jp-abyss","spawn":"entrance"}]},{"id":"jp-abyss","name":"Abyss","hub":false,"doors":[{"id":"entrance","to":"jp-relay","spawn":"exit"},{"id":"exit","to":"jp-warp-jade","spawn":"entrance"}]},{"id":"jp-warp-jade","name":"Jade Warp Room","hub":true,"doors":[{"id":"entrance","to":"jp-abyss","spawn":"exit"},{"id":"exit","to":"jp-visage","spawn":"entrance"},{"id":"west","to":"jp-jungle-path","spawn":"exit"},{"id":"east","to":"jp-apartment","spawn":"entrance"}]},{"id":"jp-visage","name":"Visage","hub":false,"doors":[{"id":"entrance","to":"jp-warp-jade","spawn":"exit"},{"id":"exit","to":"eric-palace-lagoon","spawn":"entrance"}]},{"id":"eric-palace-lagoon","name":"Palace Lagoon","hub":false,"doors":[{"id":"entrance","to":"jp-visage","spawn":"exit"},{"id":"exit","to":"jp-warp-amber","spawn":"west"}]},{"id":"laser-lab","name":"Laser Arena","hub":false,"doors":[{"id":"entrance","to":"jp-warp-amber","spawn":"east"},{"id":"exit","to":"alpine-sled","spawn":"entrance"}]},{"id":"alpine-sled","name":"Alpine Snow","hub":false,"doors":[{"id":"entrance","to":"laser-lab","spawn":"exit"},{"id":"exit","to":"eric-biolum-grove","spawn":"entrance"}]},{"id":"eric-biolum-grove","name":"Redwood Grove","hub":false,"doors":[{"id":"entrance","to":"alpine-sled","spawn":"exit"},{"id":"exit","to":"jp-warp-amber","spawn":"entrance"}]},{"id":"jp-warp-amber","name":"Amber Warp Room","hub":true,"doors":[{"id":"entrance","to":"eric-biolum-grove","spawn":"exit"},{"id":"exit","to":"eric-sun-observatory","spawn":"entrance"},{"id":"west","to":"eric-palace-lagoon","spawn":"exit"},{"id":"east","to":"laser-lab","spawn":"entrance"}]},{"id":"eric-sun-observatory","name":"Observatory","hub":false,"doors":[{"id":"entrance","to":"jp-warp-amber","spawn":"exit"},{"id":"exit","to":"honey-hood","spawn":"entrance"}]},{"id":"honey-hood","name":"Honey Hood","hub":false,"doors":[{"id":"entrance","to":"eric-sun-observatory","spawn":"exit"},{"id":"exit","to":"jp-warp-violet","spawn":"west"}]},{"id":"doug-cassette-station","name":"Sector 9","hub":false,"doors":[{"id":"entrance","to":"jp-warp-violet","spawn":"east"},{"id":"exit","to":"frostfire-hollow","spawn":"entrance"}]},{"id":"frostfire-hollow","name":"Frostfire Hollow","hub":false,"doors":[{"id":"entrance","to":"doug-cassette-station","spawn":"exit"},{"id":"exit","to":"eric-starlight-pavilion","spawn":"entrance"}]},{"id":"eric-starlight-pavilion","name":"Starlight Pavilion","hub":false,"doors":[{"id":"entrance","to":"frostfire-hollow","spawn":"exit"},{"id":"exit","to":"jp-warp-violet","spawn":"entrance"}]},{"id":"jp-warp-violet","name":"Violet Warp Room","hub":true,"doors":[{"id":"entrance","to":"eric-starlight-pavilion","spawn":"exit"},{"id":"exit","to":"jp-reef","spawn":"entrance"},{"id":"west","to":"honey-hood","spawn":"exit"},{"id":"east","to":"doug-cassette-station","spawn":"entrance"}]}]</script>
+<script>
+(()=>{
+const root=document.getElementById('warp-circuit'),svg=root.querySelector('#wc-map');
+const data=JSON.parse(document.getElementById('wc-data').textContent),by=new Map(data.map(n=>[n.id,n]));
+const ids={J:'jp-warp-jade',A:'jp-warp-amber',V:'jp-warp-violet'};
+const ordinary=data.filter(n=>!n.hub),index=new Map(ordinary.map((n,i)=>[n.id,i+1]));
+const names={...Object.fromEntries(data.map(n=>[n.id,n.name])),[ids.J]:'Jade',[ids.A]:'Amber',[ids.V]:'Violet'};
+const opposite={entrance:'exit',exit:'entrance',west:'east',east:'west'},compass=['exit','east','entrance','west'];
+const segments=[
+ {a:'J',b:'J',out:'east',into:'entrance',type:'top',rooms:['jp-apartment','jp-relay','jp-abyss']},
+ {a:'J',b:'A',out:'exit',into:'west',type:'ja',rooms:['jp-visage','eric-palace-lagoon']},
+ {a:'A',b:'A',out:'east',into:'entrance',type:'left',rooms:['laser-lab','alpine-sled','eric-biolum-grove']},
+ {a:'A',b:'V',out:'exit',into:'west',type:'av',rooms:['eric-sun-observatory','honey-hood']},
+ {a:'V',b:'V',out:'east',into:'entrance',type:'right',rooms:['doug-cassette-station','frostfire-hollow','eric-starlight-pavilion']},
+ {a:'V',b:'J',out:'exit',into:'west',type:'vj',rooms:['jp-reef','jp-jungle-path']}
+];
+let state={world:ids.J,entry:'entrance'},visited=new Set(),steps=0,origin=null,busy=false,edges=new Map(),points=new Map(),traces=[];
+const S='http://www.w3.org/2000/svg';
+function element(tag,attrs,parent=svg){const el=document.createElementNS(S,tag);for(const [k,v]of Object.entries(attrs))el.setAttribute(k,String(v));parent.append(el);return el;}
+function text(x,y,value){const el=element('text',{x,y});el.textContent=value;return el;}
+function point(c,t){const q=1-t;return [q*q*q*c[0][0]+3*q*q*t*c[1][0]+3*q*t*t*c[2][0]+t*t*t*c[3][0],q*q*q*c[0][1]+3*q*q*t*c[1][1]+3*q*t*t*c[2][1]+t*t*t*c[3][1]];}
+function path(c){return `M${c[0]} C${c[1]} ${c[2]} ${c[3]}`;}
+function partial(c,a,b){const pts=Array.from({length:21},(_,i)=>point(c,a+(b-a)*i/20));return 'M'+pts.map(p=>p.join(',')).join(' L');}
+function key(world,door){return world+':'+door;}
+function draw(){
+ const w=svg.clientWidth||700;svg.setAttribute('viewBox',`0 0 ${w} 510`);svg.replaceChildren();edges=new Map();points=new Map();
+ const h={J:[w*.5,165],A:[w*.23,355],V:[w*.77,355]},petal=Math.min(w*.29,195),top=Math.min(w*.55,245);
+ for(const [name,p]of Object.entries(h))points.set(ids[name],p);
+ const curves={top:[h.J,[h.J[0]-top*.7,h.J[1]-top*.7],[h.J[0]+top*.7,h.J[1]-top*.7],h.J],
+ left:[h.A,[h.A[0]-petal*.7,h.A[1]+petal*.7],[h.A[0]-petal*.7,h.A[1]-petal*.7],h.A],
+ right:[h.V,[h.V[0]+petal*.7,h.V[1]-petal*.7],[h.V[0]+petal*.7,h.V[1]+petal*.7],h.V],
+ ja:[h.J,[h.J[0]-50,h.J[1]+50],[h.A[0]+50,h.A[1]-50],h.A],
+ av:[h.A,[h.A[0]+55,510],[h.V[0]-55,510],h.V],
+ vj:[h.V,[h.V[0]-50,h.V[1]-50],[h.J[0]+50,h.J[1]+50],h.J]};
+ for(const segment of segments){
+  const c=curves[segment.type],chain=[ids[segment.a],...segment.rooms,ids[segment.b]],length=chain.length-1;
+  element('path',{d:path(c),class:'track'});
+  const t=segment.rooms.length===3?.61:.5,p=point(c,t),q=point(c,t+.02),angle=Math.atan2(q[1]-p[1],q[0]-p[0])*180/Math.PI;
+  element('path',{d:'M-4,-4 L1,0 L-4,4',fill:'none',stroke:'var(--muted-foreground)','stroke-width':1.5,transform:`translate(${p}) rotate(${angle})`});
+  segment.rooms.forEach((id,i)=>points.set(id,point(c,(i+1)/length)));
+  for(let i=0;i<length;i++){
+   const from=chain[i],to=chain[i+1],out=i===0?segment.out:'exit',back=i===length-1?segment.into:'entrance';
+   const actual=by.get(from).doors.find(d=>d.id===out);
+   if(actual.to!==to||actual.spawn!==back)throw Error('Diagram differs from room routes');
+   edges.set(key(from,out),{c,a:i/length,b:(i+1)/length});
+   edges.set(key(to,back),{c,a:(i+1)/length,b:i/length});
+  }
+ }
+ for(const edgeKey of traces){const e=edges.get(edgeKey);if(e)element('path',{d:partial(e.c,e.a,e.b),class:'traced'});}
+ ordinary.forEach(n=>{const [x,y]=points.get(n.id);element('circle',{cx:x,cy:y,r:12,class:'room'+(visited.has(n.id)?' seen':'')});text(x,y,index.get(n.id));});
+ for(const [name,p]of Object.entries(h)){
+  element('circle',{cx:p[0],cy:p[1],r:25,class:'junction'});
+  for(const sign of [-1,1])element('line',{x1:p[0]-17,y1:p[1]-sign*17,x2:p[0]+17,y2:p[1]+sign*17,stroke:'var(--muted-foreground)','stroke-width':1});
+  text(p[0],p[1]+39,names[ids[name]]);
+ }
+ const [x,y]=points.get(state.world);element('circle',{id:'wc-traveler',cx:x,cy:y,r:7,class:'traveler'});
+ root.querySelectorAll('button').forEach(b=>b.disabled=busy);
+ root.querySelector('#wc-left').disabled=busy||!by.get(state.world).hub;
+ root.querySelector('#wc-right').disabled=busy||!by.get(state.world).hub;
+ root.querySelector('#wc-start').disabled=busy;
+ for(const n of ordinary){const el=root.querySelector(`[data-room="${n.id}"]`);if(el)el.className=n.id===state.world?'current':'';}
+}
+function status(){
+ const returned=origin&&state.world===origin.world&&state.entry===opposite[origin.door];
+ root.querySelector('#wc-status').textContent=returned?`${names[state.world]} · Back through the opposite door · ${visited.size}/15 rooms visited · ${steps} crossings`:
+ `${names[state.world]} · ${visited.size}/15 rooms visited · ${steps} crossings`;
+}
+function save(){if(window.openai?.setWidgetState)window.openai.setWidgetState({modelContent:{world:state.world,enteredThrough:state.entry,visitedRooms:[...visited]},privateContent:{state,steps,origin,traces}}).catch(()=>{});}
+async function advance(turn=0,duration=350){
+ let out=opposite[state.entry];if(by.get(state.world).hub)out=compass[(compass.indexOf(out)+turn+4)%4];
+ if(turn!==0||!origin||(state.world===origin.world&&state.entry===opposite[origin.door])){
+  origin={world:state.world,door:out};steps=0;visited=new Set(by.get(state.world).hub?[]:[state.world]);traces=[];
+ }
+ const door=by.get(state.world).doors.find(d=>d.id===out),edgeKey=key(state.world,out),edge=edges.get(edgeKey);
+ busy=true;draw();
+ if(!matchMedia('(prefers-reduced-motion: reduce)').matches&&duration){await new Promise(resolve=>{
+  const started=performance.now();function frame(now){const t=Math.min(1,(now-started)/duration),p=point(edge.c,edge.a+(edge.b-edge.a)*t);
+   const marker=root.querySelector('#wc-traveler');marker.setAttribute('cx',p[0]);marker.setAttribute('cy',p[1]);
+   if(t<1)requestAnimationFrame(frame);else resolve();}requestAnimationFrame(frame);
+ });}
+ traces=[...new Set([...traces,edgeKey])];state={world:door.to,entry:door.spawn};steps++;if(!by.get(state.world).hub)visited.add(state.world);
+ busy=false;draw();status();save();
+}
+root.querySelector('#wc-left').onclick=()=>advance(-1);
+root.querySelector('#wc-straight').onclick=()=>advance(0);
+root.querySelector('#wc-right').onclick=()=>advance(1);
+root.querySelector('#wc-lap').onclick=async()=>{
+ for(let i=0;i<21;i++){await advance(0,180);if(state.world===origin.world&&state.entry===opposite[origin.door])break;}
+};
+root.querySelector('#wc-start').onchange=e=>{state={world:e.target.value,entry:'entrance'};steps=0;origin=null;traces=[];visited.clear();draw();status();save();};
+root.querySelector('#wc-legend').replaceChildren(...ordinary.map(n=>{const e=document.createElement('span');e.dataset.room=n.id;e.textContent=index.get(n.id)+'. '+n.name;return e;}));
+function restore(s){const p=s?.privateContent;if(!p||!by.has(p.state?.world)||!opposite[p.state?.entry])return;state=p.state;steps=p.steps||0;origin=p.origin||null;traces=p.traces||[];visited=new Set(s.modelContent?.visitedRooms||[]);}
+restore(window.openai?.widgetState);window.addEventListener('openai:set_globals',e=>{if(!busy){restore(e.detail?.globals?.widgetState);draw();status();}});
+new ResizeObserver(()=>{if(!busy)draw();}).observe(svg);draw();status();
+})();
+</script>
+
+</body></html>

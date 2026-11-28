@@ -2,6 +2,20 @@
 
 Notable changes and design decisions in **Portalverse**, newest first. Each section names the commit(s) it shipped in and the *why* behind each decision so contributors and their agents stay in sync across sessions.
 
+## Warp rooms — one self-crossing circuit — Unreleased (2026-11-28)
+
+### Changed / Added
+
+- Replaced one-way side shortcuts with reciprocal connections. The original fifteen polished rooms remain in order; the circuit now passes through each warp room twice, once along each opposite-door pair. Its 21 crossings complete a lap with no duplicated destination rooms and no warp-to-warp edges.
+- Added east–west junction passes between Jungle and Apartment, Palace and Laser Arena, and Honey Hood and Sector 9. Original north–south junction passes stay in place. Turning selects another position/direction on the same circuit; continuing straight from any doorway visits every polished room and returns through the opposite door.
+- Added explicit manifest route endpoints with catalog-order fallback for ordinary rooms and isolated comparison tours. Preloading now follows actual graph connections within the existing depth budget; cached previews have separate east/west arrival views.
+- Added an interactive folded-circuit diagram in `docs/diagrams/warp-circuit.html` with straight/left/right travel and a full-lap trace, using the actual route data.
+
+### Design & engineering decisions
+
+- JP clarified that running straight must reach every room, even after choosing a side portal. Three separate loops would not satisfy that. Threading one circuit through both axes of each junction satisfies the all-rooms lap while retaining the existing room order, compact hubs, and polished-only catalog.
+- Tests trace all 42 directed doorway starts, verify reciprocal links, exact opposite-door returns, all fifteen rooms once per lap, both axes of all three junctions, graph-based preloading, distinct side snapshots, comparison tours, and diagram/data consistency.
+
 ## Warp rooms — compact crossings and direct room shortcuts — Unreleased (2026-11-28)
 
 ### Changed

@@ -29,6 +29,7 @@ import { isOneWay } from './PortalMesh';
 import { createSceneTarget } from './sceneTarget';
 import { createPortalWindowMaterial } from './portalAtmosphere';
 import { roomWindow, type Heading } from './roomWindow';
+import { connectedRoomWindow } from '../portal/routeNetwork';
 
 type Aperture = PortalVisualHandle['aperture'];
 type LocalLoader = (worldId: string) => Promise<WorldModule> | undefined;
@@ -172,7 +173,7 @@ const proxyTurn = new THREE.Quaternion();
 const proxyPos = new THREE.Vector3();
 
 function snapshotKey(worldId: string, spawnId?: string): string {
-  const normalized = spawnId === 'exit' ? 'exit' : 'entrance';
+  const normalized = spawnId && spawnId !== 'default' ? spawnId : 'entrance';
   return `${worldId}:${normalized}`;
 }
 
@@ -508,6 +509,7 @@ export class PortalPreviews {
   private lastElapsed = 0;
   private readonly idle: () => Promise<void>;
   private readonly order: readonly string[];
+  private readonly useRouteNetwork: boolean;
   private windowRadius: number;
   private maxLivePortals: number;
   private renderFarPortalsEnabled: boolean;
@@ -533,6 +535,7 @@ export class PortalPreviews {
   ) {
     this.idle = options.idle ?? nextIdle;
     this.order = options.order ?? catalogOrder;
+    this.useRouteNetwork = !options.order && sessionCatalog.worlds.some(room => room.routeLinks);
     this.windowRadius = options.windowRadius ?? 2;
     this.maxLivePortals = options.maxLivePortals ?? 4;
     this.renderFarPortalsEnabled = options.renderFarPortals ?? true;
@@ -596,8 +599,7 @@ export class PortalPreviews {
     if (!current()) return room;
     const steps = [
       () => this.compile(room, id, current),
-      () => this.captureSnapshot(room, 'entrance'),
-      () => this.captureSnapshot(room, 'exit'),
+      ...this.snapshotSpawnIds(room).map(spawnId => () => this.captureSnapshot(room, spawnId)),
     ];
     for (const step of steps) {
       if (!entry.urgent) {
@@ -799,7 +801,7 @@ export class PortalPreviews {
     this.finishTrip();
     this.activeRoom = room;
     const center = room.module.manifest.id;
-    const window = roomWindow(this.order, center, heading, this.windowRadius);
+    const window = this.nearbyRooms(center, heading);
     // Include static side links: warp junctions must warm every reachable doorway.
     const neighbours = new Set(window.filter(entry => entry.distance === 1).map(entry => entry.id));
     for (const { portal } of room.portals) {
@@ -831,7 +833,13 @@ export class PortalPreviews {
 
   /** Whether `id` is one of the rooms kept loaded around `centerId`. */
   keeps(centerId: string, id: string): boolean {
-    return roomWindow(this.order, centerId, 1, this.windowRadius).some(entry => entry.id === id);
+    return this.nearbyRooms(centerId, 1).some(entry => entry.id === id);
+  }
+
+  private nearbyRooms(center: string, heading: Heading) {
+    return this.useRouteNetwork
+      ? connectedRoomWindow(sessionCatalog.worlds, center, heading, this.windowRadius)
+      : roomWindow(this.order, center, heading, this.windowRadius);
   }
 
   private needsLoad(id: string): boolean {
@@ -884,8 +892,12 @@ export class PortalPreviews {
     return this.snapshots.get(snapshotKey(portal.targetWorldId, portal.targetSpawnId));
   }
 
-  /** Capture a 512x512 POV-aligned reference snapshot of a room from its entrance or exit sightline. */
-  private captureSnapshot(room: RoomInstance, spawnId: 'entrance' | 'exit'): void {
+  private snapshotSpawnIds(room: RoomInstance): string[] {
+    return [...new Set(['entrance', 'exit', ...Object.keys(room.module.manifest.spawns).filter(id => id !== 'default')])];
+  }
+
+  /** Cache each arrival sightline separately, including junction side doors. */
+  private captureSnapshot(room: RoomInstance, spawnId: string): void {
     this.applySnapshotsToRoom(room);
     const key = snapshotKey(room.module.manifest.id, spawnId);
     let snap = this.snapshots.get(key);
@@ -979,8 +991,7 @@ export class PortalPreviews {
     this.activeRoom = activeRoom;
     this.applySnapshotsToMounted();
     for (const room of this.mountedRooms()) {
-      this.captureSnapshot(room, 'entrance');
-      this.captureSnapshot(room, 'exit');
+      for (const spawnId of this.snapshotSpawnIds(room)) this.captureSnapshot(room, spawnId);
     }
     this.applySnapshotsToMounted();
   }

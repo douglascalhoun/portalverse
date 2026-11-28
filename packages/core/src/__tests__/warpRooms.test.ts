@@ -1,10 +1,13 @@
 import { describe, expect, it } from 'vitest';
+import { readFileSync } from 'node:fs';
 import * as THREE from 'three/webgpu';
 import registry from '../../../../registry.json';
 import type { RegistryFile, WorldContext, RoomCollider } from '../types';
 import { catalogForTour } from '../portal/roomTour';
-import { routeGates, threshold } from '../portal/roomLayout';
+import { routeGates } from '../portal/roomLayout';
+import { roomDoors, oppositeDoor, connectedRoomWindow } from '../portal/routeNetwork';
 import { carryThroughPortal, crossingYawDelta } from '../engine/portalCrossing';
+import { PortalPreviews } from '../engine/PortalPreviews';
 import { RoomInstance } from '../engine/RoomInstance';
 import { mountWarpRoom, WARP_GATE_RADIUS, WARP_WALK_RADIUS } from '../rooms/warpRoom';
 
@@ -26,47 +29,68 @@ describe('warp junction network', () => {
     }
   });
 
-  it('walking straight across a hub reaches the former next room, forward and backward', () => {
-    for (const id of hubIds) {
-      const at = catalog.findIndex(room => room.id === id);
-      const before = catalog[(at - 1 + catalog.length) % catalog.length];
-      const after = catalog[(at + 1) % catalog.length];
-      expect(routeGates(before.id, catalog)[1].targetWorldId).toBe(id);
-      expect(routeGates(id, catalog)[1].targetWorldId).toBe(after.id);
-      expect(routeGates(after.id, catalog)[0].targetWorldId).toBe(id);
-      expect(routeGates(id, catalog)[0].targetWorldId).toBe(before.id);
-      for (const source of [before.id, id, after.id]) {
-        for (const portal of routeGates(source, catalog)) {
-          const arrival = threshold(portal.targetSpawnId as 'entrance' | 'exit');
-          expect(crossingYawDelta(portal.yaw!, 1, arrival.yaw)).toBeCloseTo(0);
-          expect(portal.position[0]).toBe(0);
-          expect(portal.position[1]).toBe(0);
-        }
+  it('every doorway has a reciprocal receiving door, with no warp-to-warp connections', () => {
+    for (const room of catalog) {
+      for (const door of roomDoors(room.id, catalog)) {
+        const back = roomDoors(door.targetWorldId, catalog).find(p => p.id === door.targetSpawnId)!;
+        expect(back, `${room.id}:${door.id}`).toBeDefined();
+        expect(back.targetWorldId).toBe(room.id);
+        expect(back.targetSpawnId).toBe(door.id);
+        if (hubIds.includes(room.id)) expect(polished).toContain(door.targetWorldId);
       }
     }
   });
 
-  it('every doorway in a warp room leads directly to a polished non-warp room', () => {
-    for (const id of hubIds) {
-      const hub = catalog.find(room => room.id === id)!;
-      const gates = [...routeGates(id, catalog), ...hub.portals!];
-      expect(new Set(gates.map(portal => portal.targetWorldId)).size).toBe(4);
-      for (const portal of gates) {
-        expect(polished).toContain(portal.targetWorldId);
-        expect(hubIds).not.toContain(portal.targetWorldId);
-      }
-      for (const portal of hub.portals!) {
-        expect(Math.abs(portal.position[0])).toBe(WARP_GATE_RADIUS);
-        expect(portal.targetSpawnId).toBe('entrance');
-        const arrival = threshold('entrance');
-        const source = new THREE.Vector3(...portal.position);
-        const step = new THREE.Vector3(0, 0, -0.3).applyAxisAngle(new THREE.Vector3(0, 1, 0), portal.yaw!);
-        const landed = carryThroughPortal(source.clone().add(step), source,
-          crossingYawDelta(portal.yaw!, 1, arrival.yaw), new THREE.Vector3(...arrival.position));
-        expect(landed.x).toBeCloseTo(0);
-        expect(landed.z).toBeCloseTo(35.95);
+  it('going straight from every door tours all fifteen rooms and returns through its opposite', () => {
+    for (const start of catalog) {
+      for (const departure of roomDoors(start.id, catalog)) {
+        let world = start.id;
+        let door = departure.id;
+        const states = new Set<string>();
+        const visits: string[] = [];
+        let last = departure;
+        for (let step = 0; step < 50; step++) {
+          const state = `${world}:${door}`;
+          if (states.has(state)) break;
+          states.add(state);
+          visits.push(world);
+          last = roomDoors(world, catalog).find(p => p.id === door)!;
+          world = last.targetWorldId;
+          door = oppositeDoor(last.targetSpawnId!)!;
+        }
+        expect(world).toBe(start.id);
+        expect(door).toBe(departure.id);
+        expect(last.targetSpawnId).toBe(oppositeDoor(departure.id));
+        expect(visits).toHaveLength(21);
+        expect(visits.filter(id => polished.includes(id)).sort()).toEqual([...polished].sort());
+        for (const id of hubIds) expect(visits.filter(visited => visited === id)).toHaveLength(2);
       }
     }
+  });
+
+  it('retains the original polished-room order on the full forward circuit', () => {
+    const visits: string[] = [];
+    let id = 'jp-reef';
+    let door = 'exit';
+    for (let i = 0; i < 21; i++) {
+      if (polished.includes(id)) visits.push(id);
+      const link = roomDoors(id, catalog).find(p => p.id === door)!;
+      id = link.targetWorldId;
+      door = oppositeDoor(link.targetSpawnId!)!;
+    }
+    expect(visits).toEqual(polished);
+    expect(id).toBe('jp-reef');
+    expect(door).toBe('exit');
+  });
+
+  it('preloads real connections two steps away rather than old catalog neighbors', () => {
+    const window = connectedRoomWindow(catalog, 'jp-warp-jade');
+    const direct = window.filter(r => r.distance === 1).map(r => r.id);
+    expect(direct.sort()).toEqual(['jp-abyss', 'jp-visage', 'jp-jungle-path', 'jp-apartment'].sort());
+    expect(window.map(r => r.id)).not.toContain('jp-warp-jade');
+    expect(new Set(window.map(r => r.id)).size).toBe(window.length);
+    expect(connectedRoomWindow(catalog, 'jp-jungle-path', 1, 1).map(r => r.id))
+      .toEqual(['jp-warp-jade', 'jp-reef']);
   });
 
   it('uses compact actual doorway anchors for walking, previews, and safe spawn positions', async () => {
@@ -141,4 +165,47 @@ it('mounts independent, level rotundas with clear straight paths and complete cl
   expect(a.scene.children).toHaveLength(0);
   expect(b.scene.children.length).toBeGreaterThan(0);
   b.cleanups.forEach(fn => fn());
+});
+
+
+it('warms and retains the actual four junction neighbors and queues only connected outer rooms', async () => {
+  let target: THREE.RenderTarget | null = null;
+  const renderer = { coordinateSystem: THREE.WebGPUCoordinateSystem,
+    getDrawingBufferSize: (out: THREE.Vector2) => out.set(800, 600),
+    getRenderTarget: () => target, setRenderTarget: (next: THREE.RenderTarget | null) => { target = next; },
+    render: () => {}, compileAsync: async () => {},
+  } as unknown as THREE.WebGPURenderer;
+  const loads: string[] = [];
+  const previews = new PortalPreviews(renderer, async id => {
+    loads.push(id);
+    return { manifest: catalog.find(room => room.id === id)!, mount() {} };
+  }, { idle: async () => {} });
+  const hub = await RoomInstance.mount({ manifest: catalog.find(room => room.id === 'jp-warp-jade')!, mount() {} }, renderer);
+  try {
+    await previews.syncPinnedForRoom(hub, 1, true);
+    for (let i = 0; i < 20; i++) await new Promise(resolve => setTimeout(resolve, 0));
+    expect([...loads].sort()).toEqual(['jp-visage', 'jp-abyss', 'jp-jungle-path', 'jp-apartment',
+      'eric-palace-lagoon', 'jp-relay', 'jp-reef'].sort());
+    for (const id of loads) expect(previews.keeps('jp-warp-jade', id)).toBe(true);
+    expect(previews.keeps('jp-warp-jade', 'laser-lab')).toBe(false);
+    await previews.prepare('jp-warp-jade');
+    const snapshots = (previews as unknown as { snapshots: Map<string, { target: THREE.RenderTarget }> }).snapshots;
+    const views = ['entrance', 'exit', 'west', 'east'].map(id => snapshots.get(`jp-warp-jade:${id}`));
+    expect(views.every(Boolean)).toBe(true);
+    expect(new Set(views.map(view => view!.target)).size).toBe(4);
+  } finally { previews.clear(); hub.dispose(); }
+});
+
+
+it('keeps the interactive diagram identical to the actual room network', () => {
+  const html = readFileSync(new URL('../../../../docs/diagrams/warp-circuit.html', import.meta.url), 'utf8');
+  const data = JSON.parse(html.match(/<script id="wc-data" type="application\/json">(.*?)<\/script>/s)![1]) as Array<{
+    id: string; doors: Array<{ id: string; to: string; spawn: string }>;
+  }>;
+  expect(data.map(room => room.id)).toEqual(catalog.map(room => room.id));
+  for (const room of data) {
+    expect(room.doors).toEqual(roomDoors(room.id, catalog).map(portal => ({
+      id: portal.id, to: portal.targetWorldId, spawn: portal.targetSpawnId,
+    })));
+  }
 });

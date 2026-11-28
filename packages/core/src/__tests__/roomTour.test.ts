@@ -102,18 +102,17 @@ describe('Visages comparison tour', () => {
     const previews = new PortalPreviews(renderer, async () => undefined!);
     const expected = search ? [...VISAGES_TOUR] : fullCatalog.worlds
       .filter(room => room.inRotation !== false && !room.comparisonOnly).map(room => room.id);
-    const count = expected.length;
     try {
       expect(sessionCatalog.worlds.map(room => room.id)).toEqual(expected);
       // Verify the real default preview order; an explicit test order would hide
       // a regression where the directory changed but prefetch still used all rooms.
       expect((previews as unknown as { order: string[] }).order).toEqual(expected);
-      for (const [i, manifest] of sessionCatalog.worlds.entries()) {
+      for (const manifest of sessionCatalog.worlds) {
         const room = await RoomInstance.mount({ manifest, mount() {} }, renderer);
         try {
           expect(room.portals.map(handle => handle.portal.targetWorldId))
             .toEqual([...(manifest.portals ?? []).map(portal => portal.targetWorldId),
-              expected[(i - 1 + count) % count], expected[(i + 1) % count]]);
+              ...routeGates(manifest.id, sessionCatalog.worlds).map(portal => portal.targetWorldId)]);
         } finally {
           room.dispose();
         }
