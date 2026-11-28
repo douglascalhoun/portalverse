@@ -12,6 +12,7 @@ import {
 import type { BlenderAssetPack, ResourceBag } from './city';
 import type { CityPbrMaterialPack } from './pbrMaterials';
 import type { IPhonePerformanceProfile } from './iphoneMode';
+import { mergeStaticMeshesInGroup } from './perfBatch';
 
 export interface CityDetailsHandle {
   triggerDrawWellWater: () => string;
@@ -562,6 +563,19 @@ export async function buildCityDetailsAndVignettes(
     return { x: bx, y: by, z: wireZ + Math.sin(t * Math.PI) * 0.6, phase: i * 1.17 };
   });
   g.add(birdMesh);
+
+  // Batch all static micro-vignette & archway meshes by material while keeping animated pieces live!
+  mergeStaticMeshesInGroup(g, res, {
+    skipObjects: new Set<THREE.Object3D>([
+      wellBucket,
+      winchRoller,
+      hazardLamp,
+      kittenTail,
+      geoGlobe,
+      ...acFans,
+    ]),
+    skipMaterials: new Set<THREE.Material>([dotMat]),
+  });
 
   let wellLift = 0;
 

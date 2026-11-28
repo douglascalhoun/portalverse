@@ -12,10 +12,12 @@ import {
 import type { BlenderAssetPack, ResourceBag } from './city';
 import type { CityPbrMaterialPack } from './pbrMaterials';
 import type { IPhonePerformanceProfile } from './iphoneMode';
+import { buildInstancedGltfGroup, mergeStaticMeshesInGroup } from './perfBatch';
 
 export interface UnderhiveAndCanopyHandle {
   triggerCisternListen: () => string;
   triggerSumpValve: () => string;
+  setLightingElevation: (playerY: number) => void;
   update: (dt: number, elapsed: number) => void;
 }
 
@@ -272,8 +274,7 @@ export async function buildUnderhiveAndCanopy(
   cageLampInst.instanceMatrix.needsUpdate = true;
   canopyGroup.add(cageLampInst);
 
-  // 8 Sculpted Blender 4.0 `underhive_pipe_gantry.glb` overhead X-braced truss & bundled coolant-pipe sky-bridges!
-  // Spanning North Ave, South Ave, East Blvd, and West Blvd cleanly above 2F sky-bridges & well clear of the Spire!
+  // 8 GPU-Instanced Sculpted Blender 4.0 `underhive_pipe_gantry.glb` overhead X-braced pipe bridges (5 draw calls total!)
   const gantrySpecs: ReadonlyArray<{ x: number; y: number; z: number; ry: number; sx: number }> = [
     { x: 0.0, y: 9.6, z: -26.4, ry: 0.05, sx: 1.15 },
     { x: 0.0, y: 14.4, z: -15.2, ry: -0.06, sx: 1.25 },
@@ -285,14 +286,13 @@ export async function buildUnderhiveAndCanopy(
     { x: 26.8, y: 15.6, z: 0.0, ry: Math.PI / 2 + 0.05, sx: 1.24 },
   ];
   const gantryCount = perf.isIPhone ? 4 : gantrySpecs.length;
-  for (let i = 0; i < gantryCount; i++) {
-    const gs = gantrySpecs[i];
-    const gantry = assets.pipeGantry.scene.clone(true);
-    gantry.position.set(gs.x, gs.y, gs.z);
-    gantry.rotation.y = gs.ry;
-    gantry.scale.set(gs.sx, 1.0, 1.0);
-    canopyGroup.add(gantry);
-  }
+  canopyGroup.add(
+    buildInstancedGltfGroup(
+      assets.pipeGantry.scene,
+      gantrySpecs.slice(0, gantryCount),
+      'instanced-pipe-gantries',
+    ),
+  );
 
   await breathe();
 
@@ -685,18 +685,15 @@ export async function buildUnderhiveAndCanopy(
     addBox(sub2, sz, sz * 0.85, sz, cx, SUB_2_Y + sz * 0.425, cz, pbr.wood);
     solids.boxes.push({ minX: cx - sz * 0.55, maxX: cx + sz * 0.55, minZ: cz - sz * 0.55, maxZ: cz + sz * 0.55, minY: SUB_2_Y, maxY: SUB_2_Y + sz });
   }
-  // Sculpted Blender `cyber_utility_cluster.glb` transformer/valve rigs tucked in Sub-1 & Sub-2 corners!
-  const underUtilSpots: ReadonlyArray<{ x: number; y: number; z: number; ry: number; parent: THREE.Group }> = [
-    { x: 2.95, y: SUB_1_Y, z: -13.6, ry: -Math.PI * 0.5, parent: sub1 },
-    { x: -2.95, y: SUB_1_Y, z: -9.8, ry: Math.PI * 0.5, parent: sub1 },
-    { x: -11.8, y: SUB_2_Y, z: -5.4, ry: 0.25, parent: sub2 },
-    { x: 1.4, y: SUB_2_Y, z: -5.2, ry: -Math.PI * 0.5, parent: sub2 },
+  // GPU-Instanced Sculpted Blender `cyber_utility_cluster.glb` rigs tucked in Sub-1 & Sub-2 corners (7 draw calls total!)
+  const underUtilSpots: ReadonlyArray<{ x: number; y: number; z: number; ry: number }> = [
+    { x: 2.95, y: SUB_1_Y, z: -13.6, ry: -Math.PI * 0.5 },
+    { x: -2.95, y: SUB_1_Y, z: -9.8, ry: Math.PI * 0.5 },
+    { x: -11.8, y: SUB_2_Y, z: -5.4, ry: 0.25 },
+    { x: 1.4, y: SUB_2_Y, z: -5.2, ry: -Math.PI * 0.5 },
   ];
+  g.add(buildInstancedGltfGroup(assets.utilityCluster.scene, underUtilSpots, 'instanced-underhive-utilities'));
   for (const us of underUtilSpots) {
-    const uModel = assets.utilityCluster.scene.clone(true);
-    uModel.position.set(us.x, us.y, us.z);
-    uModel.rotation.y = us.ry;
-    us.parent.add(uModel);
     solids.boxes.push({
       minX: us.x - 0.9,
       maxX: us.x + 0.9,
@@ -712,6 +709,12 @@ export async function buildUnderhiveAndCanopy(
   const sumpTealLight = new THREE.PointLight('#0d9488', 14, 20, 1.4);
   sumpTealLight.position.set(-9.5, SUB_2_Y + 3.0, 2.0);
   sub2.add(sumpLight, sumpTealLight);
+
+  // Underground PointLights start OFF while player is up on the street (activated smoothly on descent!)
+  const sub1Lights = [subLight1, subLight2, subLight3];
+  const sub2Lights = [sumpLight, sumpTealLight];
+  for (const l of sub1Lights) l.visible = false;
+  for (const l of sub2Lights) l.visible = false;
 
   // =========================================================================
   // 5. BLOCK 32 POLYGON FRONTIER WARNING GANTRIES (X = ±24.5 ON E-W BOULEVARD)
@@ -733,6 +736,12 @@ export async function buildUnderhiveAndCanopy(
     g.add(fBoard);
   }
 
+  // Batch all static Underhive tunnel walls, stair treads, hab-pods & crates by material (~250 draw calls -> ~12!)
+  mergeStaticMeshesInGroup(g, res, {
+    skipObjects: new Set<THREE.Object3D>([turbineRotor, valveWheel, cisternRipple]),
+    skipMaterials: new Set<THREE.Material>([...subFlickerMats, ...frontierMats]),
+  });
+
   let valveSpin = 0;
   let turbineBoost = 0;
   let cisternCount = 0;
@@ -748,6 +757,12 @@ export async function buildUnderhiveAndCanopy(
       valveSpin = 3.2;
       turbineBoost = 5.0;
       return '⚙️ GEOTHERMAL VALVE VENTED — Pressurized steam roars up through the street grates and the giant cooling turbine spins to overdrive!';
+    },
+    setLightingElevation(playerY: number) {
+      const inSub1 = playerY < -0.6 && playerY > -6.6;
+      const inSub2 = playerY <= -4.4;
+      for (const l of sub1Lights) l.visible = inSub1;
+      for (const l of sub2Lights) l.visible = inSub2;
     },
     update(dt: number, elapsed: number) {
       // Spin Deep Sump geothermal turbine (boosted when pressure valve is vented!)

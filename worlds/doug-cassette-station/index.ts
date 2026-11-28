@@ -755,30 +755,35 @@ export default defineRoom('doug-cassette-station', {
         street.uVehiclePos.value.set(999, 0, 999);
       }
 
-      // 4. Falling Raindrops (scaled cleanly with rainIntensity & iPhone Eco Saver!)
+      // 4. Elevation-gated Dynamic PointLights (max 2–3 active lights per pixel instead of 11!)
+      const pY = ctx.player ? ctx.player.position.y : 0;
+      const inUnderground = pY < -2.2;
+      const streetLightsOn = pY > -3.0 && pY < 24.0;
+      for (const l of city.streetLights) l.visible = streetLightsOn;
+      for (const l of skySpire.roofLights) l.visible = pY > 22.0;
+      underhive.setLightingElevation(pY);
+
+      // 4B. Falling Raindrops (hidden underground; uses InstancedMesh.count to skip inactive drops on CPU + GPU!)
+      rainMesh.visible = !inUnderground && cycle.rainIntensity > 0.04;
       rainFrameTick++;
       const rainStride = ecoSaver ? 2 : 1;
-      if (rainFrameTick % rainStride === 0) {
+      if (rainMesh.visible && rainFrameTick % rainStride === 0) {
         const rainStepDt = safeDt * rainStride;
         const maxEcoDrops = ecoSaver ? Math.floor(RAIN_COUNT * 0.5) : RAIN_COUNT;
         const activeDrops = Math.floor(maxEcoDrops * cycle.rainIntensity);
-        rainMat.opacity = 0.08 + cycle.rainIntensity * 0.24;
-        for (let i = 0; i < RAIN_COUNT; i++) {
+        rainMat.opacity = 0.1 + cycle.rainIntensity * 0.25;
+        rainMesh.count = activeDrops;
+        for (let i = 0; i < activeDrops; i++) {
           const r = rainDrops[i];
-          if (i < activeDrops) {
-            r.y -= r.speed * rainStepDt;
-            r.x += 1.3 * rainStepDt;
-            if (r.y < 0.08) {
-              r.y = 14.5 + rand() * 2.0;
-              r.x = (rand() - 0.5) * 42;
-            }
-            dummy.position.set(r.x, r.y, r.z);
-            dummy.rotation.set(0, 0, -0.12);
-            dummy.scale.set(1, 1, 1);
-          } else {
-            dummy.position.set(0, -40, 0);
-            dummy.scale.set(0, 0, 0);
+          r.y -= r.speed * rainStepDt;
+          r.x += 1.3 * rainStepDt;
+          if (r.y < 0.08) {
+            r.y = 14.5 + rand() * 2.0;
+            r.x = (rand() - 0.5) * 42;
           }
+          dummy.position.set(r.x, r.y, r.z);
+          dummy.rotation.set(0, 0, -0.12);
+          dummy.scale.set(1, 1.2, 1);
           dummy.updateMatrix();
           rainMesh.setMatrixAt(i, dummy.matrix);
         }
