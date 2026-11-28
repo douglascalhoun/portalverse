@@ -2,6 +2,20 @@
 
 Notable changes and design decisions in **Portalverse**, newest first. Each section names the commit(s) it shipped in and the *why* behind each decision so contributors and their agents stay in sync across sessions.
 
+## Mobile HUD: fix top-bar buttons (Rooms, Characters, Voice, etc.) being blocked by touch-look layer (2026-11-28)
+
+### Fixed
+
+- **Top-bar buttons unclickable on phones & touch devices (`app/styles.css`, `packages/core/src/__tests__/mobileProfile.test.ts`)**:
+  - Raised `.hud-top` (`position: relative; z-index: 35`) and `.presence-panel` (`z-index: 16`) above `.mobile-controls` (`z-index: 12`) inside `#hud`, restoring tap handling on **Rooms**, **Characters**, **+ Link Portal**, **Avatar**, **Controls**, **Journal**, **Voice**, **Muted**, and **Meta View** on phones and tablets.
+  - Set `pointer-events: none` on `.hud-top-left` and `.hud-actions` (with `pointer-events: auto` on their direct children) so empty horizontal space beside wrapped top-bar buttons still passes touches through to the drag-look pad.
+  - Added `touch-action: manipulation` on `.btn` for immediate single-tap response on iOS Safari.
+  - Added a Vitest stacking-order regression test in `mobileProfile.test.ts` verifying `.hud-top` and `.presence-panel` remain stacked above `.mobile-controls` and below `.dialogue-overlay`.
+
+### Design & engineering decisions
+
+- **Why tapping Rooms did nothing on phones:** `#mobile-controls` lives inside `#hud` at `z-index: 12` and its child `#mobile-look-zone` fills the viewport (`position: fixed; inset: 0; pointer-events: auto`) to capture camera drag-look. Because `.hud-top` was unpositioned (`z-index: auto`), `#mobile-look-zone` painted directly on top of the entire top bar and called `preventDefault()` + `setPointerCapture()` on every tap. Giving `.hud-top` `position: relative; z-index: 35` puts all top-bar buttons and the nested `#voice-popover` above the touch-look pad, chat dock, and prompts while staying beneath `#dialogue-overlay` (`z-index: 48`) and modals (`z-index: 50`).
+
 ## Resonance Hall: a hall about sound in air, with a hearth, a pianist and a thermostat — Unreleased (2026-11-28)
 
 ### Added
