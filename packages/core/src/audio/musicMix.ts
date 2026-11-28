@@ -72,6 +72,7 @@ export const ROOM_VIBES: Record<string, Vibe> = {
   'honey-hood': { 'lofi-bed': 0.9, 'soft-beat': 0.8, 'golden-bed': 0.3 },
   'doug-cassette-station': { 'lofi-bed': 0.95, 'shimmer-bells': 0.55, 'holo-bed': 0.3, 'soft-beat': 0.35 },
   'frostfire-hollow': { 'abyss-bed': 0.8, 'soft-beat': 0.5, 'shimmer-bells': 0.45 },
+  'eric-ember-havens': { 'golden-bed': 0.9, 'soft-beat': 0.95, 'shimmer-bells': 0.45, 'abyss-bed': 0.3 },
   'eric-starlight-pavilion': { 'holo-bed': 0.85, 'shimmer-bells': 0.9, 'golden-bed': 0.55, 'soft-beat': 0.95 },
   '__cosmic-meta__': { 'shimmer-bells': 0.9, 'holo-bed': 0.55, 'golden-bed': 0.25 },
 };

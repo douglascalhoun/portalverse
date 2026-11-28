@@ -1,8 +1,9 @@
 import type { NpcPlacement } from './types';
 
 /**
- * Verified scenic stand points for each Keeper, spread across Eric's four rooms
- * (`eric-palace-lagoon`, `eric-biolum-grove`, `eric-sun-observatory`, `eric-starlight-pavilion`),
+ * Verified scenic stand points for each Keeper, spread across Eric's five rooms
+ * (`eric-palace-lagoon`, `eric-biolum-grove`, `eric-sun-observatory`, `eric-ember-havens`,
+ * `eric-starlight-pavilion`),
  * well clear of portals, stage dancers, water, and room colliders.
  *
  * Y is a baseline hint; NpcManager snaps every Keeper cleanly onto the room's live
@@ -23,11 +24,14 @@ export const NPC_PLACEMENTS_BY_ID: Readonly<Record<string, NpcPlacement>> = Obje
   cairn: { position: [3.0, 0, -7.5], yaw: -0.48 },
   vesper: { position: [-2.9, 0, -21.5], yaw: 0.52 },
 
-  // ── Sun Observatory (4 Keepers across the marble bridge approaches & central armillary plaza)
-  juno: { position: [-2.6, 0, 22.5], yaw: 0.48 },
+  // ── Sun Observatory (2 Keepers on opposite rims of the central armillary plaza)
   halcyon: { position: [5.4, 0, 3.6], yaw: -0.85 },
   ermelin: { position: [-5.6, 0, -3.4], yaw: 0.92 },
-  dex: { position: [2.6, 0, -22.5], yaw: -0.52 },
+
+  // ── Ember Havens (2 Keepers watching the firebenders from Seven Havens' south plaza: Dex by the southern
+  //    pair as you arrive, Juno by the northern pair on the way to the exit, each clear of the palms and the dancers)
+  dex: { position: [-9.5, 0, 29.0], yaw: 0.9 },
+  juno: { position: [10.0, 0, -28.5], yaw: -2.4 },
 
   // ── Starlight Dance Pavilion (2 Keepers on the south & north lantern promenades;
   //    Soraya, Dex & Ermelin perform live on the central dance stage)
@@ -40,6 +44,7 @@ export const DEFAULT_NPC_PLACEMENTS: Readonly<Record<string, NpcPlacement>> = Ob
   'eric-palace-lagoon': NPC_PLACEMENTS_BY_ID.soraya,
   'eric-biolum-grove': NPC_PLACEMENTS_BY_ID.myrrow,
   'eric-sun-observatory': NPC_PLACEMENTS_BY_ID.halcyon,
+  'eric-ember-havens': NPC_PLACEMENTS_BY_ID.dex,
   'eric-starlight-pavilion': NPC_PLACEMENTS_BY_ID.dre,
 });
 

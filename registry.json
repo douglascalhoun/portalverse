@@ -285,6 +285,22 @@
       }
     },
     {
+      "id": "eric-ember-havens",
+      "name": "Ember Havens",
+      "owner": "ericrius1",
+      "author": "Eric (ericrius1)",
+      "description": "Seven Havens' south plaza at dusk, drawn by Seven Havens' own weft code: the great star fountain, the riwaq's horseshoe arcades, the lantern canopy and the golden lotus temple up the grand stair, with a troupe of firebenders whirling fire poi, staffs, whips and a fire dragon round the fountain.",
+      "accentColor": "#ff7a2f",
+      "kind": "local",
+      "allowFlight": true,
+      "spawns": {
+        "default": {
+          "position": [0, 0, 35.75],
+          "yaw": 0
+        }
+      }
+    },
+    {
       "id": "honey-hood",
       "name": "Honey in da Hood Ya Heard",
       "owner": "simplesessions",
