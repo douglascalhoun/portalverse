@@ -60,12 +60,15 @@ function makeSignTex(
  * searchlight, and solid GTA-style street clutter (crates, dumpsters, kiosks, racks).
  */
 export async function buildInteriorsAndLivingCity(
-  root: THREE.Group,
+  parentRoot: THREE.Group,
   res: ResourceBag,
   solids: { boxes: SolidBox[]; cylinders: SolidCylinder[] },
   perf: IPhonePerformanceProfile,
   pbr?: CityPbrMaterialPack,
 ): Promise<InteriorsHandle> {
+  const root = new THREE.Group();
+  root.name = 'sector-9-interiors-and-living-city';
+  parentRoot.add(root);
   const rand = seededRandom(204966);
   const sScale = perf.signScale;
 
@@ -737,6 +740,20 @@ export async function buildInteriorsAndLivingCity(
       maxY: py + p.h + 0.1,
     });
   }
+
+  // Batch all ~250 static stairs, 1F/2F/3F walls, furniture & sidewalk props by material (~15 draw calls!)
+  mergeStaticMeshesInGroup(root, res, {
+    skipObjects: new Set<THREE.Object3D>([
+      ceilingFan,
+      dishPivot,
+      signalBeam,
+      spinner,
+      ...tankFish.map(f => f.mesh),
+      ...windowScenes.map(ws => ws.silhouette),
+      ...windowScenes.map(ws => ws.tvGlow),
+    ]),
+    skipMaterials: new Set<THREE.Material>([signalBeamMat]),
+  });
 
   let signalPulse = 0;
 

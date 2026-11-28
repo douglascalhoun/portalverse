@@ -147,17 +147,17 @@ export function buildCharacterModel(
       matCache.set(src, mat);
     }
     mesh.material = mat;
-
-    // Attach a co-animated glowing wireframe clone only on roaming characters that dissolve at distance!
-    if (wireMat) {
-      const wMesh = new THREE.Mesh(mesh.geometry, wireMat);
-      wMesh.scale.setScalar(1.028);
-      wMesh.visible = false;
-      mesh.add(wMesh);
-      wireClones.push(wMesh);
-    }
   }
   group.add(solidRoot);
+
+  // Single lightweight wireframe polygon silhouette cage for distance dissolve (1 mesh instead of 15 clones!)
+  if (wireMat) {
+    const wireCage = new THREE.Mesh(res.geo(new THREE.CylinderGeometry(0.32, 0.38, 1.72, 7, 3)), wireMat);
+    wireCage.position.set(0, 0.9, 0);
+    wireCage.visible = false;
+    group.add(wireCage);
+    wireClones.push(wireCage);
+  }
 
   const headPivot = solidRoot.getObjectByName('Head') ?? solidRoot;
   const torsoPivot = solidRoot.getObjectByName('Torso') ?? solidRoot;
