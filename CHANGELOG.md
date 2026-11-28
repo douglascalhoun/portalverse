@@ -7,7 +7,7 @@ Notable changes and design decisions in **Portalverse**, newest first. Each sect
 ### Added
 
 - **New room `eric-resonance-hall` ("Resonance Hall"), after Starlight Dance Pavilion (`worlds/eric-resonance-hall/`, `registry.json`)**, drawn entirely with weft (custom WGSL passes on the shared device) and heard through Web Audio's HRTF:
-  - **The hall** (`hallMesh.ts`, built in a worker; `shaders/hall.wgsl`): a 77 m vaulted hall with herringbone oak, walnut wainscot and ribs, a midnight vault painted with gold rings, Schroeder QRD diffusers (N = 7) on the walls, wall sconces, a bookcase, tall arched windows onto a moonlit snowfield whose panes cut the moonlight into shafts across the floor, and brass rings inlaid round the piano at 1, 2, 4, 8, 16, 32 m (−6 dB a doubling).
+  - **The hall** (`hallMesh.ts`, its coplanar faces separated in `coplanar.worker.ts`; `shaders/hall.wgsl`): a 77 m vaulted hall with herringbone oak, walnut wainscot and ribs, a midnight vault painted with gold rings, Schroeder QRD diffusers (N = 7) on the walls, wall sconces, a bookcase, tall arched windows onto a moonlit snowfield whose panes cut the moonlight into shafts across the floor, and brass rings inlaid round the piano at 1, 2, 4, 8, 16, 32 m (−6 dB a doubling).
   - **The hearth (the keystone)**: a stone inglenook with a raymarched fire (`shaders/fire.wgsl`: fbm tongues, blue roots, blackbody ramp; sparks riding the draught up the chimney), whose light casts a shadow map from the firebox (the breast, the piano, the pianist), with the hot air's **shimmer** over it (`shaders/post.wgsl`), candles on the mantel and the room's brass rosette.
   - **The pianist** (`pianist.ts`, `shaders/pianist.wgsl`): a @ericrius1/cast body (June, from Earth; CC0 MakeHuman hands) skinned on the GPU from HeroRig's dual quaternions, played by cast's `Pianist` on the score's clock: every finger on its key on the note's second, the hands moving ahead of the notes, the right foot on the sustain pedal, a rock into the phrase, a glance at you when you come close. The 88 keys (`shaders/keys.wgsl`) go down with her fingers. A brass piano lamp lights her hands and the page.
   - **The nocturne** (`score.ts`): "Nocturne for a Warm Room", written for the room in B major at the soundtrack's 88 BPM, 32 bars and a rest, looped; the piano synthesised from a string's physics in a worker (`audio.worker.ts`: stiffness-stretched partials, hammer position, unison strings, two-stage decay, a felt knock).
@@ -18,7 +18,6 @@ Notable changes and design decisions in **Portalverse**, newest first. Each sect
 
 ### Changed
 
-- **`vite.config.ts`**: workers get weft's Vite plugin (and ES format), so a room's worker can import weft (its index pulls `.wgsl` modules): the hall's geometry is built off the main thread.
 - **`musicMix.ts`**: the soundtrack rests in the Resonance Hall (`{}`): the room's piano, pipes and fire are its music, and the dial detunes them on purpose.
 
 ### Design & engineering decisions
@@ -26,7 +25,7 @@ Notable changes and design decisions in **Portalverse**, newest first. Each sect
 - **Physics, not effects:** every change the dial makes comes from one pure module (`physics.ts`) shared by the sound, the picture and the panel, so what you hear, see and read always agree. Where the real effect is too small to hear in a 77 m hall (the air's absorption over 10 m is a fraction of a dB), the panel says so and offers "Distances ×N" rather than exaggerating the physics silently.
 - **Image sources, not a reverb plugin:** the early reflections are seven real paths with their own delays and HRTF directions (which is how spatial hearing tells a room's size and shape), and the same image sources draw the reflected wavefronts; the late tail is a convolution built from the hall's own RT60, where the air's absorption (4mV) is what shortens the treble.
 - **Analytic wavefronts:** the waves are spheres intersected per pixel in the post pass (no volume to march), with a fresnel-like weighting so they read as crisp rims; previews draw them without reflections and with two crests.
-- **Loading budget:** the hall's mesh (~120 ms of building and coplanar separation) is made in a worker and uploaded in 1 MiB slices; the piano's notes and the reverb's impulse responses are synthesised in another; the pianist's body (1.7 MiB, the room's only asset) parses in ~15 ms.
+- **Loading budget:** the hall's mesh is built in stages with `breathe` between them (~20 ms in all), its coplanar faces (~100 ms) separated in a worker through weft's worker-safe `@ericrius1/weft/coplanar` entry (a worker importing weft's index would need weft's Vite plugin for workers, which regenerates every room's `.d.wgsl.ts` with different line endings), and uploaded in 1 MiB slices; the piano's notes and the reverb's impulse responses are synthesised in another; the pianist's body (1.7 MiB, the room's only asset) parses in ~15 ms.
 
 ## Sector 9 Rain Corner (`doug-cassette-station`) — Boundary-to-Boundary Blender 4.0 Cityscape, 3 New City-Kit GLBs & Overhead Pipe-Gantry Bridges (2026-11-28)
 

@@ -20,6 +20,7 @@ import pipesShader from './shaders/pipes.wgsl';
 import postShader from './shaders/post.wgsl';
 import bloomShader from './shaders/bloom.wgsl';
 import { PianistBody } from './pianist';
+import { buildHall } from './hallMesh';
 import { CEILING_Y, FIRE, MOON_DIR, PIANO, PIANO_SOURCE, PIPES, PIPE_FOOT, PIPE_R, pipeLength, type V3 } from './layout';
 import { absorptionDbPerM, dcdT, midiHz, pipeHz, speedOfSound, wavefront } from './physics';
 import { MAX_WAVES, T_MAX, T_MIN, type HallState } from './state';
@@ -135,12 +136,24 @@ class HallRenderer {
   private readonly passes: { scene: import('@ericrius1/weft').RenderPass; shadow: import('@ericrius1/weft').RenderPass; lit: Record<string, unknown> };
 
   private async loadMesh(): Promise<void> {
-    const data = await new Promise<{ vertices: ArrayBuffer; indices: ArrayBuffer; count: number } | null>(resolve => {
-      const worker = new Worker(new URL('./hallMesh.worker.ts', import.meta.url), { type: 'module' });
+    // built here in small stages, its coplanar faces separated in a worker, uploaded in slices: no frame held up
+    const built = (await buildHall(breathe)).data({ separateCoplanar: false });
+    await breathe();
+    let data = await new Promise<{ vertices: ArrayBuffer; indices: ArrayBuffer } | null>(resolve => {
+      const worker = new Worker(new URL('./coplanar.worker.ts', import.meta.url), { type: 'module' });
       worker.onmessage = e => { worker.terminate(); resolve(e.data); };
-      worker.onerror = e => { console.warn('[resonance-hall] the hall mesh worker failed', e.message); worker.terminate(); resolve(null); };
+      worker.onerror = e => {
+        console.warn('[resonance-hall] the coplanar worker failed', e.message);
+        worker.terminate();
+        resolve(null);
+      };
+      worker.postMessage({ vertices: built.vertices, indices: built.indices.buffer }, [built.vertices, built.indices.buffer]);
     });
-    if (!data) return;
+    if (!data) {
+      // (without the worker the faces stay as built: a hair of z-fighting where two overlap, still a hall)
+      const again = (await buildHall(breathe)).data({ separateCoplanar: false });
+      data = { vertices: again.vertices, indices: again.indices.buffer };
+    }
     const kit = this.kit;
     const v = kit.storage({ label: 'hall.mesh.verts', size: data.vertices.byteLength, usage: ['storage', 'copy-dst'] });
     const i = kit.storage({ label: 'hall.mesh.idx', size: data.indices.byteLength, usage: ['index', 'copy-dst'] });
@@ -153,7 +166,7 @@ class HallRenderer {
     }
     this.meshV = v;
     this.meshI = i;
-    this.meshCount = data.count;
+    this.meshCount = data.indices.byteLength / 4;
   }
 
   private meshV: StorageBuffer | null = null;

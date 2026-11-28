@@ -178,7 +178,11 @@ function diffuser(m: MeshBuilder, at: V3, along: 'z' | 'x', inward: number, widt
   }
 }
 
-export function buildHall(): MeshBuilder {
+/**
+ * The hall built in stages, `pause` between them (each a few ms: Portalverse's `breathe`, so no frame stalls), then
+ * packed as weft's 40-byte vertices without its coplanar separation: coplanar.worker.ts does that, the slow part.
+ */
+export async function buildHall(pause: () => Promise<void> = async () => {}): Promise<MeshBuilder> {
   const m = new MeshBuilder();
   // ---- the floor and the hearth's slab
   m.mat = MAT.floor;
@@ -187,6 +191,7 @@ export function buildHall(): MeshBuilder {
   // the rug before the hearth (a hand's height: wool on the boards)
   box(m, MAT.rug, [-6.2 - 3.6, 0, 2.6 - 4.2], [-6.2 + 3.6, 0.012, 2.6 + 4.2]);
 
+  await pause();
   // ---- the walls: plaster above a walnut wainscot, a cornice at the vault's springing
   const ws = 1.1;
   m.mat = MAT.plaster;
@@ -216,6 +221,7 @@ export function buildHall(): MeshBuilder {
     box(m, MAT.walnut, [-W, HALL.spring - 0.3, s * L - (s > 0 ? 0.32 : 0)], [W, HALL.spring, s * L + (s < 0 ? 0.32 : 0)]);
   }
 
+  await pause();
   // ---- the vault: an elliptical barrel, its transverse ribs on pilasters
   m.mat = MAT.vault;
   for (let i = 0; i < seg; i++) {
@@ -238,6 +244,7 @@ export function buildHall(): MeshBuilder {
     }
   }
 
+  await pause();
   // ---- the wall sconces on the pilasters (common.wgsl SCONCE_*): a brass arm, a glass chimney, a candle flame
   for (const z of ribZ) {
     for (const s of [-1, 1]) {
@@ -252,6 +259,7 @@ export function buildHall(): MeshBuilder {
     }
   }
 
+  await pause();
   // ---- the hearth: the chimney breast, the firebox recessed into it, the mantel, logs and andirons, candles
   const bz0 = HEARTH.z - HEARTH.breastW / 2, bz1 = HEARTH.z + HEARTH.breastW / 2;
   const oz0 = HEARTH.z - HEARTH.openW / 2, oz1 = HEARTH.z + HEARTH.openW / 2;
@@ -306,6 +314,7 @@ export function buildHall(): MeshBuilder {
     m.push().translate(HEARTH.front + 0.2, HEARTH.mantelY + 0.16 + h + 0.03, HEARTH.z + dz).scale(1, 2.2, 1).sphere(0.012, 8, 6).pop();
   }
 
+  await pause();
   // ---- the east windows: walnut casings and sills (the glass is the window material, a hair in front of the wall)
   for (const z of WINDOWS.zs) {
     const hw = WINDOWS.w / 2;
@@ -322,6 +331,7 @@ export function buildHall(): MeshBuilder {
     m.tube(arc, 0.07, 6);
   }
 
+  await pause();
   // ---- the diffusers (on the west wall opposite the windows, and over both doors)
   for (const z of [-27, -13.5, 13.5, 27]) diffuser(m, [-W, 2.0, z], 'z', 1, 2.1, 2.2, 3);
   for (const s of [-1, 1]) {
@@ -329,6 +339,7 @@ export function buildHall(): MeshBuilder {
     diffuser(m, [6.5, 5.0, s * L], 'x', -s, 4.2, 1.8, 6, 0.28);
   }
 
+  await pause();
   // ---- the bookcase south of the breast
   {
     const z0 = -11.4, z1 = -7.3, x1 = -W + 0.42;
@@ -342,6 +353,7 @@ export function buildHall(): MeshBuilder {
     }
   }
 
+  await pause();
   // ---- the organ chest and the glass pipes' brass feet and rims (the glass is drawn by pipes.wgsl)
   box(m, MAT.walnut, [-W, 0, 3.0], [-11.25, PIPE_FOOT, 5.2]);
   box(m, MAT.walnut, [-W, PIPE_FOOT, 2.95], [-11.2, PIPE_FOOT + 0.05, 5.25]);
@@ -353,6 +365,7 @@ export function buildHall(): MeshBuilder {
     m.push().translate(p.x, PIPE_FOOT + 0.24, p.z).cylinder(PIPE_R * 1.12, 0.03, 16, false).pop();
   }
 
+  await pause();
   // ---- the thermostat: a fluted pedestal, its brass dial face tipped toward the path, the thermometer beside it
   m.mat = MAT.walnut;
   m.push().translate(DIAL.x, 0, DIAL.z).lathe([[0.3, 0], [0.3, 0.06], [0.2, 0.1], [0.13, 0.2], [0.11, 0.9], [0.16, 1.0], [0.24, 1.06], [0.25, DIAL.height - 0.06]], 20).pop();
@@ -366,6 +379,7 @@ export function buildHall(): MeshBuilder {
   m.push().translate(DIAL.x - 0.1, DIAL.height - 0.03, DIAL.z - 0.3).sphere(0.035, 12, 8).pop();
   m.tube([[DIAL.x - 0.1, DIAL.height - 0.06, DIAL.z - 0.3], [DIAL.x - 0.03, DIAL.height - 0.06, DIAL.z - 0.2]], 0.012, 6);
 
+  await pause();
   piano(m);
   return m;
 }
