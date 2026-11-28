@@ -2,6 +2,27 @@
 
 Notable changes and design decisions in **Portalverse**, newest first. Each section names the commit(s) it shipped in and the *why* behind each decision so contributors and their agents stay in sync across sessions.
 
+## Palace Lagoon: no Keepers, and ready to walk into in half the time (2026-11-28)
+
+### Removed
+
+- **Palace Lagoon's four Keepers (Soraya, Solenne, Keola, Nori: `packages/core/src/npc/dialogueData.ts`, `placements.ts`)**: the room hosts none. The cast is ten Keepers now. Soraya stays as a dancer on the Starlight Pavilion's stage (its dancers read her spec, kept out of `NPC_LIST`); Solenne, Keola and Nori are gone, with the three callbacks that pointed at their clues (Ermelin's, Cairn's and Lulu's), so the journal can still be completed. Their GLBs are still under `public/assets/npcs/`, unused.
+
+### Changed
+
+- **The Palace's mesh is baked (`worlds/eric-palace-lagoon/tools/bake-palace-mesh.ts`, `palaceBin.ts`, `assets/palace-mesh.bin`)**: what the room did on every visit (Earth's 5 MB mesh downloaded, moved into the room's frame, packed, and its coplanar faces separated: 1.1 s of a worker on a desktop, several on a phone) is done once, offline. The room downloads 1.6 MB (bytes split into planes and indices as deltas, so deflate does better) and the worker only inflates it. Same vertices as before; `palaceBin.test.ts` checks the committed file. Run the tool again if Earth's mesh, `PALACE`'s placement or the packing changes.
+- **The boardwalk's mesh is built in a worker (`path/mesh.worker.ts`)**: it was built on the main thread in the renderer's constructor, a single 1.5 s freeze of a phone-speed CPU (250 ms on a desktop) while the player was still in the room before.
+- **Both meshes start at the top of `mount` (`preload.ts`)**, in parallel with weft and the shaders loading, instead of after the renderer was made.
+- **The sky's aurora and the show's paint compile once, not many times over (`shaders/sky.wgsl`, `packages/core/src/rooms/projection/content.wgsl`)**: the four aurora curtains and each curtain's two spans are a loop (the same maths in the same order) instead of eight inlined copies; the projection programs' crossfade is a loop instead of two inlined copies of all eight. The sky's compile went from ~860 ms to ~320 ms on the 5090.
+- **Phones get a lighter room (`renderer.ts`)**, when the engine's profile is a mobile one: half the grass blades over the same reach, a 1024² key-light shadow re-baked once the light has turned 0.1° (not every frame of a walk), the projectors' images and depth maps at half size. WebKit compiles the room's pipelines one a frame (`SerialCompiler`, as Ember Havens does), since asked for all at once it freezes the page.
+- **`activePerformanceProfile()` (`packages/core/src/engine/performanceProfile.ts`)**: the profile the engine runs with, kept current by `WorldEngine`, for rooms to pick their own detail by.
+
+### Design & engineering decisions
+
+- **Measured, not guessed** (headless Chrome on the 5090, starting in JP Reef and preparing only Palace Lagoon, CPU throttled 6× as a stand-in for a phone): ready to enter in 2.6 s instead of 5.1 s, the longest main-thread stall 161 ms instead of 1.6 s; unthrottled, 0.9 s instead of 2.0 s. On a phone the gain should be larger: the coplanar pass and the compile time saved scale with a slower CPU and GPU compiler, and phones load the next room only once you're in the room before it (a window of one).
+- **Keepers cost the most right on arrival**: their four rigged GLBs loaded and their materials compiled on the frame you came through the portal.
+- **What's left on the path is the GPU compiling ~40 pipelines** (the sky, the show, the ground, the birds and the leaves are the biggest); the next step, if a phone still waits, is fewer variants or a smaller sky.
+
 ## Sector 9 Rain Corner (`doug-cassette-station`) — 60× Draw-Call Reduction via GLB Compaction, GPU Instancing, Static Batching & Light Gating (2026-11-28)
 
 ### Changed

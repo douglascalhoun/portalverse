@@ -57,6 +57,16 @@ export interface Globals {
   skyTint: Vec4;
   skyExtra: Vec4;
 }
+export interface SkyCurtainArgs {
+  az: number;
+  n0: number;
+  bright: number;
+  base: number;
+  seed: number;
+  oval: number;
+  foldAmp: number;
+  surge: number;
+}
 export interface SkyClouds {
   col: Vec3;
   alpha: number;
@@ -117,5 +127,5 @@ export interface Plumage {
   sheen: number;
 }
 
-declare const shader: Shader<{ Frame: Frame; Globals: Globals; SkyClouds: SkyClouds; Projector: Projector; Bird: Bird; VOut: VOut; Measure: Measure; Local: Local; NeckPose: NeckPose; Plumage: Plumage }, 'frame' | 'G' | 'projectors' | 'birds' | 'shadowMap' | 'projectorImage' | 'projectorDepth' | 'samp_linear' | 'samp_repeat' | 'samp_nearest' | 'samp_shadow'>;
+declare const shader: Shader<{ Frame: Frame; Globals: Globals; SkyCurtainArgs: SkyCurtainArgs; SkyClouds: SkyClouds; Projector: Projector; Bird: Bird; VOut: VOut; Measure: Measure; Local: Local; NeckPose: NeckPose; Plumage: Plumage }, 'frame' | 'G' | 'projectors' | 'birds' | 'shadowMap' | 'projectorImage' | 'projectorDepth' | 'samp_linear' | 'samp_repeat' | 'samp_nearest' | 'samp_shadow'>;
 export default shader;

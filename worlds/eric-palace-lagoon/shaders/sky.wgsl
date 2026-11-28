@@ -593,14 +593,39 @@ fn evalAuroraCurtain(
   if (outer.y <= outer.x + 0.5) { return vec3f(0.0); }
 
   let inner = skyQuadInterval(negA, B, C - margin, outer.x, outer.y);
+  // the curtain's near and far spans (or one span when they meet), in a loop so the span's marching is compiled once
+  let split = inner.y > inner.x + 18.0;
+  let spans = select(1, 2, split);
   var acc = vec3f(0.0);
-  if (inner.y > inner.x + 18.0) {
-    acc += evalCurtainSpan(outer.x, inner.x, dir, da, dn, nPos, oval, base, seed, amp, tFold, surge, t);
-    acc += evalCurtainSpan(inner.y, outer.y, dir, da, dn, nPos, oval, base, seed, amp, tFold, surge, t);
-  } else {
-    acc = evalCurtainSpan(outer.x, outer.y, dir, da, dn, nPos, oval, base, seed, amp, tFold, surge, t);
+  for (var k = 0; k < spans; k++) {
+    let r0 = select(outer.x, inner.y, k == 1);
+    let r1 = select(select(outer.y, inner.x, split), outer.y, k == 1);
+    acc += evalCurtainSpan(r0, r1, dir, da, dn, nPos, oval, base, seed, amp, tFold, surge, t);
   }
   return acc * bright * (1.0 + 0.40 * surge);
+}
+
+struct SkyCurtainArgs {
+  az: f32,
+  n0: f32,
+  bright: f32,
+  base: f32,
+  seed: f32,
+  oval: f32,
+  foldAmp: f32,
+  surge: f32,
+}
+
+// the aurora's curtains (azimuth, its arc's distance, brightness, base altitude, seed, oval, folds, substorm share)
+fn skyCurtain(k: i32, push: f32, baseSurge: f32) -> SkyCurtainArgs {
+  // 1. Hero main curtain: ahead over the Rotunda dome, curving down over the lagoon & colonnade
+  if (k == 0) { return SkyCurtainArgs(0.18, 152.0 + push, 1.12, 97.0, 0.17, 1950.0, 1.00, baseSurge * 1.00); }
+  // 2. Overhead crown ribbon: arches right across the zenith from colonnade to lagoon
+  if (k == 1) { return SkyCurtainArgs(-0.40, 46.0 + push * 1.15, 0.84, 103.0, 0.43, 2150.0, 1.05, baseSurge * 0.78); }
+  // 3. Eastern lagoon & northern depth arc: dramatic layered folds mirrored straight in the lagoon
+  if (k == 2) { return SkyCurtainArgs(1.08, 198.0 + push * 0.80, 0.88, 98.0, 0.71, 2050.0, 0.96, baseSurge * 0.68); }
+  // 4. Southern / behind-you wrap: completes the 360-degree auroral cathedral all around the room
+  return SkyCurtainArgs(2.68, 232.0 + push * 1.05, 0.72, 104.0, 0.61, 2250.0, 0.92, baseSurge * 0.52);
 }
 
 fn auroraLight(dir0: vec3f) -> vec3f {
@@ -618,15 +643,14 @@ fn auroraLight(dir0: vec3f) -> vec3f {
   let rMax = -b + sqrt(b2 + 360.0 * (2.0 * SKY_R_EARTH + 360.0));
 
   var c = vec3f(0.0);
-  // 4 sweeping 360-degree curtains encircling the Palace and lagoon:
-  // 1. Hero main curtain: ahead over the Rotunda dome, curving down over the lagoon & colonnade
-  c += evalAuroraCurtain(dir, rMin, rMax,  0.18, 152.0 + push,        1.12,  97.0, 0.17, 1950.0, 1.00, baseSurge * 1.00, t);
-  // 2. Overhead crown ribbon: arches right across the zenith from colonnade to lagoon
-  c += evalAuroraCurtain(dir, rMin, rMax, -0.40,  46.0 + push * 1.15, 0.84, 103.0, 0.43, 2150.0, 1.05, baseSurge * 0.78, t);
-  // 3. Eastern lagoon & northern depth arc: dramatic layered folds mirrored straight in the lagoon
-  c += evalAuroraCurtain(dir, rMin, rMax,  1.08, 198.0 + push * 0.80, 0.88,  98.0, 0.71, 2050.0, 0.96, baseSurge * 0.68, t);
-  // 4. Southern / behind-you wrap: completes the 360-degree auroral cathedral all around the room
-  c += evalAuroraCurtain(dir, rMin, rMax,  2.68, 232.0 + push * 1.05, 0.72, 104.0, 0.61, 2250.0, 0.92, baseSurge * 0.52, t);
+  // 4 sweeping 360-degree curtains encircling the Palace and lagoon (skyCurtain), in a loop whose count the compiler
+  // can't see (G.aurora > 0 here: always 4), so a curtain's code is emitted once rather than four times over: the
+  // aurora was most of the sky's compile time
+  let curtains = select(4, 0, G.aurora <= 0.0);
+  for (var k = 0; k < curtains; k++) {
+    let q = skyCurtain(k, push, baseSurge);
+    c += evalAuroraCurtain(dir, rMin, rMax, q.az, q.n0, q.bright, q.base, q.seed, q.oval, q.foldAmp, q.surge, t);
+  }
 
   let raw = c * G.aurora * 0.34;
   let lum = skyLuma(raw);
