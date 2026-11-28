@@ -98,21 +98,21 @@ export function createStaticSkyMaterial(): StaticSkyHandle {
     const cloudMask = smoothstep(cloudThreshold, cloudThreshold.add(0.95), cloudField)
       .mul(smoothstep(float(0.02), float(0.2), elev));
 
-    const nightCloud = vec3(0.06, 0.075, 0.14);
-    const daySmogCloud = vec3(0.32, 0.27, 0.35);
+    const nightCloud = vec3(0.032, 0.04, 0.068);
+    const daySmogCloud = vec3(0.16, 0.13, 0.14);
     const cloudUnderGlow = mix(
-      vec3(0.42, 0.14, 0.28),
-      vec3(0.66, 0.42, 0.34),
+      vec3(0.32, 0.13, 0.09),
+      vec3(0.46, 0.24, 0.14),
       uDaylight,
     );
-    const cloudCol = mix(mix(nightCloud, daySmogCloud, uDaylight), cloudUnderGlow, float(1.0).sub(smoothstep(float(0.05), float(0.48), elev)).mul(0.65));
+    const cloudCol = mix(mix(nightCloud, daySmogCloud, uDaylight), cloudUnderGlow, float(1.0).sub(smoothstep(float(0.05), float(0.48), elev)).mul(0.72));
 
-    const horizonCol = mix(vec3(0.16, 0.08, 0.2), vec3(0.48, 0.32, 0.34), uDaylight);
-    const horizonFog = float(1.0).sub(smoothstep(float(0.0), float(0.28), elev));
+    const horizonCol = mix(vec3(0.11, 0.06, 0.07), vec3(0.28, 0.16, 0.12), uDaylight);
+    const horizonFog = float(1.0).sub(smoothstep(float(0.0), float(0.3), elev));
 
-    const cloudOpacity = clamp(cloudMask.mul(mix(float(0.66), float(0.95), uRain)).mul(float(1.0).sub(uStaticReveal.mul(0.24))), 0.18, 0.95);
+    const cloudOpacity = clamp(cloudMask.mul(mix(float(0.72), float(0.96), uRain)).mul(float(1.0).sub(uStaticReveal.mul(0.22))), 0.22, 0.96);
     let col = mix(staticWithStars, cloudCol, cloudOpacity);
-    col = mix(col, horizonCol, horizonFog.mul(0.92));
+    col = mix(col, horizonCol, horizonFog.mul(0.94));
 
     return vec4(col, 1.0);
   })();
@@ -131,12 +131,11 @@ export interface WetStreetHandle {
 }
 
 /**
- * GTA VI-Grade Rain-slicked Perpendicular Neo-Tokyo Intersection Shader:
- * - East–West wet asphalt boulevard (Z in [-5.8, +5.8]) with sunken glowing cyan trolley rails (Z = -3.2)
- *   and dashed amber center lane markings running PERPENDICULAR to the player's Z path!
- * - Wide illuminated Shibuya-style Zebra Crosswalk carrying the player's North–South pedestrian avenue
- *   right across the perpendicular boulevard!
- * - Dynamic sweeping neon rain-streak reflections, iridescent oil-slick puddle fringes,
+ * Blade Runner Rain-slicked Perpendicular Intersection Shader:
+ * - East–West wet asphalt boulevard (Z in [-5.8, +5.8]) with sunken oxidized-cyan trolley rails (Z = -3.2)
+ *   and weathered amber center lane markings running PERPENDICULAR to the player's Z path!
+ * - Worn rain-darkened Zebra Crosswalk carrying the player's North–South pedestrian avenue.
+ * - Dynamic sweeping sodium/teal rain-streak reflections, iridescent oil-slick puddle fringes,
  *   live moving Cyber-Taxi / Trolley headlight ground pool (`uVehiclePos`), and raindrop rings!
  */
 export function createWetStreetMaterial(): WetStreetHandle {
@@ -170,25 +169,25 @@ export function createWetStreetMaterial(): WetStreetHandle {
     const tileHash = fract(sin(dot(tileId, vec2(12.9898, 78.233))).mul(43758.5453));
 
     // Fine wet asphalt micro-grit + subtle tire-wear tracks along the East-West boulevard
-    const grit = fract(sin(dot(floor(p.mul(44.0)), vec2(41.1, 289.7))).mul(43758.5453)).mul(0.028);
-    const tireWear = float(1.0).sub(smoothstep(float(0.25), float(0.85), abs(abs(wp.z.sub(2.0)).sub(1.45)))).mul(onCrossRoad).mul(0.018);
+    const grit = fract(sin(dot(floor(p.mul(44.0)), vec2(41.1, 289.7))).mul(43758.5453)).mul(0.024);
+    const tireWear = float(1.0).sub(smoothstep(float(0.25), float(0.85), abs(abs(wp.z.sub(2.0)).sub(1.45)))).mul(onCrossRoad).mul(0.015);
 
-    const dayLift = mix(float(1.0), float(1.72), uDaylight);
-    const roadBase = vec3(0.024, 0.029, 0.045).add(vec3(grit, grit, grit.mul(1.15))).sub(vec3(tireWear, tireWear, tireWear)).mul(dayLift);
-    const pedBase = vec3(0.052, 0.058, 0.082)
-      .add(vec3(tileHash.mul(0.034), tileHash.mul(0.036), tileHash.mul(0.046)))
-      .mul(float(0.72).add(mortar.mul(0.28)))
+    const dayLift = mix(float(0.88), float(1.24), uDaylight);
+    const roadBase = vec3(0.016, 0.019, 0.028).add(vec3(grit, grit, grit.mul(1.1))).sub(vec3(tireWear, tireWear, tireWear)).mul(dayLift);
+    const pedBase = vec3(0.036, 0.04, 0.052)
+      .add(vec3(tileHash.mul(0.026), tileHash.mul(0.026), tileHash.mul(0.03)))
+      .mul(float(0.68).add(mortar.mul(0.32)))
       .mul(dayLift);
 
     let baseCol = mix(pedBase, roadBase, onCrossRoad);
 
-    // Wide Shibuya-style Zebra Crosswalk spanning across the East–West boulevard right along the player's Z path!
+    // Worn rain-soaked Zebra Crosswalk spanning across the East–West boulevard right along the player's Z path!
     const cwXMask = float(1.0).sub(smoothstep(float(3.4), float(3.75), ax));
     const cwZMask = float(1.0).sub(smoothstep(float(4.8), float(5.3), az));
     const cwStripe = smoothstep(float(0.28), float(0.36), fract(wp.z.mul(0.85)))
       .mul(float(1.0).sub(smoothstep(float(0.74), float(0.82), fract(wp.z.mul(0.85)))));
     const crosswalk = cwXMask.mul(cwZMask).mul(cwStripe);
-    baseCol = mix(baseCol, vec3(0.46, 0.49, 0.54).mul(dayLift), crosswalk.mul(0.68));
+    baseCol = mix(baseCol, vec3(0.34, 0.36, 0.39).mul(dayLift), crosswalk.mul(0.62));
 
     // Perpendicular dashed amber center road divider running East–West along Z = +2.0 (outside crosswalk)
     const outsideCrosswalk = smoothstep(float(3.8), float(4.6), ax);

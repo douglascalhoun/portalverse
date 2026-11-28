@@ -11,6 +11,7 @@ import {
   OPTICS_SHOP_POS,
   TROLLEY_TRACK_Z,
   addRoomWallColliders,
+  isInsideUndergroundOpening,
   stationHeight,
   type SolidBox,
   type SolidCylinder,
@@ -377,48 +378,66 @@ export async function buildNeoTokyoCorner(
     );
   };
 
-  // 1. Wet Perpendicular Intersection & Raised Corner Sidewalks
-  const floorGeo = res.geo(new THREE.PlaneGeometry(118, 118, perf.floorSegments, perf.floorSegments));
+  // 1. Wet Perpendicular Intersection & Raised Corner Sidewalks (with real physical stairwell shaft cutouts!)
+  const segs = Math.max(perf.floorSegments, perf.isIPhone ? 84 : 120);
+  const floorGeo = res.geo(new THREE.PlaneGeometry(118, 118, segs, segs));
   floorGeo.rotateX(-Math.PI / 2);
   const fPos = floorGeo.getAttribute('position') as THREE.BufferAttribute;
   for (let i = 0; i < fPos.count; i++) {
     fPos.setY(i, stationHeight(fPos.getX(i), fPos.getZ(i)));
+  }
+  // Remove street triangles whose centroid falls inside any underground stairwell shaft opening
+  // so players descend unobstructed concrete stairs into the Underhive with zero floor clipping!
+  const srcIdx = floorGeo.getIndex();
+  if (srcIdx) {
+    const kept: number[] = [];
+    for (let t = 0; t < srcIdx.count; t += 3) {
+      const a = srcIdx.getX(t);
+      const b = srcIdx.getX(t + 1);
+      const c = srcIdx.getX(t + 2);
+      const cx = (fPos.getX(a) + fPos.getX(b) + fPos.getX(c)) / 3;
+      const cz = (fPos.getZ(a) + fPos.getZ(b) + fPos.getZ(c)) / 3;
+      if (!isInsideUndergroundOpening(cx, cz)) {
+        kept.push(a, b, c);
+      }
+    }
+    floorGeo.setIndex(kept);
   }
   floorGeo.computeVertexNormals();
   const floorMesh = new THREE.Mesh(floorGeo, streetMat);
   floorMesh.name = 'neo-tokyo-intersection';
   root.add(floorMesh);
 
-  // Moody Local Blade Runner PointLights (2 hero pools on iPhone, 5 full pools on Desktop)
-  const noodleWarmLight = new THREE.PointLight('#ff9e4a', perf.isIPhone ? 20 : 18, 20, 1.5);
+  // Moody Local Blade Runner PointLights (sodium-vapor amber + oxidized teal rain pools!)
+  const noodleWarmLight = new THREE.PointLight('#ff8c38', perf.isIPhone ? 22 : 20, 22, 1.5);
   noodleWarmLight.position.set(NOODLE_BAR_POS.x + 2.4, 2.7, NOODLE_BAR_POS.z);
-  const crosswalkSodium = new THREE.PointLight('#ffcf96', perf.isIPhone ? 16 : 14, 24, 1.4);
+  const crosswalkSodium = new THREE.PointLight('#ffa95c', perf.isIPhone ? 18 : 16, 26, 1.4);
   crosswalkSodium.position.set(0, 6.2, 0);
   root.add(noodleWarmLight, crosswalkSodium);
   if (perf.pointLightCount >= 5) {
-    const opticsCyanLight = new THREE.PointLight('#22d3ee', 12, 18, 1.5);
+    const opticsCyanLight = new THREE.PointLight('#14b8a6', 12, 18, 1.5);
     opticsCyanLight.position.set(BUS_STOP_POS.x, 2.8, BUS_STOP_POS.z + 1.2);
-    const analogPinkLight = new THREE.PointLight('#f472b6', 11, 16, 1.5);
+    const analogPinkLight = new THREE.PointLight('#e11d48', 11, 16, 1.5);
     analogPinkLight.position.set(ANALOG_SHOP_POS.x + 2.5, 2.6, ANALOG_SHOP_POS.z);
-    const conbiniGoldLight = new THREE.PointLight('#fde047', 12, 17, 1.5);
+    const conbiniGoldLight = new THREE.PointLight('#d97706', 12, 18, 1.5);
     conbiniGoldLight.position.set(CONBINI_POS.x - 2.4, 2.7, CONBINI_POS.z);
     root.add(opticsCyanLight, analogPinkLight, conbiniGoldLight);
   }
 
   const darkSteelMat = pbr ? pbr.steel : res.mat(new THREE.MeshStandardMaterial({ color: '#1b2232', roughness: 0.36, metalness: 0.78, envMapIntensity: 1.4 }));
   const concreteMat = pbr ? pbr.concrete : res.mat(new THREE.MeshStandardMaterial({ color: '#222838', roughness: 0.78, envMapIntensity: 1.1 }));
-  const chromeMat = res.mat(new THREE.MeshStandardMaterial({ color: '#cbd5e1', roughness: 0.16, metalness: 0.94, envMapIntensity: 1.6 }));
+  const chromeMat = res.mat(new THREE.MeshStandardMaterial({ color: '#94a3b8', roughness: 0.24, metalness: 0.9, envMapIntensity: 1.45 }));
   const glassMat = res.mat(new THREE.MeshStandardMaterial({
-    color: '#93c5fd',
+    color: '#64748b',
     transparent: true,
-    opacity: 0.24,
-    roughness: 0.12,
+    opacity: 0.28,
+    roughness: 0.18,
     side: THREE.DoubleSide,
   }));
-  const cyanNeonMat = res.mat(new THREE.MeshStandardMaterial({ color: '#a5f3fc', emissive: '#22d3ee', emissiveIntensity: 2.3 }));
-  const pinkNeonMat = res.mat(new THREE.MeshStandardMaterial({ color: '#fbcfe8', emissive: '#f43f5e', emissiveIntensity: 2.2 }));
-  const amberNeonMat = res.mat(new THREE.MeshStandardMaterial({ color: '#fef3c7', emissive: '#f59e0b', emissiveIntensity: 2.1 }));
-  const emeraldNeonMat = res.mat(new THREE.MeshStandardMaterial({ color: '#a7f3d0', emissive: '#10b981', emissiveIntensity: 2.0 }));
+  const cyanNeonMat = res.mat(new THREE.MeshStandardMaterial({ color: '#67e8f9', emissive: '#0891b2', emissiveIntensity: 1.85 }));
+  const pinkNeonMat = res.mat(new THREE.MeshStandardMaterial({ color: '#fda4af', emissive: '#be123c', emissiveIntensity: 1.85 }));
+  const amberNeonMat = res.mat(new THREE.MeshStandardMaterial({ color: '#fde68a', emissive: '#d97706', emissiveIntensity: 1.9 }));
+  const emeraldNeonMat = res.mat(new THREE.MeshStandardMaterial({ color: '#6ee7b7', emissive: '#047857', emissiveIntensity: 1.7 }));
 
   const steamPuffs: CityBuildResult['steamPuffs'] = [];
   const steamGeo = res.geo(new THREE.SphereGeometry(0.13, perf.isIPhone ? 6 : 8, perf.isIPhone ? 5 : 6));
@@ -1202,6 +1221,20 @@ export async function buildNeoTokyoCorner(
       chart.position.y = 0.62;
       chart.rotation.z = 0.14;
       g.add(chart);
+    } else if (egg.id === 'clock-orrery-key') {
+      const ring = new THREE.Mesh(res.geo(new THREE.TorusGeometry(0.14, 0.025, 8, 16)), amberNeonMat);
+      ring.position.y = 0.72;
+      const core = new THREE.Mesh(res.geo(new THREE.OctahedronGeometry(0.08, 0)), cyanNeonMat);
+      core.position.y = 0.72;
+      g.add(ring, core);
+    } else if (egg.id === 'underhive-cistern-pearl') {
+      const pearl = new THREE.Mesh(res.geo(new THREE.SphereGeometry(0.14, 12, 10)), cyanNeonMat);
+      pearl.position.y = 0.58;
+      g.add(pearl);
+    } else if (egg.id === 'sump-smuggler-reel') {
+      const reel = new THREE.Mesh(res.geo(new THREE.CylinderGeometry(0.18, 0.18, 0.06, 14).rotateX(Math.PI / 2)), amberNeonMat);
+      reel.position.y = 0.64;
+      g.add(reel);
     } else {
       const furMat = res.mat(new THREE.MeshStandardMaterial({ color: '#fef3c7', roughness: 0.82 }));
       const patchMat = res.mat(new THREE.MeshStandardMaterial({ color: '#f97316', roughness: 0.82 }));

@@ -11,6 +11,8 @@ import {
   PEDESTRIAN_HALF_WIDTH,
   SIT_SPOTS,
   SPIRE_FLOORS,
+  SUB_1_Y,
+  SUB_2_Y,
   addRoomWallColliders,
   computePlayerBoundaryFactor,
   createStationCollider,
@@ -106,11 +108,13 @@ describe('Neo-Tokyo day/night cycle, dynamic rain, and shop schedules', () => {
     expect(wRainy).toBeLessThan(85);
   });
 
-  it('gives each of the 4 shops distinct schedule activities across periods and registers all 11 secrets', () => {
-    expect(EASTER_EGGS).toHaveLength(11);
+  it('gives each of the 4 shops distinct schedule activities across periods and registers all 14 secrets', () => {
+    expect(EASTER_EGGS).toHaveLength(14);
     expect(EASTER_EGGS.some(e => e.id === 'b612-glass-rose')).toBe(true);
     expect(EASTER_EGGS.some(e => e.id === 'box-with-sheep')).toBe(true);
     expect(EASTER_EGGS.some(e => e.id === 'golden-scarf-note')).toBe(true);
+    expect(EASTER_EGGS.some(e => e.id === 'underhive-cistern-pearl')).toBe(true);
+    expect(EASTER_EGGS.some(e => e.id === 'sump-smuggler-reel')).toBe(true);
     expect(getShopSchedule('noodles', 'MIDNIGHT').status).toBe('RUSH');
     expect(getShopSchedule('optics', 'HAZY_DAY').status).toBe('OPEN');
     expect(getShopSchedule('analog', 'PREDAWN').status).toBe('RUSH');
@@ -432,5 +436,58 @@ describe('multi-story stairs, solid interior walls, Sims AI engine, and Block 32
         expect(overlapsX && overlapsZ, `${a.id} overlaps ${b.id}`).toBe(false);
       }
     }
+  });
+
+  it('connects all 3 street-to-Sub-1 descents, full Sub-1 tunnel network, Sub-2 Deep Geothermal Sump (-8.4m), and Clock Archive 2F Mezzanine seamlessly', () => {
+    expect(SIT_SPOTS.length).toBeGreaterThanOrEqual(18);
+
+    // 1. Descend U1 (SW Subway Concourse X: -7.8 -> -13.0 along Z=18.4) cleanly from 0.14m -> SUB_1_Y (-4.2m)
+    let y = stationHeight(-7.8, 18.4, 0.14);
+    for (let x = -7.8; x >= -13.2; x -= 0.4) {
+      y = stationHeight(x, 18.4, y);
+    }
+    expect(y).toBeCloseTo(SUB_1_Y, 2);
+
+    // 2. Walk North along the ENTIRE West Collector Tunnel (Z: 18.4 -> -17.8 at X=-12.4) staying at SUB_1_Y without snapping to street!
+    for (let z = 18.4; z >= -17.8; z -= 1.0) {
+      y = stationHeight(-12.4, z, y);
+      expect(y).toBeCloseTo(SUB_1_Y, 2);
+    }
+
+    // 3. Climb back UP U2 (NW Sewer-Market Alley X: -13.0 -> -7.6 along Z=-17.8) smoothly to street level (0.14m)
+    for (let x = -13.0; x <= -7.4; x += 0.4) {
+      y = stationHeight(x, -17.8, y);
+    }
+    expect(y).toBeCloseTo(0.14, 2);
+
+    // 4. Descend U3 (SE 1F Casino Basement Vault X: 13.2 -> 8.0 along Z=25.6) -> Central Spine -> Mid Cross-Gallery -> U4 -> Sub-2 (-8.4m)!
+    let y3 = stationHeight(13.2, 25.6, 0.14);
+    for (let x = 13.2; x >= 7.6; x -= 0.4) y3 = stationHeight(x, 25.6, y3);
+    expect(y3).toBeCloseTo(SUB_1_Y, 2);
+    // Cross SE Connector -> Central Spine -> North to Mid Cross-Gallery (Z: 25.6 -> 0.0 at X=0)
+    for (let x = 7.6; x >= 0; x -= 0.8) {
+      y3 = stationHeight(x, 25.6, y3);
+      expect(y3).toBeCloseTo(SUB_1_Y, 2);
+    }
+    for (let z = 25.6; z >= -1.6; z -= 1.2) {
+      y3 = stationHeight(0, z, y3);
+      expect(y3).toBeCloseTo(SUB_1_Y, 2);
+    }
+    // Walk West into U4 Ramp (X: -5.3 -> -10.8 along Z=-1.6) down to Sub-Level 2 Deep Geothermal Sump (-8.4m)!
+    for (let x = 0; x >= -11.2; x -= 0.4) {
+      y3 = stationHeight(x, -1.6, y3);
+    }
+    expect(y3).toBeCloseTo(SUB_2_Y, 2);
+    // Walk across Sub-2 Geothermal Turbine Hall (X: -11.2 -> +2.0 at Z=0) staying at SUB_2_Y!
+    for (let x = -11.2; x <= 2.0; x += 0.8) {
+      y3 = stationHeight(x, 0, y3);
+      expect(y3).toBeCloseTo(SUB_2_Y, 2);
+    }
+
+    // 5. Climb Clock Archive interior stair (Z: -29.4 -> -34.6 along X=-14.0) onto 2F Clock-Gear Mezzanine (4.4m)!
+    let cy = stationHeight(-14.0, -29.4, 0.0);
+    for (let z = -29.4; z >= -34.8; z -= 0.4) cy = stationHeight(-14.0, z, cy);
+    expect(cy).toBeCloseTo(FLOOR_2_Y, 2);
+    expect(stationHeight(-10.8, -32.2, cy)).toBeCloseTo(FLOOR_2_Y, 2);
   });
 });

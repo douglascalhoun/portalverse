@@ -18,7 +18,9 @@ import princeMuralUrl from './assets/textures/prince_mural.png?url';
 
 export interface CityPbrMaterialPack {
   concrete: THREE.MeshStandardMaterial;
+  grimeConcrete: THREE.MeshStandardMaterial;
   steel: THREE.MeshStandardMaterial;
+  rustIron: THREE.MeshStandardMaterial;
   wood: THREE.MeshStandardMaterial;
   facade: THREE.MeshStandardMaterial;
   mural: THREE.MeshStandardMaterial;
@@ -45,8 +47,9 @@ function loadTiledTexture(
 /**
  * Loads the offline-baked seamless PBR texture sets (Albedo + Tangent-Space Normal + Roughness)
  * generated via NumPy/SciPy/Pillow (`tools/build_pbr_textures.py`) and returns shared,
- * instance-isolated MeshStandardMaterials for rain-soaked Neo-Tokyo concrete, riveted steel,
- * dark cedar planks, living skyscraper window facades, and the Asteroid B-612 street mural.
+ * instance-isolated MeshStandardMaterials tuned for gritty rain-soaked Blade Runner × Necromunda
+ * brutalism: damp concrete, oil-stained bunker grime, tarnished steel, corroded rust-iron girders,
+ * charred cedar planks, moody tenement facades, and the Asteroid B-612 street mural.
  */
 export function createCityPbrMaterials(
   res: ResourceBag,
@@ -76,58 +79,80 @@ export function createCityPbrMaterials(
   res.tex(muralTex);
 
   const concrete = res.mat(new THREE.MeshStandardMaterial({
-    color: '#cbd5e1',
+    color: '#636c7a',
     map: concreteMap,
     normalMap: concreteNormal,
-    normalScale: new THREE.Vector2(0.85, 0.85),
+    normalScale: new THREE.Vector2(1.05, 1.05),
     roughnessMap: concreteRough,
-    roughness: 0.92,
-    metalness: 0.12,
-    envMapIntensity: 1.35,
+    roughness: 0.78,
+    metalness: 0.16,
+    envMapIntensity: 1.4,
+  }));
+
+  const grimeConcrete = res.mat(new THREE.MeshStandardMaterial({
+    color: '#39404a',
+    map: concreteMap,
+    normalMap: concreteNormal,
+    normalScale: new THREE.Vector2(1.2, 1.2),
+    roughnessMap: concreteRough,
+    roughness: 0.72,
+    metalness: 0.18,
+    envMapIntensity: 1.2,
   }));
 
   const steel = res.mat(new THREE.MeshStandardMaterial({
-    color: '#cbd5e1',
+    color: '#525c6b',
     map: steelMap,
     normalMap: steelNormal,
-    normalScale: new THREE.Vector2(0.8, 0.8),
+    normalScale: new THREE.Vector2(0.95, 0.95),
     roughnessMap: steelRough,
-    roughness: 0.85,
-    metalness: 0.82,
+    roughness: 0.68,
+    metalness: 0.86,
     envMapIntensity: 1.55,
   }));
 
+  const rustIron = res.mat(new THREE.MeshStandardMaterial({
+    color: '#6b4230',
+    map: steelMap,
+    normalMap: steelNormal,
+    normalScale: new THREE.Vector2(1.15, 1.15),
+    roughnessMap: steelRough,
+    roughness: 0.86,
+    metalness: 0.62,
+    envMapIntensity: 1.1,
+  }));
+
   const wood = res.mat(new THREE.MeshStandardMaterial({
-    color: '#e2c8b0',
+    color: '#7a5d48',
     map: woodMap,
     normalMap: woodNormal,
-    normalScale: new THREE.Vector2(0.75, 0.75),
+    normalScale: new THREE.Vector2(0.88, 0.88),
     roughnessMap: woodRough,
-    roughness: 0.88,
-    metalness: 0.06,
-    envMapIntensity: 1.15,
+    roughness: 0.82,
+    metalness: 0.08,
+    envMapIntensity: 1.05,
   }));
 
   const facade = res.mat(new THREE.MeshStandardMaterial({
-    color: '#dce8f8',
+    color: '#6e7b8e',
     map: facadeMap,
-    emissive: '#ffffff',
+    emissive: '#e8d8c4',
     emissiveMap: facadeEmissive,
-    emissiveIntensity: 1.25,
-    roughness: 0.42,
-    metalness: 0.28,
-    envMapIntensity: 1.3,
+    emissiveIntensity: 0.92,
+    roughness: 0.46,
+    metalness: 0.34,
+    envMapIntensity: 1.35,
   }));
 
   const mural = res.mat(new THREE.MeshStandardMaterial({
     map: muralTex,
-    emissive: '#fde68a',
+    emissive: '#f5b963',
     emissiveMap: muralTex,
-    emissiveIntensity: 0.42,
-    roughness: 0.62,
+    emissiveIntensity: 0.36,
+    roughness: 0.68,
     metalness: 0.08,
-    envMapIntensity: 1.0,
+    envMapIntensity: 0.95,
   }));
 
-  return { concrete, steel, wood, facade, mural };
+  return { concrete, grimeConcrete, steel, rustIron, wood, facade, mural };
 }

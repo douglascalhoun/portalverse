@@ -30,6 +30,8 @@ import {
   SPIRE_CENTER,
   SPIRE_FLOORS,
   STAR_POSTBOX_POS,
+  SUB_CISTERN_POS,
+  SUB_TURBINE_VALVE_POS,
   SYNTH_BUSKER_POS,
   TAKOYAKI_CART_POS,
   TROLLEY_TRACK_Z,
@@ -54,6 +56,7 @@ import { buildOuterCityAndStaticSpire } from './skySpire';
 import { buildLittlePrinceAndTraffic } from './littlePrinceAndTraffic';
 import { buildCityDetailsAndVignettes } from './cityDetails';
 import { buildExpandedCityDistricts } from './cityDistricts';
+import { buildUnderhiveAndCanopy } from './underhiveAndCanopy';
 import type { NarrativeProgress } from './simsEngine';
 
 /**
@@ -74,11 +77,15 @@ export default defineRoom('doug-cassette-station', {
     root.name = 'neo-tokyo-corner-root';
     ctx.scene.add(root);
 
-    const fogColorNight = new THREE.Color('#131126');
-    const fogColorDay = new THREE.Color('#3b2d3c');
-    const fogColorTmp = new THREE.Color('#131126');
-    ctx.scene.background = new THREE.Color('#101122');
-    const fog = new THREE.FogExp2('#131126', 0.015);
+    // Unlock Y < 0 so players can descend smoothly into Underhive Sub-Level 1 (-4.2 m) & Deep Sump (-8.4 m)!
+    ctx.allowFalling({ respawnBelow: -24 });
+
+    const fogColorNight = new THREE.Color('#05070c');
+    const fogColorDay = new THREE.Color('#191413');
+    const fogColorSub = new THREE.Color('#030508');
+    const fogColorTmp = new THREE.Color('#05070c');
+    ctx.scene.background = new THREE.Color('#05070c');
+    const fog = new THREE.FogExp2('#05070c', 0.018);
     ctx.scene.fog = fog;
     const trolleyState = createTrolleyState(9);
     let prevTrolleyX = trolleyState.x;
@@ -90,11 +97,12 @@ export default defineRoom('doug-cassette-station', {
     let seatedSpot: SitSpot | null = null;
     let sitLockGrace = 0;
 
-    // Terrain height includes the elevated 0.22m cabin deck inside the boardable Electro-Punk Trolley!
+    // Terrain height includes the elevated 0.22m cabin deck inside the boardable Electro-Punk Trolley
+    // (strictly guarded to street height fromY > -0.8 so underground tunnels beneath the tracks stay isolated!)
     ctx.setTerrainHeight((x, z, fromY) => {
       const base = stationHeight(x, z, fromY);
       if (
-        (fromY === undefined || fromY < 1.8) &&
+        (fromY === undefined || (fromY > -0.8 && fromY < 1.8)) &&
         trolleyState.phase !== 'OFFSCREEN' &&
         Math.abs(x - trolleyState.x) < 4.25 &&
         Math.abs(z - TROLLEY_TRACK_Z) < 1.2
@@ -112,18 +120,18 @@ export default defineRoom('doug-cassette-station', {
     const envTex = res.tex(createNeonRainEnvTexture(perf));
     ctx.scene.environment = envTex;
 
-    // Offline-baked seamless PBR material pack (Normal + Roughness + Albedo + Window Atlas + B-612 Mural)
+    // Offline-baked seamless PBR material pack (gritty weathered concrete, rust-iron, steel, wood & facade)
     const pbr = createCityPbrMaterials(res, perf);
 
     // Load all 8 sculpted Blender PBR hero GLB assets in parallel
     const blenderAssets = await loadBlenderAssets();
     await ctx.breathe();
 
-    // Dynamic lighting modulated by the day/night & rain cycle
-    const hemi = new THREE.HemisphereLight('#8bc5ff', '#3a1d35', 1.35);
-    const keyLight = new THREE.DirectionalLight('#a8d4ff', 1.25);
+    // Moody Blade Runner noir lighting (low ambient fill so sodium lamps & wet puddles carve sharp contrast!)
+    const hemi = new THREE.HemisphereLight('#4b6c88', '#1c1412', 0.44);
+    const keyLight = new THREE.DirectionalLight('#7ea2bd', 0.52);
     keyLight.position.set(-22, 36, -24);
-    const neonBounce = new THREE.DirectionalLight('#ff8da8', 1.0);
+    const neonBounce = new THREE.DirectionalLight('#d97736', 0.46);
     neonBounce.position.set(18, 14, 16);
     root.add(hemi, keyLight, neonBounce);
 
@@ -151,17 +159,33 @@ export default defineRoom('doug-cassette-station', {
     const cityDetails = await buildCityDetailsAndVignettes(root, res, blenderAssets, pbr, city.solids, perf);
     await ctx.breathe();
     const cityDistricts = await buildExpandedCityDistricts(root, res, blenderAssets, pbr, city.solids, perf);
+    await ctx.breathe();
+    const underhive = await buildUnderhiveAndCanopy(root, res, pbr, city.solids, perf);
 
-    // 3D Wireframe Polygon Cage that materializes around the player near the Block 32 simulation boundary!
+    // Double-Sided Nested 3D Wireframe Polygon Cage that glitches around the player at Block 32
+    // (visible in BOTH first-person AND third-person!)
     const playerDematMat = res.mat(new THREE.MeshBasicMaterial({
       color: '#22d3ee',
       wireframe: true,
       transparent: true,
       opacity: 0,
+      side: THREE.DoubleSide,
       blending: THREE.AdditiveBlending,
       depthWrite: false,
     }));
-    const playerDematShell = new THREE.Mesh(res.geo(new THREE.IcosahedronGeometry(1.55, 2)), playerDematMat);
+    const playerDematOuterMat = res.mat(new THREE.MeshBasicMaterial({
+      color: '#f59e0b',
+      wireframe: true,
+      transparent: true,
+      opacity: 0,
+      side: THREE.DoubleSide,
+      blending: THREE.AdditiveBlending,
+      depthWrite: false,
+    }));
+    const playerDematShell = new THREE.Group();
+    const dematInner = new THREE.Mesh(res.geo(new THREE.IcosahedronGeometry(1.75, 2)), playerDematMat);
+    const dematOuter = new THREE.Mesh(res.geo(new THREE.OctahedronGeometry(2.45, 1)), playerDematOuterMat);
+    playerDematShell.add(dematInner, dematOuter);
     playerDematShell.visible = false;
     root.add(playerDematShell);
 
@@ -432,6 +456,20 @@ export default defineRoom('doug-cassette-station', {
         activeHud?.showToast(msg);
         return;
       }
+      // Listen to the Sub-1 Underhive B-612 Subterranean Cistern Aquifer!
+      if (Math.abs(playerPos.y - SUB_CISTERN_POS.y) < 1.8 && Math.hypot(playerPos.x - SUB_CISTERN_POS.x, playerPos.z - SUB_CISTERN_POS.z) < 3.0) {
+        const msg = underhive.triggerCisternListen();
+        activeAudio?.playStarBells();
+        activeHud?.showToast(msg);
+        return;
+      }
+      // Vent pressure on the Sub-2 Deep Geothermal Turbine Valve!
+      if (Math.abs(playerPos.y - SUB_TURBINE_VALVE_POS.y) < 1.8 && Math.hypot(playerPos.x - SUB_TURBINE_VALVE_POS.x, playerPos.z - SUB_TURBINE_VALVE_POS.z) < 2.8) {
+        const msg = underhive.triggerSumpValve();
+        activeAudio?.playDematerializeWarp();
+        activeHud?.showToast(msg);
+        return;
+      }
       // Sit inside the Electro-Punk Trolley & ride away!
       if (isInsideTrolleyCabin(playerPos.x, playerPos.y, playerPos.z)) {
         seatedInTrolley = true;
@@ -624,12 +662,20 @@ export default defineRoom('doug-cassette-station', {
       street.uRain.value = cycle.rainIntensity;
       street.uDaylight.value = cycle.daylight;
 
-      fogColorTmp.copy(fogColorNight).lerp(fogColorDay, cycle.daylight * 0.85);
-      fog.color.copy(fogColorTmp);
-      fog.density = 0.0115 + perf.fogDensityBoost + cycle.rainIntensity * 0.0055;
-      hemi.intensity = 0.88 + cycle.daylight * 0.72;
-      keyLight.intensity = 0.75 + cycle.daylight * 0.85;
-      activeAudio?.setRainLevel(cycle.rainIntensity);
+      const underground = playerPos !== null && playerPos.y < -1.5;
+      if (underground) {
+        fog.color.copy(fogColorSub);
+        fog.density = 0.032 + perf.fogDensityBoost;
+        hemi.intensity = 0.22;
+        keyLight.intensity = 0.14;
+      } else {
+        fogColorTmp.copy(fogColorNight).lerp(fogColorDay, cycle.daylight * 0.72);
+        fog.color.copy(fogColorTmp);
+        fog.density = 0.0155 + perf.fogDensityBoost + cycle.rainIntensity * 0.0085;
+        hemi.intensity = 0.34 + cycle.daylight * 0.24;
+        keyLight.intensity = 0.38 + cycle.daylight * 0.34;
+      }
+      activeAudio?.setRainLevel(underground ? cycle.rainIntensity * 0.22 : cycle.rainIntensity);
 
       // Modulate shop neon sign brightness subtly by shop schedule
       const shopIds: ShopId[] = ['noodles', 'optics', 'analog', 'conbini'];
@@ -690,13 +736,14 @@ export default defineRoom('doug-cassette-station', {
         tl.red.emissiveIntensity = greenPhase ? 0.12 : 2.1;
       }
 
-      // 3. Street Life (Sims AI Residents, Shopkeepers, Commuters, Scooters) + Interiors + Static Spire + Cyber-Taxis & Little Prince!
+      // 3. Street Life (Sims AI Residents, Shopkeepers, Commuters, Scooters) + Interiors + Static Spire + Cyber-Taxis + Underhive!
       streetLife.update(safeDt, elapsed, cycle, trolleyState);
       interiors.update(safeDt, elapsed);
       skySpire.update(safeDt, elapsed);
       princeAndTraffic.update(safeDt, elapsed, cycle, trolleyState, greenPhase);
       cityDetails.update(safeDt, elapsed);
       cityDistricts.update(safeDt, elapsed);
+      underhive.update(safeDt, elapsed);
 
       // Update live wet-asphalt moving vehicle headlight reflection pool!
       const vehPool = princeAndTraffic.getNearestVehiclePool();
@@ -795,21 +842,26 @@ export default defineRoom('doug-cassette-station', {
           activeHud?.showToast('Entered Deckard\'s 2nd-Floor Rain Loft — inspect the Esper Terminal or climb to 3F Roof!');
         }
 
-        // Block 32 Boundary Polygon Dematerialization Visuals (works both on foot AND while riding the trolley!)
+        // Block 32 Boundary Polygon Dematerialization Visuals (works on foot, flying AND riding the trolley!)
         const boundary = computePlayerBoundaryFactor(ridingTrolley ? trolleyState.x : playerPos.x, playerPos.z);
-        const rideFade = ridingTrolley ? Math.max(0, Math.min(1, (-trolleyState.x - 21.0) / 11.0)) : 0;
+        const rideFade = ridingTrolley ? Math.max(0, Math.min(1, (-trolleyState.x - 19.5) / 11.5)) : 0;
         const effectiveDemat = Math.max(boundary.dematerialize01, rideFade);
-        const shellOp = Math.max(effectiveDemat * 0.88, dematFlash * 0.85);
+        const shellOp = Math.max(effectiveDemat * 0.92, dematFlash * 0.9);
         playerDematShell.visible = shellOp > 0.03;
         if (playerDematShell.visible) {
-          playerDematShell.position.set(playerPos.x, playerPos.y + 1.25, playerPos.z);
-          playerDematShell.rotation.set(elapsed * 1.4, elapsed * 2.1, 0);
+          const jitter = Math.sin(elapsed * 43.0) * 0.08 * effectiveDemat;
+          playerDematShell.position.set(playerPos.x + jitter, playerPos.y + 1.25, playerPos.z - jitter);
+          dematInner.rotation.set(elapsed * 1.6, elapsed * 2.4, elapsed * 0.9);
+          dematOuter.rotation.set(-elapsed * 1.1, -elapsed * 1.8, elapsed * 1.3);
+          const sc = 1.0 + Math.sin(elapsed * 29.0) * 0.06 * effectiveDemat;
+          playerDematShell.scale.setScalar(sc);
           playerDematMat.opacity = shellOp;
+          playerDematOuterMat.opacity = shellOp * 0.72;
         }
         activeHud?.setDematerializeOverlay(effectiveDemat, dematFlash);
 
         // Order steaming noodles at White Dragon counter!
-        if (noodleCooldown <= 0 && playerPos.y < 2.0 && Math.hypot(playerPos.x - (NOODLE_BAR_POS.x + 2.6), playerPos.z - NOODLE_BAR_POS.z) < 2.2) {
+        if (noodleCooldown <= 0 && playerPos.y > -1.0 && playerPos.y < 2.0 && Math.hypot(playerPos.x - (NOODLE_BAR_POS.x + 2.6), playerPos.z - NOODLE_BAR_POS.z) < 2.2) {
           noodleCooldown = 10;
           if (!city.playerNoodleBowl.visible) {
             city.playerNoodleBowl.visible = true;
@@ -820,7 +872,7 @@ export default defineRoom('doug-cassette-station', {
         }
 
         // Cycle CRT monitor channel inside/outside Analog Ghost!
-        if (crtCooldown <= 0 && playerPos.y < 2.0 && Math.hypot(playerPos.x - ANALOG_SHOP_POS.x, playerPos.z - ANALOG_SHOP_POS.z) < 3.2) {
+        if (crtCooldown <= 0 && playerPos.y > -1.0 && playerPos.y < 2.0 && Math.hypot(playerPos.x - ANALOG_SHOP_POS.x, playerPos.z - ANALOG_SHOP_POS.z) < 3.2) {
           crtCooldown = 3.5;
           crtChannel = (crtChannel + 1) % city.crtTextures.length;
           const m = city.mainCrtScreen.material as THREE.MeshBasicMaterial;
@@ -830,18 +882,18 @@ export default defineRoom('doug-cassette-station', {
         }
 
         // Dispense holographic drinks inside Gekko Mart 24H!
-        if (vendingCooldown <= 0 && playerPos.y < 2.0 && Math.hypot(playerPos.x - (CONBINI_POS.x + 1.2), playerPos.z - CONBINI_POS.z) < 3.0) {
+        if (vendingCooldown <= 0 && playerPos.y > -1.0 && playerPos.y < 2.0 && Math.hypot(playerPos.x - (CONBINI_POS.x + 1.2), playerPos.z - CONBINI_POS.z) < 3.0) {
           vendingCooldown = 5.5;
           vendingGlowTimer = 4.4;
           activeAudio?.playVendingJingle();
         }
 
-        // Discover all 11 Hidden Blade Runner, Neo-Tokyo & Little Prince Secrets!
+        // Discover all 14 Hidden Blade Runner, Necromunda & Little Prince Secrets!
         for (const egg of EASTER_EGGS) {
           if (!foundEggs.has(egg.id) && Math.hypot(playerPos.x - egg.x, playerPos.y - egg.y, playerPos.z - egg.z) < 2.1) {
             foundEggs.add(egg.id);
             narrative.secretsFound = foundEggs.size;
-            if (egg.id === 'b612-glass-rose' || egg.id === 'box-with-sheep' || egg.id === 'golden-scarf-note') {
+            if (egg.id === 'b612-glass-rose' || egg.id === 'box-with-sheep' || egg.id === 'golden-scarf-note' || egg.id === 'clock-orrery-key' || egg.id === 'underhive-cistern-pearl') {
               activeAudio?.playStarBells();
             } else {
               activeAudio?.playEasterEggChime();
@@ -878,19 +930,24 @@ export default defineRoom('doug-cassette-station', {
         } else {
           activeHud?.setDialogue(null, '', '', 0, 0);
           const nearSeat = findNearestSitSpot(playerPos.x, playerPos.y, playerPos.z);
+          const onStreetLevel = playerPos.y > -1.0 && playerPos.y < 2.2;
           if (seatedSpot || (seatedInTrolley && trolleyState.phase === 'BOARDING')) {
             activeHud?.setNearbyInteractLabel('🧍 Stand');
           } else if (isNearRoseShrine(playerPos.x, playerPos.y, playerPos.z)) {
             activeHud?.setNearbyInteractLabel('🌹 Tend Rose');
-          } else if (playerPos.y < 2.2 && Math.hypot(playerPos.x - -6.0, playerPos.z - 19.6) < 2.6) {
+          } else if (Math.abs(playerPos.y - SUB_CISTERN_POS.y) < 1.8 && Math.hypot(playerPos.x - SUB_CISTERN_POS.x, playerPos.z - SUB_CISTERN_POS.z) < 3.0) {
+            activeHud?.setNearbyInteractLabel('💧 Aquifer');
+          } else if (Math.abs(playerPos.y - SUB_TURBINE_VALVE_POS.y) < 1.8 && Math.hypot(playerPos.x - SUB_TURBINE_VALVE_POS.x, playerPos.z - SUB_TURBINE_VALVE_POS.z) < 2.8) {
+            activeHud?.setNearbyInteractLabel('⚙️ Vent Valve');
+          } else if (onStreetLevel && Math.hypot(playerPos.x - -6.0, playerPos.z - 19.6) < 2.6) {
             activeHud?.setNearbyInteractLabel('☎️ Dial B-612');
-          } else if (playerPos.y < 2.2 && Math.hypot(playerPos.x - DESERT_WELL_POS.x, playerPos.z - DESERT_WELL_POS.z) < 2.6) {
+          } else if (onStreetLevel && Math.hypot(playerPos.x - DESERT_WELL_POS.x, playerPos.z - DESERT_WELL_POS.z) < 2.6) {
             activeHud?.setNearbyInteractLabel('🪣 Draw Water');
-          } else if (playerPos.y < 2.2 && Math.hypot(playerPos.x - TAKOYAKI_CART_POS.x, playerPos.z - TAKOYAKI_CART_POS.z) < 2.7) {
+          } else if (onStreetLevel && Math.hypot(playerPos.x - TAKOYAKI_CART_POS.x, playerPos.z - TAKOYAKI_CART_POS.z) < 2.7) {
             activeHud?.setNearbyInteractLabel('🐙 Takoyaki');
-          } else if (playerPos.y < 2.2 && Math.hypot(playerPos.x - SYNTH_BUSKER_POS.x, playerPos.z - SYNTH_BUSKER_POS.z) < 2.7) {
+          } else if (onStreetLevel && Math.hypot(playerPos.x - SYNTH_BUSKER_POS.x, playerPos.z - SYNTH_BUSKER_POS.z) < 2.7) {
             activeHud?.setNearbyInteractLabel('🎹 Tip Busker');
-          } else if (playerPos.y < 2.2 && Math.hypot(playerPos.x - STAR_POSTBOX_POS.x, playerPos.z - STAR_POSTBOX_POS.z) < 2.7) {
+          } else if (onStreetLevel && Math.hypot(playerPos.x - STAR_POSTBOX_POS.x, playerPos.z - STAR_POSTBOX_POS.z) < 2.7) {
             activeHud?.setNearbyInteractLabel('📮 Mail B-612');
           } else if (isInsideTrolleyCabin(playerPos.x, playerPos.y, playerPos.z) && !seatedInTrolley) {
             activeHud?.setNearbyInteractLabel('🪑 Sit & Ride');
@@ -898,7 +955,7 @@ export default defineRoom('doug-cassette-station', {
             activeHud?.setNearbyInteractLabel('🪑 Sit');
           } else if (playerPos.y > SPIRE_FLOORS[6] - 1.5 && Math.hypot(playerPos.x - SPIRE_CENTER.x, playerPos.z - SPIRE_CENTER.z) < 6.5) {
             activeHud?.setNearbyInteractLabel('🔥 Chill Vibe');
-          } else if (playerPos.y < 2.5 && Math.hypot(playerPos.x - SPIRE_CENTER.x, playerPos.z - SPIRE_CENTER.z) < 5.5) {
+          } else if (onStreetLevel && Math.hypot(playerPos.x - SPIRE_CENTER.x, playerPos.z - SPIRE_CENTER.z) < 5.5) {
             activeHud?.setNearbyInteractLabel('🎰 Spin');
           } else if (playerPos.y > FLOOR_3_Y - 1.2 && Math.hypot(playerPos.x - -10.2, playerPos.z - -12.8) < 3.6) {
             activeHud?.setNearbyInteractLabel('📡 Pulse Sky');

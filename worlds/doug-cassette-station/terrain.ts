@@ -15,9 +15,11 @@ export const EXIT_Z = -36.25;
 export const PEDESTRIAN_HALF_WIDTH = 4.5;
 export const CROSS_ROAD_HALF_WIDTH = 5.8;
 
-/** Floor heights for walkable multi-story buildings */
+/** Floor heights for walkable multi-story & underground sub-levels */
 export const FLOOR_2_Y = 4.4;
 export const FLOOR_3_Y = 8.6;
+export const SUB_1_Y = -4.2;
+export const SUB_2_Y = -8.4;
 
 /** Static Spire (Tallest Megatower reaching toward the Static Sky: 7 distinct walkable biomes!) */
 export const SPIRE_MIN_X = 6.4;
@@ -28,11 +30,36 @@ export const SPIRE_CENTER = { x: 11.4, z: 22.4 } as const;
 export const SPIRE_FLOORS = [0.14, 6.4, 12.6, 18.8, 25.0, 31.2, 37.4] as const;
 
 /** Block 32 Polygon Dematerialization Boundary (East-West boulevard edges; N-S portals remain clear!) */
-export const BOUNDARY_WARN_X = 25.0;
-export const BOUNDARY_TELEPORT_X = 33.8;
-export const BOUNDARY_WARN_Z_OFFROAD = 33.5;
-export const BOUNDARY_TELEPORT_Z_OFFROAD = 41.0;
+export const BOUNDARY_WARN_X = 21.5;
+export const BOUNDARY_TELEPORT_X = 31.2;
+export const BOUNDARY_WARN_Z_OFFROAD = 31.5;
+export const BOUNDARY_TELEPORT_Z_OFFROAD = 37.5;
 export const BOUNDARY_RESPAWN_POS: readonly [number, number] = [0, 6.2];
+
+/** Street-level geometric stairwell cutout openings leading down into the Underhive Sub-Level 1 (-4.2 m)! */
+export interface UndergroundOpening {
+  id: string;
+  minX: number;
+  maxX: number;
+  minZ: number;
+  maxZ: number;
+}
+
+export const UNDERGROUND_OPENINGS: ReadonlyArray<UndergroundOpening> = [
+  // 1. SW Alley Subway Descent (between B-612 Mural & Walk-in Laundromat, descends West)
+  { id: 'sw-subway', minX: -12.4, maxX: -7.8, minZ: 17.4, maxZ: 19.4 },
+  // 2. NW Alley Sewer-Market Descent (between White Dragon Noodle Bar & Kowloon Izakaya, descends West)
+  { id: 'nw-sewer', minX: -12.4, maxX: -7.8, minZ: -18.8, maxZ: -16.8 },
+  // 3. SE Static Spire 1F Casino Basement Vault Descent (inside 1F South bay, descends West)
+  { id: 'se-casino-vault', minX: 7.8, maxX: 13.4, minZ: 24.6, maxZ: 26.6 },
+];
+
+export function isInsideUndergroundOpening(x: number, z: number): boolean {
+  for (const op of UNDERGROUND_OPENINGS) {
+    if (x >= op.minX && x <= op.maxX && z >= op.minZ && z <= op.maxZ) return true;
+  }
+  return false;
+}
 
 /** Perpendicular East-West traffic & trolley lanes (all perpendicular to the player's Z path!). */
 export const TROLLEY_TRACK_Z = -3.2;
@@ -46,7 +73,7 @@ export const BUS_STOP_POS = { x: 7.4, z: -7.5 } as const;       // NE curb right
 export const ANALOG_SHOP_POS = { x: -10.2, z: 12.2 } as const;  // SW corner (Walkable CRT & Cassette Shop)
 export const CONBINI_POS = { x: 10.2, z: 12.2 } as const;       // SE corner (Walkable Gekko Mart 24H)
 
-/** The Little Prince Iconic Landmarks woven into Sector 9! */
+/** The Little Prince & Underhive Iconic Landmarks woven across all vertical layers of Sector 9! */
 export const ROSE_SHRINE_SKYBRIDGE_POS = { x: 0.0, y: FLOOR_2_Y, z: -13.75 } as const;
 export const ROSE_SHRINE_SUMMIT_POS = { x: 8.2, y: SPIRE_FLOORS[6], z: 19.0 } as const;
 export const GOLDEN_FOX_POS = { x: -5.6, y: 0.14, z: 8.2 } as const;
@@ -54,8 +81,10 @@ export const DESERT_WELL_POS = { x: 6.1, y: 0.14, z: 16.4 } as const;
 export const TAKOYAKI_CART_POS = { x: -6.3, y: 0.14, z: 24.8 } as const;
 export const SYNTH_BUSKER_POS = { x: 6.1, y: 0.14, z: -22.8 } as const;
 export const STAR_POSTBOX_POS = { x: 6.2, y: 0.0, z: -30.2 } as const;
+export const SUB_CISTERN_POS = { x: 6.4, y: SUB_1_Y, z: 17.8 } as const;
+export const SUB_TURBINE_VALVE_POS = { x: -2.4, y: SUB_2_Y, z: 0.0 } as const;
 
-/** 11 Hidden Blade Runner, Neo-Tokyo & The Little Prince Secrets across Street, Sky-Bridges & Static Spire! */
+/** 14 Hidden Blade Runner, Necromunda & Little Prince Secrets spaced across Underhive, Walk-In Shops, Sky-Bridges & Spire! */
 export const EASTER_EGGS: ReadonlyArray<{
   id: string;
   name: string;
@@ -159,11 +188,11 @@ export const EASTER_EGGS: ReadonlyArray<{
   {
     id: 'box-with-sheep',
     name: 'Drawing #2: Crate with Three Air Holes',
-    location: 'beside the SW crosswalk & B-612 street mural',
-    lore: '"This is only his box. The sheep you asked for is inside."',
-    x: -6.2,
-    y: 0.14,
-    z: 16.0,
+    location: 'inside the walk-in Sector 9 Police Koban evidence bay',
+    lore: '"This is only his box. The sheep you asked for is inside — logged as Unclaimed Contraband #612."',
+    x: 12.2,
+    y: 0.0,
+    z: 33.4,
     color: '#fcd34d',
   },
   {
@@ -175,6 +204,36 @@ export const EASTER_EGGS: ReadonlyArray<{
     y: ROSE_SHRINE_SUMMIT_POS.y,
     z: ROSE_SHRINE_SUMMIT_POS.z + 0.85,
     color: '#fde047',
+  },
+  {
+    id: 'clock-orrery-key',
+    name: 'Astronomer\'s Brass Orrery Key',
+    location: 'on the 2F Clock-Gear Balcony inside the B-612 Clock Archive',
+    lore: '"1909 Observation Log: Nobody believed the astronomer until he wore a corporate raincoat."',
+    x: -10.8,
+    y: FLOOR_2_Y,
+    z: -32.2,
+    color: '#f59e0b',
+  },
+  {
+    id: 'underhive-cistern-pearl',
+    name: 'Subterranean Well-Spring Ledger',
+    location: 'inside the Sub-1 Underhive B-612 Cistern (-4.2 m below street)',
+    lore: '"The desert well above draws directly from this sunken aquifer beneath Sector 9."',
+    x: 6.4,
+    y: SUB_1_Y,
+    z: 16.4,
+    color: '#38bdf8',
+  },
+  {
+    id: 'sump-smuggler-reel',
+    name: 'Necromunda Sump Tape #00',
+    location: 'inside the Sub-2 Deep Geothermal Turbine Vault (-8.4 m below street)',
+    lore: '"Recorded beneath the coolant turbines: the old city wasn\'t demolished — they just built five more on top."',
+    x: 1.6,
+    y: SUB_2_Y,
+    z: -4.4,
+    color: '#f97316',
   },
 ];
 
@@ -246,6 +305,24 @@ export const WALKABLE_DECKS: ReadonlyArray<WalkableDeck> = [
   { minX: 4.8, maxX: 16.4, minZ: 17.4, maxZ: 27.4, topY: SPIRE_FLOORS[5] },
   // 7F SUMMIT (Y = 37.4): Cloud Nine Super Chill Rooftop Sanctuary!
   { minX: 5.4, maxX: 17.4, minZ: 16.4, maxZ: 28.4, topY: SPIRE_FLOORS[6] },
+
+  // --- NORTH DISTRICT WALK-IN 2F BALCONY: ASTRONOMER'S B-612 CLOCK ARCHIVE MEZZANINE (Y = 4.4) ---
+  { minX: -13.2, maxX: -7.6, minZ: -35.4, maxZ: -29.0, topY: FLOOR_2_Y },
+  { minX: -15.0, maxX: -13.0, minZ: -35.5, maxZ: -34.2, topY: FLOOR_2_Y },
+
+  // --- UNDERHIVE SUB-LEVEL 1 (Y = -4.2 m): TRANSIT SPINE, SEWER-MARKET & B-612 CISTERN ---
+  { minX: -4.4, maxX: 4.4, minZ: -20.2, maxZ: 27.2, topY: SUB_1_Y },
+  { minX: -14.4, maxX: -10.8, minZ: -20.2, maxZ: 20.6, topY: SUB_1_Y },
+  { minX: -14.4, maxX: 10.6, minZ: -19.6, maxZ: -16.0, topY: SUB_1_Y },
+  // Mid Cross-Gallery split cleanly around Sub-1->Sub-2 West Sump Ramp (X:-11.0..-5.2, Z:-2.6..-0.6)
+  { minX: -14.4, maxX: 12.6, minZ: -0.6, maxZ: 3.2, topY: SUB_1_Y },
+  { minX: -5.3, maxX: 12.6, minZ: -3.2, maxZ: -0.5, topY: SUB_1_Y },
+  { minX: -14.4, maxX: -10.9, minZ: -3.2, maxZ: -0.5, topY: SUB_1_Y },
+  { minX: -14.4, maxX: 9.0, minZ: 15.2, maxZ: 20.2, topY: SUB_1_Y },
+  { minX: -4.4, maxX: 9.4, minZ: 23.6, maxZ: 27.2, topY: SUB_1_Y },
+
+  // --- UNDERHIVE SUB-LEVEL 2 (Y = -8.4 m): DEEP GEOTHERMAL SUMP & CONTRABAND TURBINE HALL ---
+  { minX: -13.6, maxX: 3.6, minZ: -7.2, maxZ: 7.2, topY: SUB_2_Y },
 ];
 
 /**
@@ -384,9 +461,70 @@ export const STAIR_RAMPS: ReadonlyArray<StairRamp> = [
     startY: FLOOR_2_Y,
     endY: SPIRE_FLOORS[1],
   },
+  // --- UNDERHIVE SUB-LEVEL DESCENT STAIRCASES (Street 0.14 <-> Sub-1 -4.2 <-> Sub-2 -8.4!) ---
+  // U1: SW Subway Concourse Descent (X: -7.8 -> -12.2 along Z=18.4)
+  {
+    minX: -12.35,
+    maxX: -7.5,
+    minZ: 17.3,
+    maxZ: 19.5,
+    axis: 'x',
+    startCoord: -7.8,
+    endCoord: -12.2,
+    startY: 0.14,
+    endY: SUB_1_Y,
+  },
+  // U2: NW Sewer-Market Alley Descent (X: -7.8 -> -12.2 along Z=-17.8)
+  {
+    minX: -12.35,
+    maxX: -7.5,
+    minZ: -18.9,
+    maxZ: -16.7,
+    axis: 'x',
+    startCoord: -7.8,
+    endCoord: -12.2,
+    startY: 0.14,
+    endY: SUB_1_Y,
+  },
+  // U3: SE 1F Lucky Static Casino Basement Vault Descent (X: 13.2 -> 8.0 along Z=25.6)
+  {
+    minX: 7.5,
+    maxX: 13.6,
+    minZ: 24.5,
+    maxZ: 26.7,
+    axis: 'x',
+    startCoord: 13.2,
+    endCoord: 8.0,
+    startY: 0.14,
+    endY: SUB_1_Y,
+  },
+  // U4: Sub-1 Mid Cross-Gallery -> Sub-2 Deep Geothermal Sump Ramp (X: -5.3 -> -10.8 along Z=-1.6)
+  {
+    minX: -11.1,
+    maxX: -5.1,
+    minZ: -2.6,
+    maxZ: -0.6,
+    axis: 'x',
+    startCoord: -5.3,
+    endCoord: -10.8,
+    startY: SUB_1_Y,
+    endY: SUB_2_Y,
+  },
+  // Clock Archive Interior Stair: Ground (0.0) -> 2F Clock-Gear Mezzanine Balcony (4.4)
+  {
+    minX: -14.9,
+    maxX: -13.1,
+    minZ: -34.9,
+    maxZ: -29.2,
+    axis: 'z',
+    startCoord: -29.4,
+    endCoord: -34.6,
+    startY: 0.0,
+    endY: FLOOR_2_Y,
+  },
 ];
 
-/** Scenic sit-able balconies, benches, noodle stools & rooftop cushions across the city! */
+/** Scenic sit-able balconies, benches, noodle stools, underground bunks & rooftop cushions across the city! */
 export interface SitSpot {
   id: string;
   name: string;
@@ -412,6 +550,8 @@ export const SIT_SPOTS: ReadonlyArray<SitSpot> = [
   { id: 'cloud-nine-sunset-chair', name: '44-Sunsets Horizon Chair (B-612)', x: 6.7, y: SPIRE_FLOORS[6], z: 23.6 },
   { id: 'takoyaki-stall-stool', name: 'South Avenue Takoyaki Yatai Stool', x: -5.45, y: 0.14, z: 24.8 },
   { id: 'north-busker-bench', name: 'North Avenue Synth-Busker Curb Bench', x: 5.35, y: 0.14, z: -21.2 },
+  { id: 'laundromat-bench', name: 'B-612 24H Laundromat Waiting Bench', x: -10.8, y: 0.14, z: 24.8 },
+  { id: 'sub1-ripper-stool', name: 'Underhive Sub-1 Ripper & Ramen Stool', x: 7.4, y: SUB_1_Y, z: 0.4 },
 ];
 
 function smoothstep(e0: number, e1: number, x: number): number {
@@ -430,17 +570,24 @@ export function groundHeight(x: number, z: number): number {
 }
 
 /**
- * Stacked Multi-Story Walkable Surface Height (`TerrainHeight` compatible!):
+ * Stacked Multi-Story + Underground Walkable Surface Height (`TerrainHeight` compatible!):
  * - When `fromY` is omitted (street queries, portal checks, NPC ground placement), returns `groundHeight(x, z)`.
- * - When `fromY` is provided by `AvatarController`, evaluates ground + walkable stair ramps + 2F/3F slabs
- *   so players walk smoothly underneath ceilings on Ground Floor AND climb stairs up to Floor 2 & Floor 3!
+ * - When `fromY` is provided by `AvatarController`, evaluates all reachable floors from Deep Sump (-8.4 m)
+ *   through Underhive Sub-1 (-4.2 m), Street Ground (0..0.14 m, excluding open stairwell cutouts!),
+ *   2F Sky-Bridges (4.4 m), 3F Pirate Roof (8.6 m), up to 7F Cloud Nine Spire Summit (37.4 m)!
  */
 export function stationHeight(x: number, z: number, fromY?: number): number {
   const base = groundHeight(x, z);
   if (fromY === undefined) return base;
 
-  let best = base;
-  const reachY = fromY + 0.92;
+  const reachY = fromY + 0.95;
+  let best = -Infinity;
+
+  // Street ground is valid whenever NOT inside an open underground stairwell cutout
+  // AND the player's feet are near/above street level (so walking underground at -4.2m never snaps up to 0!)
+  if (!isInsideUndergroundOpening(x, z) && base <= reachY) {
+    best = base;
+  }
 
   for (const s of STAIR_RAMPS) {
     if (x >= s.minX && x <= s.maxX && z >= s.minZ && z <= s.maxZ) {
@@ -461,7 +608,7 @@ export function stationHeight(x: number, z: number, fromY?: number): number {
     }
   }
 
-  return best;
+  return best > -Infinity ? best : base;
 }
 
 export interface SolidBox {
@@ -602,11 +749,12 @@ export function createStationCollider(
         return [BOUNDARY_RESPAWN_POS[0], BOUNDARY_RESPAWN_POS[1]];
       }
 
-      // Swept sub-stepping (max 0.12m per substep) prevents sprinting players from ever tunneling through thin interior walls!
+      // Swept sub-stepping (max 0.08m per substep) + 3-pass sliding prevents sprinting players
+      // from ever tunneling through thin interior walls, stairwell retaining walls, or underground bulkheads!
       const totalDx = to[0] - from[0];
       const totalDz = to[2] - from[2];
       const totalDist = Math.hypot(totalDx, totalDz);
-      const substeps = Math.max(1, Math.min(8, Math.ceil(totalDist / 0.12)));
+      const substeps = Math.max(1, Math.min(10, Math.ceil(totalDist / 0.08)));
 
       let x = from[0];
       let z = from[2];
@@ -616,9 +764,9 @@ export function createStationCollider(
       for (let s = 0; s < substeps; s++) {
         x += stepDx;
         z += stepDz;
-        for (let pass = 0; pass < 2; pass++) {
+        for (let pass = 0; pass < 3; pass++) {
           for (const c of cylinders) {
-            const cMinY = c.minY ?? -1;
+            const cMinY = c.minY ?? -0.4;
             if (feetY >= c.maxY - 0.12 || headY <= cMinY + 0.08) continue;
             const dx = x - c.x;
             const dz = z - c.z;
@@ -635,7 +783,7 @@ export function createStationCollider(
             }
           }
           for (const b of boxes) {
-            const bMinY = b.minY ?? -1;
+            const bMinY = b.minY ?? -0.4;
             if (feetY >= b.maxY - 0.12 || headY <= bMinY + 0.08) continue;
             const cx = Math.max(b.minX, Math.min(b.maxX, x));
             const cz = Math.max(b.minZ, Math.min(b.maxZ, z));
@@ -662,6 +810,12 @@ export function createStationCollider(
             }
           }
         }
+      }
+
+      // Final boundary check after wall sliding so pushing along the outer edge still triggers Block 32 warp!
+      if (computePlayerBoundaryFactor(x, z).shouldTeleport) {
+        options.onBoundaryTeleport?.();
+        return [BOUNDARY_RESPAWN_POS[0], BOUNDARY_RESPAWN_POS[1]];
       }
 
       return [x, z];

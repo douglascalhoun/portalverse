@@ -2,6 +2,28 @@
 
 Notable changes and design decisions in **Portalverse**, newest first. Each section names the commit(s) it shipped in and the *why* behind each decision so contributors and their agents stay in sync across sessions.
 
+## Sector 9 Rain Corner (`doug-cassette-station`) — Blade Runner × Necromunda Grit Pass, 2 Underground Sub-Levels, Overhead Canopy Maze, Walk-In Interiors & Restored Block 32 Polygon Glitch (2026-11-28)
+
+### Added & Changed
+- **Restored & Supercharged Block 32 Polygon-Glitch Dematerialization (`terrain.ts`, `index.ts`, `audioHud.ts`, `underhiveAndCanopy.ts`):**
+  - Tightened `BOUNDARY_WARN_X` (`21.5 m`) and `BOUNDARY_TELEPORT_X` (`31.2 m`) while keeping both N–S portals (`|X| ≤ 5.6 m`) clear, added glowing **`⬡ BLOCK 32 — SIMULATION POLYGON BOUNDARY`** warning gantries at `X = ±24.5` on the E–W boulevard, upgraded `playerDematShell` to **double-sided nested cyan + amber wireframe polygon cages** (`THREE.DoubleSide`, visible in both 1st-person and 3rd-person with glitch jitter!), enhanced `setDematerializeOverlay` with jittering percentage readout, and ensured `createStationCollider` checks boundary reset both before and after wall sliding.
+- **Gritty Blade Runner Noir × Necromunda Visual Overhaul (`pbrMaterials.ts`, `shaders.ts`, `city.ts`, `cityDistricts.ts`, `index.ts`):**
+  - Darkened and weathered all shared PBR materials (`concrete`, `steel`, `wood`, `facade`) and added corroded **`rustIron`** and damp oil-stained **`grimeConcrete`**.
+  - Lowered ambient hemisphere/key fill (`0.34..0.58`), shifted bounce lighting to warm sodium-vapor amber, thickened atmospheric rain fog (`#05070c` → `#191413` ash-smog overcast, darkening further underground to `#030508`), and shifted neon trim away from candy colors toward weathered sodium-amber, oxidized teal, tarnished brass, and bruised crimson.
+- **Necromunda Overhead Infrastructure Canopy (`underhiveAndCanopy.ts`):**
+  - Added dense crisscrossing iron trusses, giant rusted coolant pipes, cantilevered shipping-container hab-pods, and hanging sodium cage lamps spanning `Y = 8.4 m .. 33 m` so only dramatic jagged slivers of the dead-channel static sky peek through from street level.
+- **Two Interconnected Underground Sub-Levels (`SUB_1_Y = -4.2 m` & `SUB_2_Y = -8.4 m`, `terrain.ts`, `city.ts`, `underhiveAndCanopy.ts`):**
+  - Carved real physical geometric stairwell cutouts out of the street mesh (`UNDERGROUND_OPENINGS`) for 3 hooded descent staircases (**U1 SW Subway Concourse**, **U2 NW Sewer-Market Alley**, **U3 SE 1F Casino Basement Vault**) leading into an interconnected **Sub-Level 1 Underhive Tunnel Warren** (N–S Subway Spine, West Collector, 3 Cross-Galleries, **Black-Market Cyber-Ripper & Ramen Den**, **Scavenger Sleeper Bunks Camp**, and **Interactive Subterranean B-612 Cistern & Starlight Aquifer** directly beneath the surface Desert Well).
+  - Connected Sub-1 via steel ramp **U4** down to **Sub-Level 2 Deep Geothermal Sump & Contraband Turbine Hall (`-8.4 m`)** with a rotating giant cooling turbine, glowing teal runoff channels, interactive **Geothermal Pressure Valve**, and airtight perimeter wall colliders.
+  - Unlocked negative Y traversal via `ctx.allowFalling({ respawnBelow: -24 })`, upgraded `stationHeight(x, z, fromY)` for true stacked negative+positive floor resolution, and hardened `createStationCollider` to `0.08 m` swept sub-steps (up to 10) + 3-pass sliding resolution.
+- **4 Newly Walk-In Furnished District Interiors & Distributed Secrets (`cityDistricts.ts`, `terrain.ts`):**
+  - Made **B-612 Coin Laundry 24H**, **Sector 9 Police Koban & Evidence Bay**, **Kowloon Cyber-Izakaya**, and **Two-Story Astronomer's B-612 Clock & Record Archive** (with interior rotating brass celestial orrery + staircase up to a **2F Clock-Gear Mezzanine Balcony**) fully walk-in with open doorways and airtight `addRoomWallColliders` walls.
+  - Spread **14 hidden secrets** across Sub-2 Sump, Sub-1 Cistern, Police Koban, Clock Archive 2F Mezzanine, Walk-In Shops, 2F Sky-Bridges, 3F Roof, and 7F Cloud Nine Summit.
+
+### Design & engineering decisions
+- **Why Block 32 glitch felt missing:** `playerDematShell` previously used default `FrontSide`, causing back-face culling to hide the wireframe sphere whenever the camera was inside it in first-person mode, and `BOUNDARY_TELEPORT_X` (`33.8 m`) sat beyond the newly added outer skyline visual clutter. Fixing `DoubleSide` on nested cages, adding frontier warning gantries at `X = ±24.5`, and tightening the threshold to `31.2 m` restores immediate, unmistakable polygon deconstruction and center warp.
+- **Underground isolation:** Street ground is excluded inside `UNDERGROUND_OPENINGS` and whenever `groundHeight > fromY + 0.95`, and the trolley cabin height lift is guarded to `fromY > -0.8`, ensuring underground traversal never snaps up to street level and every tunnel/stair transition is verified in Vitest.
+
 ## Sector 9 Rain Corner (`doug-cassette-station`) — Full-World District Buildings, Street Situations & 360° Megacity Skyline (2026-11-28)
 
 ### Added

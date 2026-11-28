@@ -584,13 +584,20 @@ export function createNeoTokyoHud(options: NeoTokyoHudOptions = {}): NeoTokyoHud
       }
     },
     setDematerializeOverlay(intensity01, flash01) {
-      const op = Math.max(0, Math.min(1, Math.max(intensity01 * 0.92, flash01)));
-      if (Math.abs(op - lastDematOp) < 0.02) return;
+      const op = Math.max(0, Math.min(1, Math.max(intensity01 * 0.96, flash01)));
+      if (Math.abs(op - lastDematOp) < 0.015 && op < 0.05) return;
       lastDematOp = op;
       dematOverlay.style.opacity = op.toFixed(2);
-      dematLabel.textContent = flash01 > 0.25
-        ? '⬡ RE-MATERIALIZED AT SECTOR 9 CROSSWALK'
-        : '⬡ BLOCK 32 BOUNDARY — DEMATERIALIZING INTO POLYGONS';
+      if (op > 0.06) {
+        const jx = (Math.sin(performance.now() * 0.045) * 6 * op).toFixed(1);
+        const jy = (Math.cos(performance.now() * 0.037) * 3 * op).toFixed(1);
+        dematLabel.style.transform = `translate(${jx}px, ${jy}px)`;
+      } else {
+        dematLabel.style.transform = 'translate(0, 0)';
+      }
+      dematLabel.textContent = flash01 > 0.22
+        ? '⬡ POLYGON COLLAPSE — RE-MATERIALIZED AT SECTOR 09 CROSSWALK'
+        : `⬡ BLOCK 32 BOUNDARY — MATTER DECONSTRUCTING (${Math.round(intensity01 * 100)}%)`;
     },
     setNearbyInteractLabel(label) {
       if (!btnTalk || label === lastInteractLabel) return;

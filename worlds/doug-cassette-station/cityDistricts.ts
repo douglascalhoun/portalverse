@@ -1,9 +1,11 @@
 import * as THREE from 'three/webgpu';
 import { breathe, seededRandom } from '@portalverse/core/rooms/kit';
 import {
+  FLOOR_2_Y,
   STAR_POSTBOX_POS,
   SYNTH_BUSKER_POS,
   TAKOYAKI_CART_POS,
+  addRoomWallColliders,
   stationHeight,
   type SolidBox,
   type SolidCylinder,
@@ -118,24 +120,17 @@ export async function buildExpandedCityDistricts(
   const chromeMat = res.mat(new THREE.MeshStandardMaterial({ color: '#cbd5e1', roughness: 0.18, metalness: 0.92, envMapIntensity: 1.5 }));
   const brassMat = res.mat(new THREE.MeshStandardMaterial({ color: '#d97706', roughness: 0.28, metalness: 0.9, envMapIntensity: 1.5 }));
   const darkTrimMat = res.mat(new THREE.MeshStandardMaterial({ color: '#0f172a', roughness: 0.42, metalness: 0.65 }));
-  const glassMat = res.mat(new THREE.MeshStandardMaterial({
-    color: '#93c5fd',
-    transparent: true,
-    opacity: 0.26,
-    roughness: 0.12,
-    side: THREE.DoubleSide,
-  }));
-  const tarpRedMat = res.mat(new THREE.MeshStandardMaterial({ color: '#9f1239', roughness: 0.68, side: THREE.DoubleSide }));
-  const postRedMat = res.mat(new THREE.MeshStandardMaterial({ color: '#dc2626', roughness: 0.34, metalness: 0.45 }));
+  const tarpRedMat = res.mat(new THREE.MeshStandardMaterial({ color: '#6b1424', roughness: 0.78, side: THREE.DoubleSide }));
+  const postRedMat = res.mat(new THREE.MeshStandardMaterial({ color: '#991b1b', roughness: 0.45, metalness: 0.4 }));
 
-  const cyanGlow = res.mat(new THREE.MeshStandardMaterial({ color: '#a5f3fc', emissive: '#22d3ee', emissiveIntensity: 2.2 }));
-  const pinkGlow = res.mat(new THREE.MeshStandardMaterial({ color: '#fbcfe8', emissive: '#f43f5e', emissiveIntensity: 2.2 }));
-  const goldGlow = res.mat(new THREE.MeshStandardMaterial({ color: '#fef08a', emissive: '#fbbf24', emissiveIntensity: 2.3 }));
-  const emeraldGlow = res.mat(new THREE.MeshStandardMaterial({ color: '#a7f3d0', emissive: '#10b981', emissiveIntensity: 2.1 }));
-  const amberGlow = res.mat(new THREE.MeshStandardMaterial({ color: '#fde68a', emissive: '#f59e0b', emissiveIntensity: 2.0 }));
-  const violetGlow = res.mat(new THREE.MeshStandardMaterial({ color: '#e9d5ff', emissive: '#a855f7', emissiveIntensity: 2.2 }));
-  const policeRedMat = res.mat(new THREE.MeshStandardMaterial({ color: '#fecaca', emissive: '#ef4444', emissiveIntensity: 2.6 }));
-  const policeBlueMat = res.mat(new THREE.MeshStandardMaterial({ color: '#bfdbfe', emissive: '#3b82f6', emissiveIntensity: 2.6 }));
+  const cyanGlow = res.mat(new THREE.MeshStandardMaterial({ color: '#67e8f9', emissive: '#0e7490', emissiveIntensity: 1.8 }));
+  const pinkGlow = res.mat(new THREE.MeshStandardMaterial({ color: '#fda4af', emissive: '#9f1239', emissiveIntensity: 1.85 }));
+  const goldGlow = res.mat(new THREE.MeshStandardMaterial({ color: '#fde68a', emissive: '#b45309', emissiveIntensity: 1.9 }));
+  const emeraldGlow = res.mat(new THREE.MeshStandardMaterial({ color: '#6ee7b7', emissive: '#047857', emissiveIntensity: 1.65 }));
+  const amberGlow = res.mat(new THREE.MeshStandardMaterial({ color: '#fdba74', emissive: '#c2410c', emissiveIntensity: 1.85 }));
+  const violetGlow = res.mat(new THREE.MeshStandardMaterial({ color: '#c4b5fd', emissive: '#6d28d9', emissiveIntensity: 1.7 }));
+  const policeRedMat = res.mat(new THREE.MeshStandardMaterial({ color: '#fca5a5', emissive: '#dc2626', emissiveIntensity: 2.3 }));
+  const policeBlueMat = res.mat(new THREE.MeshStandardMaterial({ color: '#93c5fd', emissive: '#1d4ed8', emissiveIntensity: 2.3 }));
 
   const addBox = (
     parent: THREE.Object3D,
@@ -153,7 +148,7 @@ export async function buildExpandedCityDistricts(
     return m;
   };
 
-  /** Helper to build a stylized Neo-Tokyo multistory block with facade atlas, recessed roof frame, balconies & glowing ribs. */
+  /** Helper to build a gritty Neo-Tokyo multistory block — optionally with a fully walk-in 1F or 2-story interior! */
   const buildHeroBuilding = (spec: {
     minX: number;
     maxX: number;
@@ -167,6 +162,7 @@ export async function buildExpandedCityDistricts(
     bannerLines?: Array<{ text: string; color: string; size: number; y: number }>;
     bannerBorder?: string;
     roofFeature?: 'water-tank' | 'helipad' | 'spire' | 'hvac-bank';
+    walkIn?: { doorWidth?: number; twoStory?: boolean };
   }) => {
     const w = spec.maxX - spec.minX;
     const d = spec.maxZ - spec.minZ;
@@ -174,17 +170,73 @@ export async function buildExpandedCityDistricts(
     const cz = (spec.minZ + spec.maxZ) * 0.5;
     const bGroup = new THREE.Group();
     bGroup.position.set(cx, 0, cz);
-
-    // Main PBR concrete/window-atlas shell
-    addBox(bGroup, w, spec.height, d, 0, spec.height * 0.5, 0, pbr.facade);
-    // Ground-floor dark steel podium & street awning
-    addBox(bGroup, w + 0.16, 3.4, d + 0.16, 0, 1.7, 0, pbr.concrete);
     const faceSign = spec.faceSide === 'east' ? 1 : -1;
-    addBox(bGroup, 1.2, 0.14, d - 0.5, faceSign * (w * 0.5 + 0.55), 3.35, 0, pbr.steel);
+
+    if (spec.walkIn) {
+      const openH = spec.walkIn.twoStory ? FLOOR_2_Y + 4.1 : 4.25;
+      const doorW = spec.walkIn.doorWidth ?? 2.4;
+      const wallT = 0.24;
+      // Floor & interior ceiling slab
+      addBox(bGroup, w, 0.14, d, 0, 0.07, 0, pbr.grimeConcrete);
+      addBox(bGroup, w, 0.24, d, 0, openH, 0, pbr.grimeConcrete);
+      // 3 solid interior/exterior perimeter walls (back, north, south)
+      addBox(bGroup, wallT, openH, d, -faceSign * (w * 0.5 - wallT * 0.5), openH * 0.5, 0, pbr.grimeConcrete);
+      addBox(bGroup, w, openH, wallT, 0, openH * 0.5, -d * 0.5 + wallT * 0.5, pbr.grimeConcrete);
+      addBox(bGroup, w, openH, wallT, 0, openH * 0.5, d * 0.5 - wallT * 0.5, pbr.grimeConcrete);
+      // Street-facing front wall split around wide glowing open doorway!
+      const wingD = Math.max(0.4, (d - doorW) * 0.5);
+      addBox(bGroup, wallT, openH, wingD, faceSign * (w * 0.5 - wallT * 0.5), openH * 0.5, -(doorW * 0.5 + wingD * 0.5), pbr.concrete);
+      addBox(bGroup, wallT, openH, wingD, faceSign * (w * 0.5 - wallT * 0.5), openH * 0.5, doorW * 0.5 + wingD * 0.5, pbr.concrete);
+      addBox(bGroup, wallT, openH - 2.95, doorW, faceSign * (w * 0.5 - wallT * 0.5), 2.95 + (openH - 2.95) * 0.5, 0, pbr.concrete);
+      // Glowing doorway lintel & threshold strip
+      addBox(bGroup, 0.3, 0.08, doorW + 0.1, faceSign * (w * 0.5), 2.92, 0, spec.accentMat);
+      addBox(bGroup, 0.36, 0.04, doorW, faceSign * (w * 0.5), 0.16, 0, spec.accentMat);
+      // Interior flickering ceiling tube
+      addBox(bGroup, w * 0.5, 0.08, 0.18, 0, 3.85, 0, spec.accentMat);
+      // Solid upper megastructure tower starting cleanly ABOVE openH
+      const upperH = Math.max(2.0, spec.height - openH);
+      addBox(bGroup, w, upperH, d, 0, openH + upperH * 0.5, 0, pbr.facade);
+
+      // Airtight walkable room perimeter colliders with open street doorway!
+      addRoomWallColliders(solids.boxes, {
+        minX: spec.minX,
+        maxX: spec.maxX,
+        minZ: spec.minZ,
+        maxZ: spec.maxZ,
+        minY: 0,
+        maxY: openH,
+        thickness: 0.28,
+        doors: [{ side: spec.faceSide, center: cz, width: doorW }],
+      });
+      // Solid upper tower collider above openH
+      solids.boxes.push({
+        minX: spec.minX,
+        maxX: spec.maxX,
+        minZ: spec.minZ,
+        maxZ: spec.maxZ,
+        minY: openH,
+        maxY: spec.height,
+      });
+    } else {
+      // Main PBR concrete/window-atlas shell
+      addBox(bGroup, w, spec.height, d, 0, spec.height * 0.5, 0, pbr.facade);
+      addBox(bGroup, w + 0.16, 3.4, d + 0.16, 0, 1.7, 0, pbr.grimeConcrete);
+      solids.boxes.push({
+        minX: spec.minX,
+        maxX: spec.maxX,
+        minZ: spec.minZ,
+        maxZ: spec.maxZ,
+        minY: 0,
+        maxY: spec.height,
+      });
+    }
+
+    // Street rain awning
+    addBox(bGroup, 1.2, 0.14, d - 0.5, faceSign * (w * 0.5 + 0.55), 3.35, 0, pbr.rustIron);
     addBox(bGroup, 0.1, 0.1, d - 0.5, faceSign * (w * 0.5 + 1.12), 3.35, 0, spec.accentMat);
 
     // Rooftop parapet & neon cornice trim
-    addBox(bGroup, w + 0.24, 0.45, d + 0.24, 0, spec.height + 0.2, 0, pbr.steel);
+    addBox(bGroup, w + 0.24, 0.45, d + 0.24, 0, spec.height + 0.2, 0, pbr.rustIron);
     addBox(bGroup, w + 0.3, 0.1, d + 0.3, 0, spec.height + 0.42, 0, spec.accentMat);
 
     // Tiered upper window balconies facing the street
@@ -199,7 +251,7 @@ export async function buildExpandedCityDistricts(
 
     // Glowing street-facing storefront sign banner
     if (spec.bannerLines) {
-      const bTex = makeDistrictSign(res, 384, 128, '#080c1a', spec.bannerBorder ?? '#22d3ee', spec.bannerLines, sScale);
+      const bTex = makeDistrictSign(res, 384, 128, '#080a10', spec.bannerBorder ?? '#0e7490', spec.bannerLines, sScale);
       const bMesh = new THREE.Mesh(
         res.geo(new THREE.PlaneGeometry(Math.min(5.2, d - 0.8), 1.35)),
         res.mat(new THREE.MeshBasicMaterial({ map: bTex })),
@@ -212,10 +264,10 @@ export async function buildExpandedCityDistricts(
     // Projecting vertical kanji neon blade sign overhanging sidewalk
     if (spec.bladeKanji) {
       const [kanji, c1, c2] = spec.bladeKanji;
-      const kTex = makeDistrictSign(res, 128, 384, '#070a14', c1, [
+      const kTex = makeDistrictSign(res, 128, 384, '#07090e', c1, [
         { text: kanji[0] ?? '九', color: c1, size: 62, y: 92 },
         { text: kanji[1] ?? '区', color: c2, size: 62, y: 196 },
-        { text: kanji[2] ?? '24H', color: '#f8fafc', size: 32, y: 310 },
+        { text: kanji[2] ?? '24H', color: '#cbd5e1', size: 32, y: 310 },
       ], sScale);
       const blade = new THREE.Mesh(
         res.geo(new THREE.BoxGeometry(0.18, 4.6, 1.35)),
@@ -225,16 +277,16 @@ export async function buildExpandedCityDistricts(
       bGroup.add(blade);
     }
 
-    // Rooftop silhouette props (water tanks, spire antennas, HVAC stacks)
+    // Rooftop silhouette props
     if (spec.roofFeature === 'water-tank') {
       for (const lx of [-1.0, 1.0]) {
         for (const lz of [-1.0, 1.0]) {
-          addBox(bGroup, 0.16, 2.2, 0.16, lx, spec.height + 1.4, lz, pbr.steel);
+          addBox(bGroup, 0.16, 2.2, 0.16, lx, spec.height + 1.4, lz, pbr.rustIron);
         }
       }
-      const tank = new THREE.Mesh(res.geo(new THREE.CylinderGeometry(1.35, 1.35, 2.4, 14)), chromeMat);
+      const tank = new THREE.Mesh(res.geo(new THREE.CylinderGeometry(1.35, 1.35, 2.4, 14)), pbr.steel);
       tank.position.set(0, spec.height + 3.4, 0);
-      const cap = new THREE.Mesh(res.geo(new THREE.ConeGeometry(1.45, 0.85, 14)), pbr.steel);
+      const cap = new THREE.Mesh(res.geo(new THREE.ConeGeometry(1.45, 0.85, 14)), pbr.rustIron);
       cap.position.set(0, spec.height + 5.0, 0);
       bGroup.add(tank, cap);
     } else if (spec.roofFeature === 'spire') {
@@ -249,65 +301,63 @@ export async function buildExpandedCityDistricts(
       padRing.position.set(0, spec.height + 0.68, 0);
       bGroup.add(padRing);
     } else {
-      addBox(bGroup, 2.4, 1.35, 2.1, -0.9, spec.height + 1.0, -0.8, pbr.steel);
+      addBox(bGroup, 2.4, 1.35, 2.1, -0.9, spec.height + 1.0, -0.8, pbr.rustIron);
       addBox(bGroup, 1.6, 1.0, 1.5, 1.3, spec.height + 0.8, 1.1, pbr.steel);
     }
 
     g.add(bGroup);
-    solids.boxes.push({
-      minX: spec.minX,
-      maxX: spec.maxX,
-      minZ: spec.minZ,
-      maxZ: spec.maxZ,
-      minY: 0,
-      maxY: spec.height,
-    });
     return bGroup;
   };
 
   // =========================================================================
   // 1. SOUTH ENTRANCE DISTRICT BUILDINGS (Z in [+21, +36])
   // =========================================================================
-  // 1A. B-612 Laundromat & 24H Coin-Op Automat (SW mid-south, glowing tumbling washers visible!)
+  // 1A. WALK-IN B-612 Coin Laundry & 24H Automat (SW mid-south, open East doorway!)
   const laundryBldg = buildHeroBuilding({
     minX: -14.8, maxX: -7.8, minZ: 21.4, maxZ: 28.0, height: 12.6,
     accentMat: cyanGlow, trimMat: goldGlow, faceSide: 'east',
-    bladeKanji: ['洗濯', '#22d3ee', '#fde047'],
-    bannerBorder: '#22d3ee',
+    bladeKanji: ['洗濯', '#22d3ee', '#d97706'],
+    bannerBorder: '#0e7490',
     bannerLines: [
-      { text: 'B-612 COIN LAUNDRY & AUTOMAT', color: '#22d3ee', size: 22, y: 44 },
-      { text: 'OPEN 24H • WARM DRYERS • HOT COFFEE', color: '#fde047', size: 16, y: 92 },
+      { text: 'B-612 COIN LAUNDRY • WALK IN', color: '#67e8f9', size: 22, y: 44 },
+      { text: '24H TUMBLE DRYERS • RAIN SHELTER', color: '#fde68a', size: 16, y: 92 },
     ],
     roofFeature: 'water-tank',
+    walkIn: { doorWidth: 2.5 },
   });
-  // Glowing street-level laundry display window with 4 tumbling neon drum portholes!
+  // Interior furnished laundromat: 5 industrial front-load washers along the West back wall + waiting bench!
   const washerDrums: THREE.Mesh[] = [];
-  addBox(laundryBldg, 0.14, 2.2, 5.2, 3.55, 1.55, 0, glassMat);
-  for (let i = 0; i < 4; i++) {
-    const wz = -1.75 + i * 1.16;
-    const drumFrame = addBox(laundryBldg, 0.34, 0.96, 0.92, 3.36, 1.05, wz, chromeMat);
+  for (let i = 0; i < 5; i++) {
+    const wz = -2.2 + i * 1.1;
+    addBox(laundryBldg, 0.95, 1.18, 0.92, -2.75, 0.66, wz, pbr.steel);
     const drumDoor = new THREE.Mesh(
       res.geo(new THREE.TorusGeometry(0.28, 0.055, 8, 16).rotateY(Math.PI / 2)),
-      i % 2 === 0 ? cyanGlow : goldGlow,
+      i % 2 === 0 ? cyanGlow : amberGlow,
     );
-    drumDoor.position.set(3.56, 1.08, wz);
-    laundryBldg.add(drumFrame, drumDoor);
+    drumDoor.position.set(-2.26, 0.72, wz);
+    laundryBldg.add(drumDoor);
     washerDrums.push(drumDoor);
   }
+  // Folding counter & sittable waiting bench inside Laundromat (matches laundromat-bench!)
+  addBox(laundryBldg, 1.8, 0.92, 0.75, 0.2, 0.52, -2.5, pbr.steel);
+  addBox(laundryBldg, 0.62, 0.44, 2.2, 0.5, 0.3, 0.1, pbr.wood);
+  solids.boxes.push(
+    { minX: -14.6, maxX: -13.4, minZ: 21.8, maxZ: 27.6, minY: 0, maxY: 1.5 },
+    { minX: -12.1, maxX: -10.1, minZ: 21.6, maxZ: 22.7, minY: 0, maxY: 1.2 },
+  );
 
   // 1B. Star-9 Pachinko & Capsule Hotel (SW Entrance Flank)
   const capsuleBldg = buildHeroBuilding({
     minX: -15.5, maxX: -8.1, minZ: 29.7, maxZ: 35.9, height: 16.4,
-    accentMat: pinkGlow, trimMat: violetGlow, faceSide: 'east',
-    bladeKanji: ['星九', '#f43f5e', '#fde047'],
-    bannerBorder: '#f43f5e',
+    accentMat: pinkGlow, trimMat: amberGlow, faceSide: 'east',
+    bladeKanji: ['星九', '#e11d48', '#d97706'],
+    bannerBorder: '#9f1239',
     bannerLines: [
-      { text: 'STAR-09 CAPSULE HOTEL & PACHINKO', color: '#fb7185', size: 20, y: 44 },
-      { text: 'SLEEP CAPSULES ¥2200 • RAIN VIEWS', color: '#fde047', size: 16, y: 92 },
+      { text: 'STAR-09 CAPSULE HOTEL & PACHINKO', color: '#fda4af', size: 20, y: 44 },
+      { text: 'SLEEP PODS ¥2200 • ACID RAIN VIEWS', color: '#fde68a', size: 16, y: 92 },
     ],
     roofFeature: 'hvac-bank',
   });
-  // Glowing stacked capsule-hotel porthole windows on East street face
   for (let row = 0; row < 3; row++) {
     for (let col = 0; col < 3; col++) {
       const port = new THREE.Mesh(
@@ -319,18 +369,33 @@ export async function buildExpandedCityDistricts(
     }
   }
 
-  // 1C. Sector 9 Police Koban & Drone Dispatch Box (SE Entrance Flank, right next to spawn!)
+  // 1C. WALK-IN Sector 9 Police Koban & Evidence Bay (SE Entrance Flank!)
   const kobanBldg = buildHeroBuilding({
     minX: 7.6, maxX: 14.8, minZ: 30.5, maxZ: 35.9, height: 8.4,
     accentMat: policeBlueMat, trimMat: cyanGlow, faceSide: 'west',
-    bladeKanji: ['交番', '#ef4444', '#3b82f6'],
-    bannerBorder: '#3b82f6',
+    bladeKanji: ['交番', '#dc2626', '#2563eb'],
+    bannerBorder: '#1d4ed8',
     bannerLines: [
-      { text: 'SECTOR 09 POLICE KOBAN', color: '#93c5fd', size: 24, y: 44 },
-      { text: 'DRONE DISPATCH • LOST SHEEP DESK', color: '#fca5a5', size: 16, y: 92 },
+      { text: 'SECTOR 09 POLICE KOBAN • WALK IN', color: '#93c5fd', size: 22, y: 44 },
+      { text: 'DRONE DISPATCH • EVIDENCE BAY #612', color: '#fca5a5', size: 16, y: 92 },
     ],
     roofFeature: 'helipad',
+    walkIn: { doorWidth: 2.4 },
   });
+  // Interior Koban Duty Desk, Dual CRT Surveillance Monitors, Evidence Cage & Wooden Sheep Crate!
+  addBox(kobanBldg, 1.0, 0.96, 2.8, 0.4, 0.54, -1.0, pbr.steel);
+  addBox(kobanBldg, 0.42, 0.36, 0.48, 0.35, 1.24, -1.6, darkTrimMat);
+  addBox(kobanBldg, 0.06, 0.26, 0.36, 0.12, 1.24, -1.6, cyanGlow);
+  addBox(kobanBldg, 0.42, 0.36, 0.48, 0.35, 1.24, -0.6, darkTrimMat);
+  addBox(kobanBldg, 0.06, 0.26, 0.36, 0.12, 1.24, -0.6, amberGlow);
+  // Evidence crate with three glowing air holes ("box-with-sheep" Easter egg lives right here!)
+  addBox(kobanBldg, 0.95, 0.65, 0.75, 1.0, 0.4, 1.35, pbr.wood);
+  for (const hz of [1.15, 1.35, 1.55]) {
+    const hole = new THREE.Mesh(res.geo(new THREE.CylinderGeometry(0.05, 0.05, 0.05, 10).rotateZ(Math.PI / 2)), goldGlow);
+    hole.position.set(0.51, 0.45, hz);
+    kobanBldg.add(hole);
+  }
+  solids.boxes.push({ minX: 11.1, maxX: 12.2, minZ: 30.8, maxZ: 33.6, minY: 0, maxY: 1.5 });
   // Spinning dual red/blue rooftop Koban patrol beacon!
   const policeBeaconGroup = new THREE.Group();
   policeBeaconGroup.position.set(-2.9, 4.9, 0);
@@ -346,32 +411,77 @@ export async function buildExpandedCityDistricts(
   // =========================================================================
   // 2. NORTH EXIT DISTRICT BUILDINGS & OVERHEAD TORII-GANTRY (Z in [-36, -19])
   // =========================================================================
-  // 2A. Kowloon Cyber-Izakaya & Ramen Tenement (NW North Ave)
-  buildHeroBuilding({
+  // 2A. WALK-IN Kowloon Cyber-Izakaya & Yakitori Tenement (NW North Ave!)
+  const izakayaBldg = buildHeroBuilding({
     minX: -14.9, maxX: -7.5, minZ: -27.0, maxZ: -19.4, height: 16.2,
     accentMat: amberGlow, trimMat: pinkGlow, faceSide: 'east',
-    bladeKanji: ['呑屋', '#f59e0b', '#fb7185'],
-    bannerBorder: '#f59e0b',
+    bladeKanji: ['呑屋', '#d97706', '#e11d48'],
+    bannerBorder: '#b45309',
     bannerLines: [
-      { text: 'KOWLOON IZAKAYA & YAKITORI', color: '#fde047', size: 22, y: 44 },
-      { text: 'CHARCOAL SKEWERS • SAKE • LATE NIGHT', color: '#fb7185', size: 16, y: 92 },
+      { text: 'KOWLOON IZAKAYA • WALK IN', color: '#fde68a', size: 22, y: 44 },
+      { text: 'CHARCOAL YAKITORI • SAKE • SMOKE', color: '#fda4af', size: 16, y: 92 },
     ],
     roofFeature: 'water-tank',
+    walkIn: { doorWidth: 2.5 },
   });
+  // Interior charred timber yakitori counter, glowing charcoal brazier & exhaust hood!
+  addBox(izakayaBldg, 1.15, 0.98, 4.8, -1.65, 0.56, 0, pbr.wood);
+  addBox(izakayaBldg, 0.55, 0.08, 1.8, -1.65, 1.08, 0, amberGlow); // hot charcoal grill embers
+  addBox(izakayaBldg, 1.3, 0.65, 2.4, -1.65, 3.15, 0, pbr.rustIron); // smoke exhaust hood
+  for (let s = 0; s < 4; s++) {
+    const leg = new THREE.Mesh(res.geo(new THREE.CylinderGeometry(0.05, 0.06, 0.56, 8)), pbr.rustIron);
+    leg.position.set(-0.55, 0.34, -1.5 + s * 1.0);
+    const seat = new THREE.Mesh(res.geo(new THREE.CylinderGeometry(0.22, 0.22, 0.07, 10)), pbr.wood);
+    seat.position.set(-0.55, 0.64, -1.5 + s * 1.0);
+    izakayaBldg.add(leg, seat);
+  }
+  solids.boxes.push({ minX: -13.6, maxX: -12.1, minZ: -25.7, maxZ: -20.7, minY: 0, maxY: 1.5 });
 
-  // 2B. Astronomer's B-612 Clock & Record Archive (NW Exit Flank — Little Prince Homage!)
+  // 2B. TWO-STORY WALK-IN Astronomer's B-612 Clock & Record Archive (NW Exit Flank!)
   const clockBldg = buildHeroBuilding({
     minX: -15.2, maxX: -7.6, minZ: -35.6, maxZ: -28.8, height: 14.2,
     accentMat: goldGlow, trimMat: cyanGlow, faceSide: 'east',
-    bladeKanji: ['天文', '#fbbf24', '#38bdf8'],
-    bannerBorder: '#fbbf24',
+    bladeKanji: ['天文', '#d97706', '#0e7490'],
+    bannerBorder: '#b45309',
     bannerLines: [
-      { text: 'ASTEROID B-612 CLOCK ARCHIVE', color: '#fde047', size: 21, y: 44 },
-      { text: 'DISCOVERED 1909 • STAR CHARTS & VINYL', color: '#a5f3fc', size: 15, y: 92 },
+      { text: 'B-612 CLOCK ARCHIVE • 1F & 2F', color: '#fde68a', size: 21, y: 44 },
+      { text: 'WALK IN • CELESTIAL ORRERY & GEARS', color: '#67e8f9', size: 15, y: 92 },
     ],
     roofFeature: 'spire',
+    walkIn: { doorWidth: 2.4, twoStory: true },
   });
-  // Giant glowing golden Astronomical Clock face with rotating brass hands!
+  // Ground-floor Brass Celestial Orrery rotating in the center of the Archive!
+  const orreryGroup = new THREE.Group();
+  orreryGroup.position.set(0.6, 1.35, 0);
+  const orreryPed = new THREE.Mesh(res.geo(new THREE.CylinderGeometry(0.45, 0.55, 1.0, 12)), pbr.wood);
+  orreryPed.position.y = -0.8;
+  const orreryRingA = new THREE.Mesh(res.geo(new THREE.TorusGeometry(0.72, 0.035, 8, 20)), brassMat);
+  const orreryRingB = new THREE.Mesh(res.geo(new THREE.TorusGeometry(0.48, 0.03, 8, 18).rotateX(Math.PI * 0.38)), goldGlow);
+  const orrerySun = new THREE.Mesh(res.geo(new THREE.SphereGeometry(0.16, 10, 8)), goldGlow);
+  orreryGroup.add(orreryPed, orreryRingA, orreryRingB, orrerySun);
+  clockBldg.add(orreryGroup);
+  solids.cylinders.push({ x: -10.8, z: -32.2, radius: 0.62, minY: 0, maxY: 2.2 });
+
+  // Interior steel staircase along West wall climbing smoothly 0.0 -> FLOOR_2_Y (4.4m) to 2F Clock-Gear Mezzanine!
+  for (let i = 0; i < 16; i++) {
+    const t = (i + 0.5) / 16;
+    const sz = 2.8 + (-2.4 - 2.8) * t;
+    const sy = FLOOR_2_Y * t;
+    addBox(clockBldg, 1.65, 0.14, 0.38, -2.75, sy - 0.07, sz, pbr.steel);
+    if (i % 2 === 0) addBox(clockBldg, 1.55, 0.04, 0.05, -2.75, sy + 0.01, sz + 0.14, goldGlow);
+  }
+  // 2F Clock-Gear Mezzanine Balcony Floor + Safety Railing + Spinning Brass Clockwork Gears!
+  addBox(clockBldg, 5.4, 0.16, 6.3, 0.9, FLOOR_2_Y - 0.08, 0, pbr.wood);
+  addBox(clockBldg, 1.9, 0.16, 1.3, -2.7, FLOOR_2_Y - 0.08, -2.65, pbr.wood);
+  addBox(clockBldg, 0.1, 1.0, 4.9, -1.75, FLOOR_2_Y + 0.5, 0.65, brassMat); // stairwell mezzanine rail
+  solids.boxes.push({ minX: -13.28, maxX: -13.02, minZ: -34.2, maxZ: -29.0, minY: FLOOR_2_Y, maxY: FLOOR_2_Y + 1.1 });
+  const archiveGearA = new THREE.Mesh(res.geo(new THREE.TorusGeometry(0.95, 0.1, 6, 16).rotateY(Math.PI / 2)), brassMat);
+  archiveGearA.position.set(3.2, FLOOR_2_Y + 2.1, -1.1);
+  const archiveGearB = new THREE.Mesh(res.geo(new THREE.TorusGeometry(0.65, 0.08, 6, 14).rotateY(Math.PI / 2)), goldGlow);
+  archiveGearB.position.set(3.2, FLOOR_2_Y + 1.65, 0.55);
+  clockBldg.add(archiveGearA, archiveGearB);
+
+  // Giant glowing golden Astronomical Clock face with rotating brass hands on street face!
   const clockGroup = new THREE.Group();
   clockGroup.position.set(3.88, 9.4, 0);
   clockGroup.rotation.y = Math.PI / 2;
@@ -920,9 +1030,13 @@ export async function buildExpandedCityDistricts(
       // Spin Koban patrol beacon!
       policeBeaconGroup.rotation.y = elapsed * 6.5;
 
-      // Rotate B-612 Astronomical Clock hands smoothly!
+      // Rotate B-612 Astronomical Clock hands, interior Celestial Orrery & 2F brass gears!
       clockMinHand.rotation.z = -elapsed * 0.42;
       clockHourHand.rotation.z = -elapsed * 0.035;
+      orreryGroup.rotation.y = elapsed * 0.55;
+      orreryRingB.rotation.z = elapsed * 0.85;
+      archiveGearA.rotation.x = elapsed * 0.48;
+      archiveGearB.rotation.x = -elapsed * 0.72;
 
       // Tumble Laundromat washer drum glows
       for (let i = 0; i < washerDrums.length; i++) {
