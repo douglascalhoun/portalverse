@@ -311,3 +311,15 @@ it('moves the reveal ahead with a runner and leaves no lingering position histor
   followPlayer(state, new THREE.Vector3(-10, 0, 8), 1 / 60);
   expect(state).toEqual({ x: -10, z: 8, presence: 1 });
 });
+
+
+it('normalizes saved flicker controls and upgrades older saved settings', () => {
+  expect(normalizeWarpSettings({})).toMatchObject({ flickerMin: .05, flickerMax: 1.5, flickerSpeed: 1, flickerScale: 1 });
+  expect(normalizeWarpSettings({ flickerMin: 4, flickerMax: 2, flickerSpeed: 99 }))
+    .toMatchObject({ flickerMin: 2, flickerMax: 2, flickerSpeed: 8 });
+  expect(normalizeWarpSettings({ flickerMin: NaN, flickerMax: Infinity, flickerSpeed: -1 }))
+    .toMatchObject({ flickerMin: .05, flickerMax: 1.5, flickerSpeed: 0 });
+  expect(normalizeWarpSettings({ flickerScale: 0 }).flickerScale).toBe(.1);
+  expect(normalizeWarpSettings({ flickerScale: 100 }).flickerScale).toBe(10);
+  expect(normalizeWarpSettings({ flickerScale: NaN }).flickerScale).toBe(1);
+});

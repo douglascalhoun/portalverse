@@ -11,18 +11,28 @@ export interface WarpSettings {
   floorEffect: number;
   opacityDefault: number;
   opacityActive: number;
+  flickerMin: number;
+  flickerMax: number;
+  flickerSpeed: number;
+  flickerScale: number;
 }
 export const warpDefaults: WarpSettings = {
   design: 'original', galaxySpeed: DEFAULT_GALAXY_SPEED, floorEffect: 0, opacityDefault: 0.12, opacityActive: 0.65,
+  flickerMin: .05, flickerMax: 1.5, flickerSpeed: 1, flickerScale: 1,
 };
 export function normalizeWarpSettings(input: Partial<WarpSettings>): WarpSettings {
   const bounded = (value: unknown, fallback: number, maximum: number) =>
     typeof value === 'number' && Number.isFinite(value) ? Math.max(0, Math.min(maximum, value)) : fallback;
+  const flickerMax = bounded(input.flickerMax, warpDefaults.flickerMax, 5);
   return {
     design: typeof input.design === 'string' && /^[a-z0-9-]{1,80}$/.test(input.design) ? input.design : warpDefaults.design,
     galaxySpeed: bounded(input.galaxySpeed, warpDefaults.galaxySpeed, MAX_GALAXY_SPEED),
     floorEffect: floorEffects.some(effect => effect.value === input.floorEffect) ? input.floorEffect! : warpDefaults.floorEffect,
     opacityDefault: bounded(input.opacityDefault, warpDefaults.opacityDefault, 1),
     opacityActive: bounded(input.opacityActive, warpDefaults.opacityActive, 1),
+    flickerMin: Math.min(bounded(input.flickerMin, warpDefaults.flickerMin, 5), flickerMax),
+    flickerMax,
+    flickerSpeed: bounded(input.flickerSpeed, warpDefaults.flickerSpeed, 8),
+    flickerScale: Math.max(.1, bounded(input.flickerScale, warpDefaults.flickerScale, 10)),
   };
 }

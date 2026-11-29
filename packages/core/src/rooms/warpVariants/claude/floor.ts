@@ -4,7 +4,7 @@ import {
   mx_noise_float, normalize, positionLocal, positionWorld, pow, reflect, smoothstep, sqrt, uniform,
   vec2, vec3, vec4,
 } from 'three/tsl';
-import type { WarpSettings } from '../../warpTuning';
+import { warpDefaults, type WarpSettings } from '../../warpTuning';
 import { starRadiance } from './deepSky';
 import { followFeet, honeycomb, linear, OUTER_RADIUS, v3, type FieldState, type N } from './shared';
 
@@ -13,18 +13,19 @@ export const CELL_SIZE = 0.72;
 /** The reveal field: fully charged within ~1 m of the feet, gone by 6.5 m. */
 export const FIELD_RADIUS = 6.5;
 
-export type FloorStyle = 'prism' | 'foam';
+export type FloorStyle = 'prism' | 'foam' | 'quiet-glow';
 
 export interface ForcefieldFloor {
   mesh: THREE.Mesh;
   state: FieldState;
   update(feet: THREE.Vector3 | null | undefined, dt: number): void;
-  setSettings(settings: Pick<WarpSettings, 'opacityDefault' | 'opacityActive'>): void;
+  setSettings(settings: Pick<WarpSettings, 'opacityDefault' | 'opacityActive'> & Partial<Pick<WarpSettings, 'flickerMin' | 'flickerMax' | 'flickerSpeed' | 'flickerScale'>>): void;
   dispose(): void;
 }
 
 interface Shared {
   xz: N; feet: N; field: N; contact: N; time: N; flow: N; cell: ReturnType<typeof honeycomb>;
+  flickerMin: N; flickerMax: N; flickerTime: N; flickerScale: N;
   aa: N; detail: N; view: N; ray: N; galaxy: N; glow: N; warm: N; accent: N;
 }
 /** `bend` is how far this surface deflects rays (horizontal, per unit of lensing). */
@@ -50,7 +51,7 @@ function reflection(s: Shared, normal: N, f0: number) {
  * Bevels catch the galaxy as glints, rims thicken toward the walls, and luminous veins
  * glow 0.9 m inside the slab with real parallax.
  */
-function prism(s: Shared): Shade {
+function prism(s: Shared, quietGlow = false): Shade {
   const exact = s.cell.edge;
   const en = s.cell.soft;
   // Calm, nearly flat glass at rest; where the field is charged each cell swells into a
@@ -70,7 +71,17 @@ function prism(s: Shared): Shade {
   const body = frost.mul(s.field.mul(0.26).add(s.contact.mul(0.1)).add(0.2)).mul(facing.mul(0.35).add(0.8));
   // Walls carry a slow current of light: a few bright, most at rest, all smooth.
   const current = smoothstep(0.62, 0.95, s.flow);
-  const seamLight = seam.mul(s.field.mul(current).mul(1.5).add(0.05)).mul(s.detail);
+  let seamLight = seam.mul(s.field.mul(current).mul(1.5).add(0.05)).mul(s.detail);
+  if (quietGlow) {
+    // Adjustable, spatially varying flicker on the hex rims. No whole-cell
+    // flashes, flowing packets or new movement effects in this Prism variation.
+    const patternPosition = s.xz.div(s.flickerScale);
+    const noise = mx_noise_float(vec3(patternPosition.mul(1.4), s.flickerTime.mul(.55))).mul(.75)
+      .add(mx_noise_float(vec3(patternPosition.mul(3.5), s.flickerTime.mul(1.4))).mul(.25));
+    const flicker = mix(s.flickerMin, s.flickerMax, smoothstep(-.35, .35, noise));
+    const halo = exp(exact.max(0).div(-.065)).mul(.15);
+    seamLight = seam.add(halo).mul(flicker).mul(s.field.mul(.25).add(.75)).mul(s.detail);
+  }
   const deep = vec3(0).toVar();
   If(s.field.greaterThan(0.002), () => {
     // Interior layer: where this view ray meets a plane 0.9 m below the surface.
@@ -85,7 +96,7 @@ function prism(s: Shared): Shade {
   const coverage = frost.mul(s.detail).add(float(0.16).mul(float(1).sub(s.detail)))
     .add(seam.mul(0.15).mul(s.detail)).add(s.contact.mul(0.04));
   const emission = s.glow.mul(body.mul(s.detail).add(float(0.05).mul(float(1).sub(s.detail))).add(seamLight))
-    .add(lit.light).add(deep.mul(float(1).sub(min(coverage, 1))));
+    .add(quietGlow ? lit.light.mul(.035) : lit.light).add(deep.mul(float(1).sub(min(coverage, 1))));
   return { emission, coverage, bend: s.cell.side.mul(slope).mul(0.3), dispersion: 0.07 };
 }
 
@@ -150,6 +161,10 @@ export function createForcefieldFloor(options: {
   const feet = uniform(new THREE.Vector2());
   const presence = uniform(0);
   const time = uniform(0);
+  const flickerTime = uniform(0);
+  const flickerScale = uniform(warpDefaults.flickerScale);
+  const flickerMin = uniform(warpDefaults.flickerMin), flickerMax = uniform(warpDefaults.flickerMax);
+  let flickerSpeed = warpDefaults.flickerSpeed;
   const resting = uniform(0.12);
   const active = uniform(0.65);
   const material = new THREE.MeshBasicNodeMaterial({
@@ -179,21 +194,21 @@ export function createForcefieldFloor(options: {
     const detail = smoothstep(0.5, 0.16, aa).toVar();
     const ray = positionWorld.sub(cameraPosition).normalize().toVar();
     const shared: Shared = {
-      xz, feet, field, contact, time, flow, cell, aa, detail, ray,
+      xz, feet, field, contact, time, flow, cell, aa, detail, ray, flickerTime, flickerMin, flickerMax, flickerScale,
       view: ray.negate(),
       galaxy: v3(options.galaxyDir.clone().normalize()),
       glow: tint(`#${glowColour.getHexString()}`),
       warm: tint('#ffcf9e'),
       accent: tint(`#${deepColour.getHexString()}`),
     };
-    const shade = options.style === 'prism' ? prism(shared) : foam(shared);
-    // Passage: frosted lanes joining the four doorways, with soft thresholds under each.
+    const shade = options.style === 'foam' ? foam(shared) : prism(shared, options.style === 'quiet-glow');
+    // Original designs keep their frosted lanes; Quiet glow uses an even floor.
     const ax = abs(xz.x), az = abs(xz.y);
     const laneNS = smoothstep(1.55, 0.85, ax).mul(smoothstep(gate + 1.2, gate + 0.4, az));
     const laneEW = smoothstep(1.55, 0.85, az).mul(smoothstep(gate + 1.2, gate + 0.4, ax));
-    const lane = max(laneNS, laneEW).toVar();
+    const lane = options.style === 'quiet-glow' ? float(0) : max(laneNS, laneEW).toVar();
     const nearGate = min(length(vec2(ax, az.sub(gate))), length(vec2(ax.sub(gate), az)));
-    const threshold = exp(nearGate.mul(nearGate).div(-1.6));
+    const threshold = options.style === 'quiet-glow' ? float(0) : exp(nearGate.mul(nearGate).div(-1.6));
     // A graduated lip marks the end of the walkable disc.
     const lip = smoothstep(outer - 0.9, outer - 0.04, r);
     const lipLine = exp(pow(r.sub(outer - 0.07).div(0.035), 2).negate());
@@ -238,11 +253,18 @@ export function createForcefieldFloor(options: {
       followFeet(state, player, dt);
       feet.value.set(state.x, state.z);
       presence.value = state.presence;
-      if (Number.isFinite(dt) && dt > 0) time.value += dt;
+      if (Number.isFinite(dt) && dt > 0) {
+        time.value += dt;
+        flickerTime.value += dt * flickerSpeed;
+      }
     },
     setSettings(settings) {
       resting.value = settings.opacityDefault;
       active.value = settings.opacityActive;
+      flickerMin.value = settings.flickerMin ?? warpDefaults.flickerMin;
+      flickerMax.value = settings.flickerMax ?? warpDefaults.flickerMax;
+      flickerSpeed = settings.flickerSpeed ?? warpDefaults.flickerSpeed;
+      flickerScale.value = settings.flickerScale ?? warpDefaults.flickerScale;
     },
     dispose() {
       geometry.dispose();

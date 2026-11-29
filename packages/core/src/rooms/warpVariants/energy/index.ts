@@ -7,7 +7,7 @@ import { createEnergyFloor } from './floor';
 export const variants: WarpVariantDefinition[] = [{
   id: 'prism-energy',
   label: 'Prism · Energy field',
-  description: 'Soft plasma panes with fluid currents travelling inside the hex frames. Wisps drift beneath an irregular field that reveals the floor around you. Keeps the Prism galaxy.',
+  description: 'Faint, viscous plasma rests in the hex frames. Walking gently pushes it aside and it settles when you stop. Soft wisps underneath, with the Prism galaxy overhead.',
   async create(options) {
     const root = new THREE.Group();
     root.name = 'Prism energy field';

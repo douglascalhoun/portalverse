@@ -4,7 +4,7 @@ import { EnergyFluid, FLOW_SIZE } from './fluid';
 import { createEnergyFloor } from './floor';
 
 describe('Prism energy flow', () => {
-  it('develops smooth charge while stationary and responds to movement', () => {
+  it('starts with a settled pool and displaces its existing charge when moving', () => {
     const idle = new EnergyFluid(), moving = new EnergyFluid();
     for (let i = 0; i < 120; i++) {
       idle.step(0, 0);
@@ -20,6 +20,38 @@ describe('Prism energy flow', () => {
       expect(idle.rgba[x * 4 + 2]).toBe(0);
       expect(idle.rgba[x * 4 + 3]).toBe(0);
     }
+  });
+
+  it('stays nearly still at rest, responds to walking, then settles after stopping', () => {
+    const idle = new EnergyFluid(), walking = new EnergyFluid();
+    const momentum = (fluid: EnergyFluid) => {
+      let total = 0;
+      for (let i = 0; i < fluid.rgba.length; i += 4) {
+        total += Math.hypot(fluid.rgba[i] - 128, fluid.rgba[i + 1] - 128);
+      }
+      return total;
+    };
+    for (let i = 0; i < 90; i++) {
+      idle.step(0, 0);
+      walking.step(i / 30, 0, 1, 0);
+    }
+    const disturbed = momentum(walking);
+    expect(disturbed).toBeGreaterThan(momentum(idle) * 5 + 100);
+    for (let i = 0; i < 120; i++) walking.step(3, 0);
+    expect(momentum(walking)).toBeLessThan(disturbed * .2);
+  });
+
+  it('does not inject a movement impulse on arrival or teleport', () => {
+    const step = vi.spyOn(EnergyFluid.prototype, 'step');
+    const floor = createEnergyFloor({ radius: 14, accent: '#70dfbd' });
+    try {
+      floor.update(new THREE.Vector3(0, 0, 12), 1 / 30);
+      expect(step.mock.calls.at(-1)?.slice(2)).toEqual([0, 0]);
+      floor.update(new THREE.Vector3(0, 0, -12), 1 / 30);
+      expect(step.mock.calls.at(-1)?.slice(2)).toEqual([0, 0]);
+      floor.update(new THREE.Vector3(.05, 0, -12), 1 / 30);
+      expect(step.mock.calls.at(-1)?.[2]).toBeCloseTo(1.5);
+    } finally { floor.dispose(); step.mockRestore(); }
   });
 
   it('bounds simulation work and does no fluid stepping in previews or high flight', () => {

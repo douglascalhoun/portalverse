@@ -192,3 +192,30 @@ redistributed.
   near stars below the floor vanish inside the charged field.
 - **Foam colour.** Its saturation is a matter of taste; it's tuned to stay translucent, but it
   is the bolder of the two designs.
+
+## Prism · Quiet glow variation
+
+`claude-quiet-glow` keeps Prism slab's geometry, refraction, bevels, underfloor wisps
+and galaxy. It reduces reflected pane light to 3.5% of the original to suppress the
+round galaxy highlights, and substitutes low-amplitude, spatially varying outline
+flicker for Prism's original seam lighting. No fluid simulation is used here.
+Selecting it explicitly in the comparison panel loads JP's preferred 1% default
+opacity, 3% active opacity and 16× galaxy speed, with flicker brightness 29–117%,
+speed 0.7× and pattern scale 4.9×. Subsequent slider edits persist
+normally. Original Prism and Foam remain unchanged. Offscreen renders at these
+settings were compared with original Prism; shared variant contract tests and the
+preset-control test pass.
+
+
+Quiet glow's panel also exposes **Flicker min brightness**, **Flicker max brightness**
+(0–500%) and **Flicker speed** (0–8×). Global fallbacks are 5%, 150%, and 1×; selecting Quiet glow applies its saved preset. Equal brightness
+endpoints give steady outline emission; both zero disable that emission. Speed zero
+freezes the pattern, and an integrated clock avoids jumps when changing speed. These
+controls are saved locally and hidden for other designs. Floor opacity still scales
+the final light, so zero opacity remains fully invisible.
+
+
+**Flicker pattern scale** (0.1–10×) changes the spatial size of the two overlapping
+smooth noise layers: larger values produce broader patches, without changing their
+temporal speed. Quiet glow omits the original lighter cross-shaped portal lanes and
+doorway floor highlights; portal positions, collision and routing are unchanged.

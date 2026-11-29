@@ -23,7 +23,21 @@ export class EnergyFluid {
   private divergence = new Float32Array(COUNT);
   private seconds = 0;
 
-  constructor() { this.encode(); }
+  constructor() {
+    // The pool already exists. Walking displaces it; it does not emit new dye.
+    for (let y = 1; y < N - 1; y++) for (let x = 1; x < N - 1; x++) {
+      const wx = (x / (N - 1) - .5) * FLOW_SPAN;
+      const wz = (y / (N - 1) - .5) * FLOW_SPAN;
+      const i = y * N + x;
+      this.charge[i] = this.pool(wx, wz);
+      this.blue[i] = this.pool(wz + 7, wx - 3);
+    }
+    this.encode();
+  }
+  private pool(x: number, z: number): number {
+    return .45 + .21 * Math.sin(x * 1.7 + Math.sin(z * .8)) * Math.cos(z * 1.3 - x * .35)
+      + .09 * Math.sin(x * .7 + z * 1.1);
+  }
   private sample(field: Float32Array, x: number, y: number): number {
     x = clamp(x, 0, N - 1.001); y = clamp(y, 0, N - 1.001);
     const ix = Math.floor(x), iy = Math.floor(y), a = x - ix, b = y - iy, i = iy * N + ix;
@@ -36,20 +50,19 @@ export class EnergyFluid {
     this.seconds += dt;
     const t = this.seconds;
     velocityX = clamp(velocityX, -8, 8); velocityZ = clamp(velocityZ, -8, 8);
-    // Advect existing momentum and gently stir it: movement nudges a circulating
-    // field rather than painting dye onto the exact path of the player's feet.
+    // A viscous pool: smooth neighbouring momentum, damp it, then push only near
+    // the moving body. Pressure projection lets that local push flow around it.
     for (let y = 1; y < N - 1; y++) for (let x = 1; x < N - 1; x++) {
       const i = y * N + x, wx = (x / (N - 1) - .5) * FLOW_SPAN, wz = (y / (N - 1) - .5) * FLOW_SPAN;
       const dx = wx - playerX, dz = wz - playerZ;
-      const envelope = Math.exp(-(dx * dx + dz * dz) / 28);
+      const push = Math.exp(-(dx * dx + dz * dz) / 1.7);
       const backX = x - this.u[i] * dt, backY = y - this.v[i] * dt;
-      const swirl = 1.3 / Math.sqrt(dx * dx + dz * dz + 2);
-      const targetU = Math.sin(wz * .61 + t * .21) * .8 - dz * swirl;
-      const targetV = Math.cos(wx * .53 - t * .17) * .8 + dx * swirl;
-      this.nextU[i] = this.sample(this.u, backX, backY) * .989
-        + dt * envelope * (targetU * .65 + velocityX * .11);
-      this.nextV[i] = this.sample(this.v, backX, backY) * .989
-        + dt * envelope * (targetV * .65 + velocityZ * .11);
+      const meanU = (this.u[i - 1] + this.u[i + 1] + this.u[i - N] + this.u[i + N]) * .25;
+      const meanV = (this.v[i - 1] + this.v[i + 1] + this.v[i - N] + this.v[i + N]) * .25;
+      this.nextU[i] = (this.sample(this.u, backX, backY) * .82 + meanU * .18) * .965
+        + dt * (push * velocityX * 2.8 + Math.sin(wz * .4 + t * .025) * .006);
+      this.nextV[i] = (this.sample(this.v, backX, backY) * .82 + meanV * .18) * .965
+        + dt * (push * velocityZ * 2.8 + Math.cos(wx * .4 - t * .025) * .006);
     }
     [this.u, this.nextU] = [this.nextU, this.u];
     [this.v, this.nextV] = [this.nextV, this.v];
@@ -71,16 +84,13 @@ export class EnergyFluid {
       this.u[i] -= .5 * (this.pressure[i + 1] - this.pressure[i - 1]);
       this.v[i] -= .5 * (this.pressure[i + N] - this.pressure[i - N]);
     }
-    // Broad sources wander *around* the player, keeping the charge alive while idle.
-    const ax = playerX + Math.cos(t * .28) * 2.3, az = playerZ + Math.sin(t * .23) * 2;
-    const bx = playerX + Math.cos(t * .19 + 2.8) * 2.6, bz = playerZ + Math.sin(t * .25 + 2.8) * 2.3;
+    // Advect existing plasma, with a very slow return to its resting distribution.
+    // No orbiting sources, footsteps, pulses or additional brightness from movement.
     for (let y = 1; y < N - 1; y++) for (let x = 1; x < N - 1; x++) {
       const i = y * N + x, wx = (x / (N - 1) - .5) * FLOW_SPAN, wz = (y / (N - 1) - .5) * FLOW_SPAN;
       const backX = x - this.u[i] * dt, backY = y - this.v[i] * dt;
-      const sourceA = Math.exp(-((wx - ax) ** 2 + (wz - az) ** 2) / 3.2);
-      const sourceB = Math.exp(-((wx - bx) ** 2 + (wz - bz) ** 2) / 3.8);
-      this.nextCharge[i] = clamp(this.sample(this.charge, backX, backY) * .984 + sourceA * dt * .8, 0, 1);
-      this.nextBlue[i] = clamp(this.sample(this.blue, backX, backY) * .982 + sourceB * dt * .8, 0, 1);
+      this.nextCharge[i] = this.sample(this.charge, backX, backY) * .999 + this.pool(wx, wz) * .001;
+      this.nextBlue[i] = this.sample(this.blue, backX, backY) * .999 + this.pool(wz + 7, wx - 3) * .001;
     }
     [this.charge, this.nextCharge] = [this.nextCharge, this.charge];
     [this.blue, this.nextBlue] = [this.nextBlue, this.blue];
@@ -89,8 +99,8 @@ export class EnergyFluid {
 
   private encode(): void {
     for (let i = 0; i < COUNT; i++) {
-      this.rgba[i * 4] = Math.round(clamp(this.u[i] / 8 + .5, 0, 1) * 255);
-      this.rgba[i * 4 + 1] = Math.round(clamp(this.v[i] / 8 + .5, 0, 1) * 255);
+      this.rgba[i * 4] = clamp(Math.round(this.u[i] / 8 * 255 + 128), 0, 255);
+      this.rgba[i * 4 + 1] = clamp(Math.round(this.v[i] / 8 * 255 + 128), 0, 255);
       this.rgba[i * 4 + 2] = Math.round(this.charge[i] * 255);
       this.rgba[i * 4 + 3] = Math.round(this.blue[i] * 255);
     }

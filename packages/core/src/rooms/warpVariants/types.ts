@@ -24,5 +24,7 @@ export interface WarpVariantDefinition {
   id: string;
   label: string;
   description: string;
+  /** Applied only when explicitly selected in the controls; saved settings survive reloads. */
+  preset?: Partial<Omit<WarpSettings, 'design' | 'floorEffect'>>;
   create(options: WarpVariantOptions): WarpVariantInstance | Promise<WarpVariantInstance>;
 }

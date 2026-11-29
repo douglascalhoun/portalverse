@@ -2,6 +2,60 @@
 
 Notable changes and design decisions in **Portalverse**, newest first. Each section names the commit(s) it shipped in and the *why* behind each decision so contributors and their agents stay in sync across sessions.
 
+## Warp rooms — saved Quiet glow WIP preset — Unreleased (2026-11-28)
+
+### Changed
+
+- Saved JP's selected Quiet glow settings as its selection preset: default opacity 1%, active opacity 3%, galaxy speed 16×, flicker brightness 29–117%, flicker speed 0.7× and pattern scale 4.9×. Presets now support the flicker controls as well as opacity and galaxy speed.
+
+### Design & engineering decisions
+
+- Checkpoint the screenshot's preferred look for continued iteration, keeping all comparison designs available and the controls development-only.
+
+## Warp rooms — flicker pattern scale and even floor — Unreleased (2026-11-28)
+
+### Changed
+
+- Added **Flicker pattern scale** (0.1–10×) to Quiet glow. It scales both overlapping smooth noise layers spatially; larger values create broader correlated patches without changing flicker speed. The setting persists with the other controls.
+- Removed Quiet glow's lighter cross-shaped portal lanes and doorway floor highlights, including their extra opacity and illumination. Original comparison designs and portal routing remain unchanged.
+
+### Design & engineering decisions
+
+- JP wanted to control the flicker's pattern size and remove the visible cross streets. The new control changes patch size directly (1× retains the previous pattern), while Quiet glow now uses the same floor treatment across both portal axes.
+
+## Warp rooms — Quiet glow flicker controls — Unreleased (2026-11-28)
+
+### Added
+
+- Added live Flicker min brightness, Flicker max brightness and Flicker speed sliders for **Prism · Quiet glow**, saved with the existing controls. Brightness spans 0–500%; speed spans 0–8×, with zero freezing flicker. Crossed brightness endpoints move together to preserve a valid range.
+- Broadened the initial flicker range to 5–150% and increased its variation so it is visible at the preferred low floor opacity. Speed uses an integrated clock so adjusting it does not jump the pattern. Equal brightness endpoints give steady rim light; both zero remove the added flicker light.
+
+### Design & engineering decisions
+
+- JP could not see the fixed subtle flicker and requested direct control over its low/high brightness and speed. These controls affect only Quiet glow's outlines, retaining floor opacity and galaxy speed as independent settings.
+
+## Warp rooms — Prism Quiet glow option — Unreleased (2026-11-28)
+
+### Added
+
+- Added **Prism · Quiet glow**, derived directly from Claude Prism slab. It reduces the reflected light responsible for round pane highlights by 96.5%, adds gentle spatially varying flicker on the hex outlines, and retains Prism's galaxy, glass, bevels and underfloor wisps.
+- Selecting this option loads JP's reference settings: 3% default opacity, 5% active opacity and 16× galaxy speed. Sliders remain editable and persisted; presets apply only on explicit selection, not on mount or reload. Other options remain available.
+
+### Design & engineering decisions
+
+- JP chose the original Prism at very low opacity as the preferred base. This is a separate named variation rather than another change to the fluid experiment. The adjustment targets the round reflections and outline light specifically.
+
+## Warp rooms — quiet, viscous energy in the hex frames — Unreleased (2026-11-28)
+
+### Changed
+
+- Replaced bright travelling streaks and orbiting dye sources with a pre-existing, faint plasma pool. Frame shading displays the advected pool density directly; walking pushes it locally, viscosity smooths the disturbance, and drag settles it after stopping. Idle drift is barely perceptible.
+- Reduced frame, pane and underfloor emission; removed animated flow-map detail and hot pulses. Kept the current-position reveal so disturbed material cannot leave an illuminated trail. Arrival and teleport no longer inject false movement impulses.
+
+### Design & engineering decisions
+
+- JP clarified the target as thick energy resting in shallow channels, gently disturbed by walking through it. Movement should rearrange existing plasma rather than create an energetic light show. The solver now provides that interaction directly, with tests distinguishing idle, walking and settling states.
+
 ## Warp rooms — Prism energy-field experiment — Unreleased (2026-11-28)
 
 ### Added

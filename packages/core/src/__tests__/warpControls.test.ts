@@ -37,8 +37,14 @@ it('opens Warp controls with K, leaves H to Help, applies dropdown/sliders, and 
     const { mountWarpControls, observeWarpSettings } = await import('../rooms/warpControls');
     let settings: any;
     unsubscribe = observeWarpSettings(value => { settings = value; });
-    cleanup = mountWarpControls([{ id: 'demo', label: 'Model design', description: 'A comparison', create: () => { throw new Error('Not mounted by controls'); } }]);
+    cleanup = mountWarpControls([{ id: 'claude-quiet-glow', label: 'Model design', description: 'A comparison', preset: { opacityDefault: .01, opacityActive: .03, galaxySpeed: 16, flickerMin: .29, flickerMax: 1.17, flickerSpeed: .7, flickerScale: 4.9 }, create: () => { throw new Error('Not mounted by controls'); } }]);
     const panel = body.children[0].children[1];
+    const design = body.find('Model / design')!;
+    design.value = 'claude-quiet-glow'; design.dispatchEvent(new Event('change'));
+    expect(settings).toMatchObject({ design: 'claude-quiet-glow', opacityDefault: .01, opacityActive: .03, galaxySpeed: 16, flickerMin: .29, flickerMax: 1.17, flickerSpeed: .7, flickerScale: 4.9 });
+    expect(body.find('Default opacity')!.value).toBe('0.01');
+    expect(body.find('Active opacity')!.value).toBe('0.03');
+    expect(body.find('Galaxy speed')!.value).toBe('16');
     const key = (code: string) => { const event = new Event('keydown', { cancelable: true }); Object.assign(event, { code }); window.dispatchEvent(event); return event; };
     expect(key('KeyH').defaultPrevented).toBe(false);
     expect(document.exitPointerLock).not.toHaveBeenCalled();
@@ -47,12 +53,25 @@ it('opens Warp controls with K, leaves H to Help, applies dropdown/sliders, and 
     expect(panel.hidden).toBe(false);
     key('KeyK'); expect(panel.hidden).toBe(true);
     key('KeyK'); expect(panel.hidden).toBe(false);
-    for (const [label, value, event] of [['Model / design', 'demo', 'change'], ['Floor effect', '2', 'change'], ['Default opacity', '0', 'input'], ['Active opacity', '.8', 'input'], ['Galaxy speed', '20', 'input']]) {
+    for (const [label, value, event] of [['Model / design', 'claude-quiet-glow', 'change'], ['Floor effect', '2', 'change'], ['Default opacity', '0', 'input'], ['Active opacity', '.8', 'input'], ['Galaxy speed', '20', 'input'], ['Flicker min brightness', '.2', 'input'], ['Flicker max brightness', '2.5', 'input'], ['Flicker speed', '3', 'input'], ['Flicker pattern scale', '4', 'input']]) {
       const control = body.find(label)!;
       expect(control).toBeTruthy(); control.value = value; control.dispatchEvent(new Event(event));
     }
-    expect(settings).toMatchObject({ design: 'demo', floorEffect: 2, opacityDefault: 0, opacityActive: .8, galaxySpeed: 20 });
+    expect(settings).toMatchObject({ design: 'claude-quiet-glow', floorEffect: 2, opacityDefault: 0, opacityActive: .8, galaxySpeed: 20, flickerMin: .2, flickerMax: 2.5, flickerSpeed: 3, flickerScale: 4 });
     expect(storage.has('portalverse.warp.controls.v2')).toBe(true);
+    const minimum = body.find('Flicker min brightness')!;
+    const maximum = body.find('Flicker max brightness')!;
+    minimum.value = '4'; minimum.dispatchEvent(new Event('input'));
+    expect(settings).toMatchObject({ flickerMin: 4, flickerMax: 4 });
+    expect(maximum.value).toBe('4');
+    maximum.value = '0'; maximum.dispatchEvent(new Event('input'));
+    expect(settings).toMatchObject({ flickerMin: 0, flickerMax: 0 });
+    expect(minimum.value).toBe('0');
+    expect(JSON.parse(storage.get('portalverse.warp.controls.v2')!)).toMatchObject({ flickerMin: 0, flickerMax: 0, flickerSpeed: 3, flickerScale: 4 });
+    design.value = 'original'; design.dispatchEvent(new Event('change'));
+    expect(minimum.parent!.hidden).toBe(true);
+    design.value = 'claude-quiet-glow'; design.dispatchEvent(new Event('change'));
+    expect(minimum.parent!.hidden).toBe(false);
     cleanup(); cleanup = undefined;
     expect(body.children).toHaveLength(0);
     expect(key('KeyK').defaultPrevented).toBe(false);

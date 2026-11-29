@@ -57,7 +57,10 @@ export function mountWarpControls(variants: WarpVariantDefinition[] = []): () =>
   status.style.cssText = 'font-size:12px;color:#e3ca91;margin:6px 0 12px;';
   const showStatus = (message: string) => { status.textContent = message; status.hidden = !message; };
   statusListeners.add(showStatus); showStatus(comparisonStatus);
-  designSelect.addEventListener('change', () => updateSettings({ design: designSelect.value }));
+  designSelect.addEventListener('change', () => updateSettings({
+    ...variants.find(variant => variant.id === designSelect.value)?.preset,
+    design: designSelect.value,
+  }));
   designLabel.append(designSelect, designDescription, status); panel.append(designLabel);
   refreshers.push(value => {
     designSelect.value = value.design;
@@ -80,28 +83,39 @@ export function mountWarpControls(variants: WarpVariantDefinition[] = []): () =>
     select.value = String(value.floorEffect);
     description.textContent = floorEffects.find(effect => effect.value === value.floorEffect)!.description;
   });
-  function slider(name: 'opacityDefault' | 'opacityActive' | 'galaxySpeed', title: string, max: number, step: number, help: string) {
+  function slider(name: 'opacityDefault' | 'opacityActive' | 'galaxySpeed' | 'flickerMin' | 'flickerMax' | 'flickerSpeed' | 'flickerScale', title: string, max: number, step: number, help: string, minimum = 0) {
     const label = document.createElement('label');
     label.textContent = title; label.style.cssText = 'display:block;margin:16px 0;';
     const output = document.createElement('output');
     output.style.cssText = 'float:right;color:#c4d5ff;font-variant-numeric:tabular-nums;';
     const input = document.createElement('input');
-    input.type = 'range'; input.min = '0'; input.max = String(max); input.step = String(step);
+    input.type = 'range'; input.min = String(minimum); input.max = String(max); input.step = String(step);
     input.setAttribute('aria-label', title);
     input.style.cssText = 'display:block;width:100%;margin:10px 0;accent-color:#9cbcff;';
-    input.addEventListener('input', () => updateSettings({ [name]: Number(input.value) }));
+    input.addEventListener('input', () => {
+      const value = Number(input.value);
+      const patch: Partial<WarpSettings> = { [name]: value };
+      if (name === 'flickerMin' && value > settings.flickerMax) patch.flickerMax = value;
+      if (name === 'flickerMax' && value < settings.flickerMin) patch.flickerMin = value;
+      updateSettings(patch);
+    });
     const detail = document.createElement('small'); detail.textContent = help;
     detail.style.cssText = 'display:block;color:#a9b5d0;font-size:12px;';
     label.append(output, input, detail); panel.append(label);
     refreshers.push(value => {
+      if (name.startsWith('flicker')) label.hidden = value.design !== 'claude-quiet-glow';
       input.value = String(value[name]);
-      output.value = name === 'galaxySpeed' ? (value[name] === 0 ? 'Paused' : `${value[name].toFixed(1)}×`) : `${Math.round(value[name] * 100)}%`;
+      output.value = (name === 'galaxySpeed' || name === 'flickerSpeed' || name === 'flickerScale') ? (value[name] === 0 ? 'Paused' : `${value[name].toFixed(1)}×`) : `${Math.round(value[name] * 100)}%`;
       input.setAttribute('aria-valuetext', output.value);
     });
   }
   slider('opacityDefault', 'Default opacity', 1, .01, 'Floor visibility outside your reveal field.');
   slider('opacityActive', 'Active opacity', 1, .01, 'Floor visibility around you. Cell centres stay clearer than their edges.');
   slider('galaxySpeed', 'Galaxy speed', MAX_GALAXY_SPEED, .5, '0 pauses. Try 20× to see the separate layers move.');
+  slider('flickerMin', 'Flicker min brightness', 5, .01, 'Dim end of the outline glow. 0 lets it fade out.');
+  slider('flickerMax', 'Flicker max brightness', 5, .01, 'Bright end of the outline glow. Raise this to see more flicker.');
+  slider('flickerSpeed', 'Flicker speed', 8, .1, '0 freezes the flicker. Higher values make it change faster.');
+  slider('flickerScale', 'Flicker pattern scale', 10, .1, 'Larger values make broader patches of light; smaller values make finer flicker.', .1);
   const hint = document.createElement('p');
   hint.textContent = 'Saved in this browser. Press K to release the mouse and open these controls.';
   hint.style.cssText = 'color:#a9b5d0;font-size:12px;margin:8px 0 12px;';
