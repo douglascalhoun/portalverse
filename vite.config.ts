@@ -5,8 +5,9 @@ import { weft } from '@ericrius1/weft/vite';
 import { resolve } from 'node:path';
 
 export default defineConfig({
-  // weft: typed .wgsl imports for rooms drawn with weft (packages/core/src/rooms/weft.ts).
-  plugins: [weft(), roomBuildBudget(), precompress()],
+  // weft: typed .wgsl imports for rooms drawn with weft (packages/core/src/rooms/weft.ts), and loom's shaders by
+  // `#include "loom/<name>"` (Ember Havens' copy of Seven Havens: worlds/eric-ember-havens/havens).
+  plugins: [weft({ libs: { loom: '@ericrius1/loom' } }), roomBuildBudget(), precompress()],
   // Pre-bundle the on-demand dev panel so its first open doesn't reload the running world.
   optimizeDeps: { include: ['leva', 'react', 'react-dom/client', 'three/addons/controls/TransformControls.js'] },
   resolve: {

@@ -16,121 +16,6 @@ function nodes(defs: Record<string, Omit<NpcDialogueNode, 'id'>>): Record<string
   return out;
 }
 
-// ─── 1 · JP's Solarpunk Meadow ──────────────────────────────────────────────
-
-const SOLENNE: NpcSpec = {
-  id: 'solenne',
-  worldId: 'eric-palace-lagoon',
-  name: 'Solenne',
-  title: 'Keeper of the Brass Arches',
-  species: 'Human (solarpunk heliotrope tinker)',
-  role: 'Tunes the brass solar arches so the meadow drinks its light, and reads the wildflowers like weather.',
-  accentColor: '#79a756',
-  heightMeters: 1.84,
-  bubbleStyle: {
-    preset: 'glass',
-    bgColor: '#fbf6dc',
-    accentColor: '#79a756',
-    textColor: '#2f3a1c',
-    tail: 'curved',
-    font: 'serif',
-    effect: 'shimmer',
-    badge: '☀',
-  },
-  ambientBarks: [
-    "Wind's from the southwest. The arches will sing by noon.",
-    'Polish the brass with your sleeve as you pass. They like it.',
-    'Every flower here follows the sun. Well. A sun.',
-  ],
-  clueId: 'clue_second_sun',
-  clueTitle: 'The Flowers Face Elsewhere',
-  clueSummary:
-    "Solenne's oldest sunflowers have turned, all together on one beat, toward a warmth that comes from no direction in the sky.",
-  entryNodeId: 'greet',
-  nodes: nodes({
-    greet: {
-      text: "Morning, traveler. It's always morning here, so I'm never wrong. I'm Solenne. I keep the brass arches tuned so the meadow drinks its light properly.",
-      expr: 'smile',
-      gesture: 'wave',
-      choices: [
-        { text: 'Tuned? Like instruments?', nextNodeId: 'arches', tone: 'curious' },
-        { text: 'How long have you kept them?', nextNodeId: 'self', tone: 'curious' },
-        { text: "Lovely meadow. I'll walk on.", nextNodeId: 'bye', tone: 'farewell' },
-      ],
-    },
-    self: {
-      text: 'Forty-one summers. I built the first arch from a broken telescope and a bicycle wheel. The rest grew out of stubbornness and good neighbors.',
-      expr: 'proud',
-      gesture: 'explain',
-      choices: [
-        { text: 'You must know this meadow by heart.', nextNodeId: 'odd', tone: 'lore' },
-        { text: 'Tell me about the arches.', nextNodeId: 'arches', tone: 'curious' },
-      ],
-    },
-    arches: {
-      text: "Each arch catches light and hums when the wind goes through it. In tune, they make the wildflowers grow toward the music as much as the sun. Plants are better listeners than people.",
-      expr: 'content',
-      gesture: 'explain',
-      choices: [
-        { text: 'Are they in tune now?', nextNodeId: 'odd', tone: 'lore' },
-        { text: 'And who tunes you?', nextNodeId: 'self', tone: 'playful' },
-      ],
-    },
-    odd: {
-      text: 'Mostly. But for a season now, the oldest sunflowers have turned their faces away from the sun. Not wilting. Tracking. Something low in the sky that only they can see.',
-      expr: 'worry',
-      gesture: 'ponder',
-      choices: [
-        { text: 'Where are they pointing?', nextNodeId: 'clue', tone: 'lore' },
-        { text: "Maybe they're just tired.", nextNodeId: 'tired', tone: 'playful' },
-      ],
-    },
-    tired: {
-      text: "Ha! I thought so too. So I watched. They turn together, all at once, on the same beat, like a congregation standing up. Tired things don't keep time, love.",
-      expr: 'mischief',
-      gesture: 'explain',
-      choices: [
-        { text: 'Show me where they point.', nextNodeId: 'clue', tone: 'lore' },
-        { text: "Let's talk about something else.", nextNodeId: 'greet', tone: 'curious' },
-      ],
-    },
-    clue: {
-      text: "Stand behind that one and sight along its face, through the arch. Nothing, yes? Now close one eye. There's warmth on your cheek from a direction your other eye doesn't believe in.",
-      expr: 'awe',
-      gesture: 'point',
-      grantsClue: true,
-      choices: [
-        {
-          text: 'A beekeeper says his bees dance toward that warmth too.',
-          nextNodeId: 'echo',
-          tone: 'lore',
-          requiresClue: 'clue_waggle_dance',
-        },
-        { text: "I felt it. I'll remember.", nextNodeId: 'bye', tone: 'farewell' },
-        { text: 'Back to the start.', nextNodeId: 'greet', tone: 'curious' },
-      ],
-    },
-    echo: {
-      text: "Bees, too? Then it's no fancy of an old woman. Bees and sunflowers have argued about the sun since before we had words. If they agree on a second one, I'll believe them.",
-      expr: 'surprise',
-      gesture: 'excited',
-      choices: [
-        { text: 'Show me the warmth again.', nextNodeId: 'clue', tone: 'lore' },
-        { text: "I'll tell the bees you said hello.", nextNodeId: 'bye', tone: 'playful' },
-      ],
-    },
-    bye: {
-      text: 'Off with you, then. Walk in the light, whichever one finds you first.',
-      expr: 'fond',
-      gesture: 'wave',
-      choices: [
-        { text: 'Until the next morning.', nextNodeId: null, tone: 'farewell' },
-        { text: 'One more thing, Solenne.', nextNodeId: 'greet', tone: 'curious' },
-      ],
-    },
-  }),
-};
-
 // ─── 3 · Breezy Plant Garden ────────────────────────────────────────────────
 
 const FEN: NpcSpec = {
@@ -246,241 +131,11 @@ const FEN: NpcSpec = {
   }),
 };
 
-// ─── 4 · Kāneʻohe Fishpond ──────────────────────────────────────────────────
-
-const KEOLA: NpcSpec = {
-  id: 'keola',
-  worldId: 'eric-palace-lagoon',
-  name: 'Uncle Keola',
-  title: 'Kiaʻi Loko, Fishpond Caretaker',
-  species: 'Human (Native Hawaiian kupuna)',
-  role: 'Helps care for the loko iʻa: resets kuapā stones, minds the mākāhā, counts fish, and welcomes volunteers.',
-  accentColor: '#14b8a6',
-  heightMeters: 1.76,
-  bubbleStyle: {
-    preset: 'glass',
-    bgColor: '#e8fbf7',
-    accentColor: '#14b8a6',
-    textColor: '#0f3b36',
-    tail: 'curved',
-    font: 'sans',
-    effect: 'none',
-    badge: '🐟',
-  },
-  ambientBarks: [
-    'Aloha. Go slow on the kuapā, the basalt gets slippery.',
-    "Tide's turning. The mākāhā is breathing in.",
-    'Found another thing in the gate today. Not from here, this one.',
-  ],
-  clueId: 'clue_makaha_tide',
-  clueTitle: 'What the Mākāhā Lets In',
-  clueSummary:
-    "Uncle Keola's mākāhā has begun letting in things from no ocean he knows: a warm brass cog, a snowflake that will not melt, a cassette.",
-  entryNodeId: 'greet',
-  nodes: nodes({
-    greet: {
-      text: "Aloha, welcome. I'm Keola, most people call me Uncle. I help look after this loko iʻa, this fishpond. You're welcome to walk the wall. Just go slow and leave the stones how you found them.",
-      expr: 'smile',
-      gesture: 'wave',
-      choices: [
-        { text: 'How old is this fishpond?', nextNodeId: 'place', tone: 'curious' },
-        { text: 'What do you do here, Uncle?', nextNodeId: 'self', tone: 'curious' },
-        { text: "Mahalo. I'll keep walking.", nextNodeId: 'bye', tone: 'farewell' },
-      ],
-    },
-    place: {
-      text: "Kūpuna built this kuapā by hand, stone by stone, centuries ago. No mortar, just knowing how water moves. We're still learning what they knew. Every stretch we rebuild teaches us something.",
-      expr: 'proud',
-      gesture: 'explain',
-      choices: [
-        { text: 'How does the pond work?', nextNodeId: 'makaha', tone: 'curious' },
-        { text: 'Who helps you keep it?', nextNodeId: 'self', tone: 'curious' },
-      ],
-    },
-    self: {
-      text: 'Me and whoever shows up. Families, school kids, aunties with lunch. We pull mangrove, reset fallen stones, count the fish. Mālama ʻāina: you take care of the land, the land takes care of you.',
-      expr: 'content',
-      gesture: 'explain',
-      choices: [
-        { text: 'Tell me about the gate in the wall.', nextNodeId: 'makaha', tone: 'curious' },
-        { text: 'Anything unusual lately?', nextNodeId: 'odd', tone: 'lore' },
-      ],
-    },
-    makaha: {
-      text: "That's the mākāhā, the sluice gate. Young fish swim in through the grate with the tide, eat well on the limu, and grow too big to swim back out. Smart, yeah? The ocean does the work.",
-      expr: 'grin',
-      gesture: 'point',
-      choices: [
-        { text: 'What else comes in with the tide?', nextNodeId: 'odd', tone: 'lore' },
-        { text: 'Clever. Tell me about you.', nextNodeId: 'self', tone: 'playful' },
-      ],
-    },
-    odd: {
-      text: "Mostly just ocean. But lately the tide brings things from no ocean I know. A brass cog, still warm. A snowflake that won't melt in my hand. A little plastic box with tape inside.",
-      expr: 'thinking',
-      gesture: 'ponder',
-      choices: [
-        { text: 'Where do you think they come from?', nextNodeId: 'clue', tone: 'lore' },
-        { text: "Let's talk about something else.", nextNodeId: 'greet', tone: 'curious' },
-      ],
-    },
-    clue: {
-      text: "Watch the water right at the grate when the tide turns. See how it pulls in from more directions than the ocean has? I don't have a word for it yet. So I do what kūpuna did. I watch, and I count what arrives.",
-      expr: 'calm',
-      gesture: 'point',
-      grantsClue: true,
-      choices: [
-        {
-          text: 'Stones are falling into a fog chasm and never landing.',
-          nextNodeId: 'echo',
-          tone: 'lore',
-          requiresClue: 'clue_falling_stones',
-        },
-        { text: "I'll watch the gate with you a while.", nextNodeId: 'bye', tone: 'farewell' },
-        { text: 'Back to the start.', nextNodeId: 'greet', tone: 'curious' },
-      ],
-    },
-    echo: {
-      text: 'Ae, I found one last week. Dark, cut in funny facets, glowing teal at the edges. I set it in the wall where a stone was missing. It fits better than it should, like it was cut for that spot.',
-      expr: 'surprise',
-      gesture: 'explain',
-      choices: [
-        { text: 'Maybe it was.', nextNodeId: 'bye', tone: 'lore' },
-        { text: 'Show me the gate again.', nextNodeId: 'clue', tone: 'curious' },
-      ],
-    },
-    bye: {
-      text: 'A hui hou, until we meet again. If the tide brings you back this way, come help reset a stone. Many hands make light work.',
-      expr: 'fond',
-      gesture: 'wave',
-      choices: [
-        { text: 'A hui hou, Uncle.', nextNodeId: null, tone: 'farewell' },
-        { text: 'Wait, one more thing.', nextNodeId: 'greet', tone: 'curious' },
-      ],
-    },
-  }),
-};
-
-// ─── 5 · Coral Reef Walk ────────────────────────────────────────────────────
-
-const NORI: NpcSpec = {
-  id: 'nori',
-  worldId: 'eric-palace-lagoon',
-  name: 'Nori',
-  title: 'Current-Reader of the Reef',
-  species: 'Tidefolk (sea-person)',
-  role: 'Reads and knots the reef currents into string maps, and keeps an ear to the coral.',
-  accentColor: '#22b8cf',
-  heightMeters: 1.58,
-  bubbleStyle: {
-    preset: 'thought',
-    bgColor: '#e0f7fb',
-    accentColor: '#22b8cf',
-    textColor: '#0b3a45',
-    tail: 'dots',
-    font: 'sans',
-    effect: 'shimmer',
-    badge: '🫧',
-  },
-  ambientBarks: [
-    "Shh. The current's telling a long story today.",
-    'Mind the turtle. She has right of way, always.',
-    'Put your hand on the coral. Gently. Can you hear it?',
-  ],
-  clueId: 'clue_coral_song',
-  clueTitle: 'Grooves in the Coral',
-  clueSummary:
-    "Nori says the brain coral's grooves play one low, patient note, carried in by a current that rises from beneath the sand.",
-  entryNodeId: 'greet',
-  nodes: nodes({
-    greet: {
-      text: "Oh, a dry-lander, walking the sea floor like it's a street! I'm Nori. I read the currents and draw maps nobody else can use. Mind your bubbles, they tickle the jellies.",
-      expr: 'smile',
-      gesture: 'wave',
-      choices: [
-        { text: 'Maps of the currents?', nextNodeId: 'self', tone: 'curious' },
-        { text: 'This reef is beautiful.', nextNodeId: 'place', tone: 'curious' },
-        { text: 'Sorry to bother you.', nextNodeId: 'bye', tone: 'farewell' },
-      ],
-    },
-    self: {
-      text: "Tidefolk don't swim so much as get carried well. I tie a knot in this string for each current: warm, cold, lazy, liar. A good map is mostly knots and patience.",
-      expr: 'content',
-      gesture: 'explain',
-      choices: [
-        { text: "What's a liar current?", nextNodeId: 'odd', tone: 'lore' },
-        { text: 'Tell me about the reef.', nextNodeId: 'place', tone: 'curious' },
-      ],
-    },
-    place: {
-      text: "The canyon's a cathedral if you look up. The manta comes through when the light changes, the turtle naps by the third arch, and the coral grows a fingernail a year, building a city.",
-      expr: 'fond',
-      gesture: 'point',
-      choices: [
-        { text: 'Who is the turtle?', nextNodeId: 'turtle', tone: 'playful' },
-        { text: 'Does the coral do anything else?', nextNodeId: 'odd', tone: 'lore' },
-      ],
-    },
-    turtle: {
-      text: "Old Slowpaddle. Older than my grandmother's maps. She goes up, breathes, and comes back down looking like she's seen something funny up there. She never says what.",
-      expr: 'grin',
-      gesture: 'ponder',
-      choices: [
-        { text: 'Back to the coral.', nextNodeId: 'odd', tone: 'lore' },
-        { text: "Let's start over.", nextNodeId: 'greet', tone: 'curious' },
-      ],
-    },
-    odd: {
-      text: "A liar current flows one way and arrives from another. There's one here that comes up through the canyon floor, from below the sand, where there isn't any below. And it hums.",
-      expr: 'thinking',
-      gesture: 'ponder',
-      choices: [
-        { text: 'What does it hum?', nextNodeId: 'clue', tone: 'lore' },
-        { text: "Currents can't lie.", nextNodeId: 'self', tone: 'playful' },
-      ],
-    },
-    clue: {
-      text: "Put your ear to the brain coral. The grooves are like a record, see? The current plays them. Always one note, low and patient, eighty-eight times a minute. It isn't a reef song.",
-      expr: 'awe',
-      gesture: 'point',
-      grantsClue: true,
-      choices: [
-        {
-          text: 'A tea-stall keeper says the rain falls in that same note.',
-          nextNodeId: 'echo',
-          tone: 'lore',
-          requiresClue: 'clue_resonance_gsharp',
-        },
-        { text: "I hear it. I'll remember it.", nextNodeId: 'bye', tone: 'farewell' },
-        { text: 'Back to the start.', nextNodeId: 'greet', tone: 'curious' },
-      ],
-    },
-    echo: {
-      text: "Rain? Above the water? Then the note isn't in the coral. The coral just catches it, the way a shell catches the sea. Something big is humming, and everything with grooves is listening.",
-      expr: 'surprise',
-      gesture: 'excited',
-      choices: [
-        { text: 'Play me the coral again.', nextNodeId: 'clue', tone: 'lore' },
-        { text: "Then I'll listen everywhere.", nextNodeId: 'bye', tone: 'farewell' },
-      ],
-    },
-    bye: {
-      text: "Swim easy. Well, walk easy. If you hear one note under every other sound, don't panic. That's just the world tuning itself.",
-      expr: 'fond',
-      gesture: 'wave',
-      choices: [
-        { text: 'Thank you, Nori.', nextNodeId: null, tone: 'farewell' },
-        { text: 'One more question.', nextNodeId: 'greet', tone: 'curious' },
-      ],
-    },
-  }),
-};
-
 // ─── 6 · Apartment ─────────────────────────────────────────────────────────
 
 const JUNO: NpcSpec = {
   id: 'juno',
-  worldId: 'eric-sun-observatory',
+  worldId: 'eric-ember-havens',
   name: 'Juno Park',
   title: 'Night-Shift Translator',
   species: 'Human (urban dreamer), with Mandu the shiba',
@@ -675,23 +330,8 @@ const CAIRN: NpcSpec = {
       gesture: 'point',
       grantsClue: true,
       choices: [
-        {
-          text: 'A fishpond keeper found a teal-lit stone in his sea gate.',
-          nextNodeId: 'echo',
-          tone: 'lore',
-          requiresClue: 'clue_makaha_tide',
-        },
         { text: "I'll keep away from the edge.", nextNodeId: 'bye', tone: 'farewell' },
         { text: 'Back to the start.', nextNodeId: 'greet', tone: 'curious' },
-      ],
-    },
-    echo: {
-      text: 'In a wall. By the sea. And it fit. Then my fingers were not lost. They were sent. Tell the keeper the stone is his now. A good wall is a better home than a fall.',
-      expr: 'content',
-      gesture: 'bow',
-      choices: [
-        { text: "I'll tell him.", nextNodeId: 'bye', tone: 'farewell' },
-        { text: 'Tell me about the fold again.', nextNodeId: 'clue', tone: 'lore' },
       ],
     },
     bye: {
@@ -821,7 +461,7 @@ const VESPER: NpcSpec = {
   }),
 };
 
-// ─── 9 · Palace Lagoon ──────────────────────────────────────────────────────
+// ─── 9 · Palace Lagoon (now only a dancer on the Starlight Pavilion's stage) ───
 
 const SORAYA: NpcSpec = {
   id: 'soraya',
@@ -940,7 +580,7 @@ const SORAYA: NpcSpec = {
 
 const DEX: NpcSpec = {
   id: 'dex',
-  worldId: 'eric-sun-observatory',
+  worldId: 'eric-ember-havens',
   name: 'Dex Arclight',
   title: 'Light-Show Rigger',
   species: 'Human (augmented, with a beam-sight visor)',
@@ -1135,23 +775,8 @@ const ERMELIN: NpcSpec = {
       gesture: 'point',
       grantsClue: true,
       choices: [
-        {
-          text: "A meadow keeper's sunflowers turn toward a second sun.",
-          nextNodeId: 'echo',
-          tone: 'lore',
-          requiresClue: 'clue_second_sun',
-        },
         { text: "I'll keep my hood up.", nextNodeId: 'bye', tone: 'farewell' },
         { text: 'Back to the start.', nextNodeId: 'greet', tone: 'curious' },
-      ],
-    },
-    echo: {
-      text: "A second sun?! Then that's why the snow rises. It's melting toward a warmth it can't reach! Poor flakes. I'll hang a lantern on the side of the fence that faces nowhere, so they feel welcome.",
-      expr: 'surprise',
-      gesture: 'excited',
-      choices: [
-        { text: "That's very kind.", nextNodeId: 'bye', tone: 'playful' },
-        { text: 'Tell me about the rising snow again.', nextNodeId: 'clue', tone: 'lore' },
       ],
     },
     bye: {
@@ -1595,23 +1220,8 @@ const LULU: NpcSpec = {
       gesture: 'explain',
       grantsClue: true,
       choices: [
-        {
-          text: 'A reef reader hears that note in the grooves of the coral.',
-          nextNodeId: 'echo',
-          tone: 'lore',
-          requiresClue: 'clue_coral_song',
-        },
         { text: "I'll keep my ears open.", nextNodeId: 'bye', tone: 'farewell' },
         { text: 'Back to the start.', nextNodeId: 'greet', tone: 'curious' },
-      ],
-    },
-    echo: {
-      text: "Grooves in the coral, like a record? Ha! Then the reef's a turntable and my tape's a dub of a dub. The question ain't who's broadcasting, love. It's who's tuning in.",
-      expr: 'mischief',
-      gesture: 'point',
-      choices: [
-        { text: 'Maybe we are.', nextNodeId: 'bye', tone: 'lore' },
-        { text: 'Play me Side B again.', nextNodeId: 'clue', tone: 'curious' },
       ],
     },
     bye: {
@@ -1629,17 +1239,14 @@ const LULU: NpcSpec = {
 // ─── Exports ────────────────────────────────────────────────────────────────
 
 /**
- * The fourteen Keepers, spread across Eric's four rooms in `registry.json` loop order:
- *   - Palace Lagoon (4): Soraya, Solenne, Keola, Nori
+ * The ten Keepers, spread across Eric's rooms in `registry.json` loop order:
  *   - Bioluminescent Redwood Grove (4): Myrrow, Fen, Cairn, Vesper
- *   - Sun Observatory (4): Halcyon, Ermelin, Juno, Dex
+ *   - Sun Observatory (2): Halcyon, Ermelin
+ *   - Ember Havens (2): Juno, Dex
  *   - Starlight Dance Pavilion (2): Dre, Lulu (alongside Soraya, Dex & Ermelin live on stage)
+ * Palace Lagoon hosts none (Soraya, Solenne, Keola and Nori left it, so the room loads lighter).
  */
 export const NPC_LIST: readonly NpcSpec[] = [
-  SORAYA,
-  SOLENNE,
-  KEOLA,
-  NORI,
   MYRROW,
   FEN,
   CAIRN,
@@ -1651,6 +1258,9 @@ export const NPC_LIST: readonly NpcSpec[] = [
   DRE,
   LULU,
 ];
+
+/** Not a Keeper any more, but still dancing on the Starlight Pavilion's stage (its dancers read her spec). */
+const TROUPE_ONLY: readonly NpcSpec[] = [SORAYA];
 
 /** The three archived Visages comparison rooms (retained as a constant for reference; no Keepers mount here). */
 export const ARCHIVED_VISAGES_WORLD_IDS = ['jp-visages', 'jp-visages-claude', 'jp-visages-codex'] as const;
@@ -1678,7 +1288,7 @@ export const NPC_SPECS: Readonly<Record<string, NpcSpec>> = Object.freeze(
 
 /** NPC by its slug (`soraya`, `solenne`, ...). */
 export const NPC_BY_ID: Readonly<Record<string, NpcSpec>> = Object.freeze(
-  Object.fromEntries(NPC_LIST.map((npc) => [npc.id, npc])),
+  Object.fromEntries([...NPC_LIST, ...TROUPE_ONLY].map((npc) => [npc.id, npc])),
 );
 
 /** Returns all Keepers mounted in `worldId` (empty array for rooms with no Keepers). */

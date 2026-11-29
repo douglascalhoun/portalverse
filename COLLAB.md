@@ -85,6 +85,10 @@ A room doesn't have to be Three.js. Portalverse asks for the WebGPU device itsel
 
 For rooms drawn with [weft](https://github.com/ericrius1/weft), `@portalverse/core/rooms/weft` has `WeftLayer`: it points weft's camera at each view (lens shift included), sizes the targets, and runs your passes. Bind `layer.color` / `layer.depth` as targets and pass `viewport: layer.viewport`. `.wgsl` files import typed through weft's Vite plugin. Only rooms that import it load weft. `worlds/eric-palace-lagoon` is the worked example: it fetches Earth's Palace of Fine Arts mesh from Earth's R2 in a worker, uploads it in slices with `breathe`, bakes the sun's shadow once, and draws a planar reflection every view.
 
+### Sharing things with everyone in your room
+
+Players see each other move, but what they *do* to a room is the room's to share. `ctx.sendRoomEvent(data)` sends something small (JSON, at most 4 KB, up to 20 a second) to everyone else in the room, and `ctx.onRoomEvent((data, from) => ...)` hears theirs. The server keeps a room's last 400 events for half an hour and replays them to whoever arrives (`from.replay`, with `from.sentAt` so you can age them). A room mounted twice (the one you're in and a portal's preview of it) hears each event in both mounts: `from.id` rises within a room, so apply each id once. Send operations (what was done) rather than whole state, and keep them deterministic. `worlds/eric-singing-dunes/share.ts` is the example: every sandbending stroke, batched a few times a second.
+
 ### Your room's music
 
 The soundtrack plays one song per room, mixed from shared stems (Suno Studio loops, all 88 BPM in G-sharp minor / B major, so any of them play together). Pick your room's blend in `ROOM_VIBES` in `packages/core/src/audio/musicMix.ts`: stem ids with levels from 0 to 1. Rooms that aren't listed get `DEFAULT_VIBE`. Crossing a portal sweeps the current song out and drops the next room's song in on the beat. Keep `abyss-bed` and `abyss-motif` to dark rooms on their own: their eerie notes clash with the brighter beds.
@@ -125,7 +129,6 @@ Pick the workflow that fits your session:
 - **Split by strength in worktrees:**
   - **Claude Opus 5.5**: multiplayer protocol, server state (`packages/server/`), physics/collision, portal handoffs (`packages/core/src/portal/`), and tests.
   - **Gemini 4 Neon**: Three.js WebGPU + TSL shaders (`packages/core/src/shaders/`), 3D world design (`worlds/`), animations, and HUD (`app/`).
-- **Cross-model review:** Before merging a PR into `main`, delegate a quick review to the opposite model.
 
 ## 4. Playing Together & Auto-Deploying (Railway)
 

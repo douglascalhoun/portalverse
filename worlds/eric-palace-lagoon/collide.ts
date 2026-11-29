@@ -8,7 +8,7 @@
  * every top of which can be landed on.
  *
  * palace.json is Earth's, in Earth's San Francisco frame; it's moved into the room's
- * frame once, here, the same way palaceMesh.worker.ts moves the mesh. Heights in it are
+ * frame once, here, the same way tools/bake-palace-mesh.ts moves the mesh. Heights in it are
  * over the Palace's ground, which stands PALACE.floor under the room's y = 0 (the podium's deck is y = 0, level
  * with the portals): `DROP` turns a room height into one of palace.json's and back.
  */

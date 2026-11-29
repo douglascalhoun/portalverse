@@ -3,10 +3,10 @@ import { PortalPresetBook, portalPresetDefaults } from './portalPresets';
 import type { SpiralSettings } from '../engine/portalShapeVariants/spiral/settings';
 import type { PortalExperimentSettings } from '../engine/portalShapeVariants/experimentSettings';
 import { MAX_GALAXY_SPEED } from './warpMotion';
-import { floorEffects, normalizeWarpSettings, warpDefaults, type WarpSettings } from './warpTuning';
+import { floorEffects, normalizeWarpSettings, warpDefaults, warpProductionSettings, type WarpSettings } from './warpTuning';
 
 const key = 'portalverse.warp.controls.v2';
-let settings = { ...warpDefaults };
+let settings = { ...warpProductionSettings };
 try {
   const saved = JSON.parse(localStorage.getItem(key) ?? 'null');
   if (saved && typeof saved === 'object') settings = normalizeWarpSettings(saved);

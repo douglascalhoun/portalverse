@@ -1,13 +1,14 @@
 import * as THREE from 'three/webgpu';
 import { uniform } from 'three/tsl';
-import { advanceGalaxyMotion, DEFAULT_GALAXY_SPEED } from './warpMotion';
+import { advanceGalaxyMotion } from './warpMotion';
 import type { WorldContext } from '../types';
 import { createArchwayPortal } from '../engine/PortalMesh';
 import { createWarpSky, galaxyBasis, NGC4536_PALETTE, type GalaxyView } from './warpSky';
 import { createWarpFloor } from './warpFloor';
-import { warpDefaults } from './warpTuning';
+import { warpDefaults, warpProductionSettings } from './warpTuning';
 import { setOrganicPortalSettings } from '../engine/organicPortalTuning';
 import { TRANSIT_FORCE_DEPTH } from '../engine/portalCrossing';
+import { quietGlowVariant } from './warpVariants/claude';
 import { PORTAL_RADIUS } from '../portal/roomLayout';
 
 export const WARP_GATE_RADIUS = 12;
@@ -71,18 +72,21 @@ export async function mountWarpRoom(ctx: WorldContext, accent: string, number: n
   const view = WARP_GALAXY_VIEWS[number] ?? WARP_GALAXY_VIEWS[1];
   ctx.scene.background = null;
   ctx.scene.fog = null;
-  const motion = { seconds: 0, speed: DEFAULT_GALAXY_SPEED };
+  const motion = { seconds: 0, speed: warpProductionSettings.galaxySpeed };
   const galaxyClock = uniform(0);
-  ctx.scene.backgroundNode = createWarpSky(view, galaxyClock);
   ctx.onUpdate(dt => { galaxyClock.value = advanceGalaxyMotion(motion, dt); });
-  await ctx.breathe();
-
-  const floor = createWarpFloor(WARP_FLOOR_RADIUS, WARP_WALK_RADIUS, WARP_GATE_RADIUS, accent);
-  root.add(floor.mesh);
-  ctx.onUpdate(dt => floor.update(ctx.player?.position, dt));
-  await ctx.breathe();
 
   if (import.meta.env.DEV && typeof window !== 'undefined') {
+    // Keep the original design available only in the development comparison picker.
+    ctx.scene.backgroundNode = createWarpSky(view, galaxyClock);
+    const floor = createWarpFloor(WARP_FLOOR_RADIUS, WARP_WALK_RADIUS, WARP_GATE_RADIUS, accent);
+    root.add(floor.mesh);
+    ctx.onUpdate(dt => floor.update(ctx.player?.position, dt));
+    ctx.onDispose(() => {
+      floor.mesh.geometry.dispose();
+      (floor.mesh.material as THREE.Material).dispose();
+    });
+    await ctx.breathe();
     const [{ observeWarpSettings, setWarpComparisonStatus }, { loadWarpVariants }, { WarpComparison }] = await Promise.all([
       import('./warpControls'), import('./warpVariants/catalog'), import('./warpVariants/comparison'),
     ]);
@@ -101,6 +105,16 @@ export async function mountWarpRoom(ctx: WorldContext, accent: string, number: n
     // Tuning stays saved, but the controls and K shortcut are disabled for now.
     const { mountReflectionControls } = await import('./reflectionControls');
     ctx.onActivate(mountReflectionControls);
+  } else {
+    // Await the approved design during mount so production/previews never fall back
+    // to the prototype. No comparison catalog, browser storage or panels are needed.
+    const design = await quietGlowVariant.create({ accent, view, radius: WARP_WALK_RADIUS,
+      gateRadius: WARP_GATE_RADIUS, clock: galaxyClock, breathe: () => ctx.breathe() });
+    design.setSettings(warpProductionSettings);
+    root.add(design.root);
+    ctx.scene.backgroundNode = design.backgroundNode;
+    ctx.onUpdate(dt => design.update(ctx.player?.position, dt));
+    ctx.onDispose(() => { design.dispose(); design.root.removeFromParent(); });
   }
 
   // Broad blue-white arm light, angled toward the visible galaxy rather than
@@ -117,8 +131,6 @@ export async function mountWarpRoom(ctx: WorldContext, accent: string, number: n
   root.add(galaxyLight);
 
   ctx.onDispose(() => {
-    floor.mesh.geometry.dispose();
-    (floor.mesh.material as THREE.Material).dispose();
     root.removeFromParent();
     ctx.scene.backgroundNode = null;
   });

@@ -18,14 +18,19 @@ import { followPlayer, type FloorGlowState } from '../rooms/warpFloor';
 
 const catalog = catalogForTour(registry as unknown as RegistryFile, '').worlds;
 const hubIds = ['jp-warp-jade', 'jp-warp-amber', 'jp-warp-violet'];
-const polished = ['jp-reef', 'jp-jungle-path', 'jp-apartment', 'jp-relay', 'jp-abyss',
+const originalPolished = ['jp-reef', 'jp-jungle-path', 'jp-apartment', 'jp-relay', 'jp-abyss',
   'jp-visage', 'eric-palace-lagoon', 'laser-lab', 'alpine-sled', 'eric-biolum-grove',
   'eric-sun-observatory', 'honey-hood', 'doug-cassette-station', 'frostfire-hollow', 'eric-starlight-pavilion'];
+const polished = catalog.filter(room => !hubIds.includes(room.id)).map(room => room.id);
+const circuitVisits = polished.length + hubIds.length * 2;
 
 describe('warp junction network', () => {
-  it('preserves the fifteen polished rooms in order and inserts a junction after each five', () => {
-    expect(catalog.filter(room => !hubIds.includes(room.id)).map(room => room.id)).toEqual(polished);
-    hubIds.forEach((id, index) => expect(catalog[(index + 1) * 6 - 1].id).toBe(id));
+  it('preserves the original room order and junctions while admitting new main-branch rooms', () => {
+    expect(polished.filter(id => originalPolished.includes(id))).toEqual(originalPolished);
+    expect(polished).toEqual(expect.arrayContaining(['eric-ember-havens', 'eric-resonance-hall', 'eric-singing-dunes']));
+    for (const [hub, previous] of [['jp-warp-jade', 'jp-abyss'], ['jp-warp-amber', 'eric-biolum-grove'], ['jp-warp-violet', 'eric-starlight-pavilion']]) {
+      expect(routeGates(hub, catalog)[0].targetWorldId).toBe(previous);
+    }
     const archived = new Set(registry.worlds.filter(room => room.inRotation === false || room.comparisonOnly).map(room => room.id));
     for (const room of catalog) {
       for (const portal of [...routeGates(room.id, catalog), ...(room.portals ?? [])]) {
@@ -46,7 +51,7 @@ describe('warp junction network', () => {
     }
   });
 
-  it('going straight from every door tours all fifteen rooms and returns through its opposite', () => {
+  it('going straight from every door tours every active room and returns through its opposite', () => {
     for (const start of catalog) {
       for (const departure of roomDoors(start.id, catalog)) {
         let world = start.id;
@@ -54,7 +59,7 @@ describe('warp junction network', () => {
         const states = new Set<string>();
         const visits: string[] = [];
         let last = departure;
-        for (let step = 0; step < 50; step++) {
+        for (let step = 0; step <= circuitVisits; step++) {
           const state = `${world}:${door}`;
           if (states.has(state)) break;
           states.add(state);
@@ -66,18 +71,18 @@ describe('warp junction network', () => {
         expect(world).toBe(start.id);
         expect(door).toBe(departure.id);
         expect(last.targetSpawnId).toBe(oppositeDoor(departure.id));
-        expect(visits).toHaveLength(21);
+        expect(visits).toHaveLength(circuitVisits);
         expect(visits.filter(id => polished.includes(id)).sort()).toEqual([...polished].sort());
         for (const id of hubIds) expect(visits.filter(visited => visited === id)).toHaveLength(2);
       }
     }
   });
 
-  it('retains the original polished-room order on the full forward circuit', () => {
+  it('retains catalog order for every polished room on the full forward circuit', () => {
     const visits: string[] = [];
     let id = 'jp-reef';
     let door = 'exit';
-    for (let i = 0; i < 21; i++) {
+    for (let i = 0; i < circuitVisits; i++) {
       if (polished.includes(id)) visits.push(id);
       const link = roomDoors(id, catalog).find(p => p.id === door)!;
       id = link.targetWorldId;
@@ -277,7 +282,7 @@ it('mounts independent, level junctions with clear straight paths and complete c
   b.cleanups.forEach(fn => fn());
 });
 
-it('opens onto an infinite sky: no fog, no solid floor or enclosure, only a translucent glow field', async () => {
+it('mounts the approved Quiet Glow galaxy and transparent photograph floor without browser controls', async () => {
   for (const number of [1, 2, 3]) {
     const room = await mountJunction(null, number);
     expect(room.scene.fog).toBeNull();
@@ -285,12 +290,15 @@ it('opens onto an infinite sky: no fog, no solid floor or enclosure, only a tran
     expect(room.scene.backgroundNode).toBeTruthy();
     const meshes: THREE.Mesh[] = [];
     room.scene.traverse(object => { if (object instanceof THREE.Mesh) meshes.push(object); });
-    expect(meshes).toHaveLength(1);
-    const material = meshes[0].material as THREE.Material;
+    expect(room.scene.getObjectByName('Claude warp · quiet-glow')).toBeTruthy();
+    expect(room.scene.getObjectByName('Galaxy photograph reflection')).toBeTruthy();
+    const floor = meshes.find(mesh => mesh.userData.glow)!;
+    expect(floor).toBeTruthy();
+    const material = floor.material as THREE.Material;
     expect(material.transparent).toBe(true);
     expect(material.depthWrite).toBe(false);
-    expect(material.blending).toBe(THREE.NormalBlending);
-    const positions = meshes[0].geometry.getAttribute('position');
+    expect(material.blending).toBe(THREE.CustomBlending);
+    const positions = floor.geometry.getAttribute('position');
     for (let i = 0; i < positions.count; i++) {
       expect(Math.hypot(positions.getX(i), positions.getZ(i))).toBeLessThanOrEqual(WARP_WALK_RADIUS + 1e-6);
     }

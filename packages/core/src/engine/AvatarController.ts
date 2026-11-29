@@ -1064,7 +1064,7 @@ export class AvatarController {
       }
       this.position.x = boundedX;
       this.position.z = boundedZ;
-      this.position.y = THREE.MathUtils.clamp(this.position.y, this.lowestY, 75);
+      this.position.y = THREE.MathUtils.clamp(this.position.y, this.lowestY, this.bounds.maxY ?? 75);
     }
 
     // Compute rich per-frame motion telemetry for character rigging & shaders

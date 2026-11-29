@@ -34,14 +34,9 @@ describe('NPC runtime, journal memory, and Cast facial animation', () => {
         expect(NPC_PLACEMENTS_BY_ID[npc.id], `Missing placement for ${npc.id}`).toBeDefined();
         const placement = npc.placement ?? getNpcPlacement(npc.id, world.id);
         expect(placement.position).toHaveLength(3);
-        const [x, , z] = placement.position;
-        if (world.id === 'eric-palace-lagoon') {
-          // Custom entrance portal at (-13.05, 0, 61.05), exit dome portal at (0, 26.2, -14)
-          expect(Math.hypot(x - -13.05, z - 61.05), `${npc.id} too close to Palace entrance`).toBeGreaterThan(8);
-        } else {
-          // Standard entrance/exit portals at (0, 0, ±36.25)
-          expect(Math.abs(z), `${npc.id} too close to portal`).toBeLessThan(33.5);
-        }
+        const [, , z] = placement.position;
+        // Standard entrance/exit portals at (0, 0, ±36.25)
+        expect(Math.abs(z), `${npc.id} too close to portal`).toBeLessThan(33.5);
         checked++;
         return { id: npc.id, pos: placement.position };
       });
@@ -68,8 +63,12 @@ describe('NPC runtime, journal memory, and Cast facial animation', () => {
     manager.mountForRoom(makeMockRoom('doug-cassette-station'));
     expect(manager.getActors()).toHaveLength(0);
 
+    // Palace Lagoon hosts no Keepers
     manager.mountForRoom(makeMockRoom('eric-palace-lagoon'));
-    expect(manager.getActors().map((a) => a.spec.id)).toEqual(['soraya', 'solenne', 'keola', 'nori']);
+    expect(manager.getActors()).toHaveLength(0);
+
+    manager.mountForRoom(makeMockRoom('eric-biolum-grove'));
+    expect(manager.getActors().map((a) => a.spec.id)).toEqual(['myrrow', 'fen', 'cairn', 'vesper']);
 
     manager.mountForRoom(makeMockRoom('eric-starlight-pavilion'));
     expect(manager.getActors().map((a) => a.spec.id)).toEqual(['dre', 'lulu']);

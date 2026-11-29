@@ -75,7 +75,12 @@ export const ROOM_VIBES: Record<string, Vibe> = {
   'honey-hood': { 'lofi-bed': 0.9, 'soft-beat': 0.8, 'golden-bed': 0.3 },
   'doug-cassette-station': { 'lofi-bed': 0.95, 'shimmer-bells': 0.55, 'holo-bed': 0.3, 'soft-beat': 0.35 },
   'frostfire-hollow': { 'abyss-bed': 0.8, 'soft-beat': 0.5, 'shimmer-bells': 0.45 },
+  'eric-ember-havens': { 'golden-bed': 0.9, 'soft-beat': 0.95, 'shimmer-bells': 0.45, 'abyss-bed': 0.3 },
   'eric-starlight-pavilion': { 'holo-bed': 0.85, 'shimmer-bells': 0.9, 'golden-bed': 0.55, 'soft-beat': 0.95 },
+  // (the hall's own piano, pipes and fire are its music, detuned by the dial on purpose: the soundtrack rests here)
+  'eric-resonance-hall': {},
+  // (the wind is the dunes' music: only a warm bed under it, quiet, for when the music's on)
+  'eric-singing-dunes': { 'golden-bed': 0.4, 'shimmer-bells': 0.2 },
   '__cosmic-meta__': { 'shimmer-bells': 0.9, 'holo-bed': 0.55, 'golden-bed': 0.25 },
 };
 export const DEFAULT_VIBE: Vibe = { 'holo-bed': 0.6, 'shimmer-bells': 0.4, 'golden-bed': 0.3 };

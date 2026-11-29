@@ -4,7 +4,8 @@
 // per edge and served from the cache after that. Ranges come from the cached copy too. A .glb/.json/.bin with a
 // brotli'd twin (<key>.br) is passed through as-is to askers that take br.
 //   npx wrangler deploy  (in deploy/assets)
-const LASTING = /^\/objects\/[0-9a-f]{16,64}\/[A-Za-z0-9_.~-]+$/;
+// (a content-addressed set may keep its own folders under its address: objects/<sha256 of the set>/tex/512/a.webp)
+const LASTING = /^\/objects\/[0-9a-f]{16,64}(?:\/[A-Za-z0-9_~-][A-Za-z0-9_.~-]*){1,4}$/;
 const BR = /\.(glb|json|bin)$/;
 /** the edge cache's namespace (a new one leaves every cached copy behind) */
 const CACHE = 'c1';

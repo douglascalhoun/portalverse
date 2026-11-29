@@ -409,6 +409,22 @@
       }
     },
     {
+      "id": "eric-ember-havens",
+      "name": "Ember Havens",
+      "owner": "ericrius1",
+      "author": "Eric (ericrius1)",
+      "description": "Seven Havens' south plaza at dusk, drawn by Seven Havens' own weft code: the great star fountain, the riwaq's horseshoe arcades, the lantern canopy and the golden lotus temple up the grand stair, with a troupe of firebenders whirling fire poi, staffs, whips and a fire dragon round the fountain.",
+      "accentColor": "#ff7a2f",
+      "kind": "local",
+      "allowFlight": true,
+      "spawns": {
+        "default": {
+          "position": [0, 0, 35.75],
+          "yaw": 0
+        }
+      }
+    },
+    {
       "id": "honey-hood",
       "name": "Honey in da Hood Ya Heard",
       "owner": "simplesessions",
@@ -435,7 +451,7 @@
       "name": "Sector 9 Rain Corner",
       "owner": "douglascalhoun",
       "author": "Doug (douglascalhoun)",
-      "description": "A dense Blade Runner Neo-Tokyo street corner under a dead-channel static sky behind low rain clouds: day/night & dynamic rain cycle, White Dragon open-air noodle bar, scheduled cyber shops, future-punks & animal-hybrid humans on foot and neon scooters dissolving into polygon wireframes at the street edge, a rare sparking Electro-Punk Trolley stopping for passengers, live NPC dialogue, and five hidden easter eggs.",
+      "description": "A bustling Blade Runner Neo-Tokyo miniature city woven with poetic inspirations from The Little Prince: rain-slicked PBR streets, Cyber-Taxis & boardable Electro-Punk Trolley, 12 walk-in shops, 2F sky-bridges, 7-biome Static Spire, Asteroid B-612 & Aviator's Biplane in the star-lit static sky, Glass Bell-Jar Rose Shrines, Golden Fox Renard-B612, Lamplighter K-612, and 11 hidden secrets.",
       "accentColor": "#22d3ee",
       "kind": "local",
       "allowFlight": true,
@@ -533,6 +549,38 @@
           "visualStyle": "organic"
         }
       ]
+    },
+    {
+      "id": "eric-resonance-hall",
+      "name": "Resonance Hall",
+      "owner": "ericrius1",
+      "author": "Eric (ericrius1)",
+      "description": "A vaulted hall about sound in air: by a roaring hearth a pianist plays a nocturne and every note leaves the piano as a wavefront you can watch bounce off the walls. Turn the thermostat from -20 to 50 °C and hear and see the air change the sound: its speed, the treble it swallows, the reverb, glass organ pipes going sharp as the strings go flat, wavefronts bent by the warm vault.",
+      "accentColor": "#ff9a52",
+      "kind": "local",
+      "allowFlight": true,
+      "spawns": {
+        "default": {
+          "position": [0, 0, 35.75],
+          "yaw": 0
+        }
+      }
+    },
+    {
+      "id": "eric-singing-dunes",
+      "name": "The Singing Dunes",
+      "owner": "ericrius1",
+      "author": "Eric (ericrius1)",
+      "description": "An erg of golden dunes to the horizon under a low sun: sharp brinks and slip faces, mega-dunes and far sandstone buttes, sand that glints and blows when the wind gusts. Leave footprints, then bend the sand: raise pillars, walls and stairs, heap dunes, dig craters, send a wave rolling out. The wind sings, and so do the dunes when they slide.",
+      "accentColor": "#f0b46a",
+      "kind": "local",
+      "allowFlight": true,
+      "spawns": {
+        "default": {
+          "position": [0, 0, 35.75],
+          "yaw": 0
+        }
+      }
     }
   ]
 }

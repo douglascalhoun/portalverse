@@ -1,4 +1,5 @@
 /// <reference types="vite/client" />
+import { roomEvents } from '@portalverse/core/net/roomEvents';
 import { livePortalSlots } from '@portalverse/core/portal/roomLayout';
 import { sessionCatalog } from '@portalverse/core/portal/sessionCatalog';
 import { tourShareBase } from '@portalverse/core/portal/roomTour';
@@ -179,6 +180,22 @@ async function boot(): Promise<void> {
 
   const btnShareLink = document.getElementById('btn-share-link')!;
   const hudEl = document.getElementById('hud')!;
+
+  // Overlays pinned under the HUD (chat dock, tutorial card, voice popover, touch toasts) sit
+  // below its real bottom edge. On phones the top bar wraps to two rows, so a fixed offset
+  // put the chat dock on top of the action buttons.
+  const hudTopEl = hudEl.querySelector<HTMLElement>('.hud-top');
+  if (hudTopEl) {
+    const syncHudTopBottom = () => {
+      const rect = hudTopEl.getBoundingClientRect();
+      if (rect.height > 0) {
+        document.documentElement.style.setProperty('--hud-top-bottom', `${Math.ceil(rect.bottom)}px`);
+      }
+    };
+    new ResizeObserver(syncHudTopBottom).observe(hudTopEl);
+    window.addEventListener('resize', syncHudTopBottom);
+    syncHudTopBottom();
+  }
   const metaViewOverlay = document.getElementById('meta-view-overlay')!;
   const btnCosmos = document.getElementById('btn-cosmos')!;
   const btnWorldsOpenCosmos = document.getElementById('btn-worlds-open-cosmos')!;
@@ -544,8 +561,12 @@ async function boot(): Promise<void> {
     onChatFallback: (msg) => {
       rtcMesh.handleWsChatFallback(msg);
     },
+    onRoomEvent: (worldId, data, from) => roomEvents.deliver(worldId, data, from),
     onError: (msg) => showToast(msg),
   });
+
+  // (rooms' shared events: to the server through this connection)
+  roomEvents.setSender((worldId, data) => net.sendRoomEvent(worldId, data));
 
   const rtcMesh = new WebRtcMesh({
     localPlayerId: identity.id,

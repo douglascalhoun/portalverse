@@ -29,6 +29,12 @@ export const warpDefaults: WarpSettings = {
   design: 'original', galaxySpeed: DEFAULT_GALAXY_SPEED, floorEffect: 0, opacityDefault: 0.12, opacityActive: 0.65,
   flickerMin: .05, flickerMax: 1.5, flickerSpeed: 1, flickerScale: 1,
 };
+/** Approved public look; independent of development-only saved comparison settings. */
+export const warpProductionSettings: WarpSettings = {
+  ...warpDefaults, design: 'claude-quiet-glow', galaxySpeed: 16,
+  opacityDefault: .01, opacityActive: .03,
+  flickerMin: .29, flickerMax: 1.17, flickerSpeed: .7, flickerScale: 4.9,
+};
 export function normalizeWarpSettings(input: Partial<WarpSettings>): WarpSettings {
   const bounded = (value: unknown, fallback: number, maximum: number) =>
     typeof value === 'number' && Number.isFinite(value) ? Math.max(0, Math.min(maximum, value)) : fallback;

@@ -43,7 +43,16 @@ export interface RoomManagerOptions {
 interface Session {
   connectionId: string;
   avatar: AvatarState;
+  /** room events allowed this second (a small budget, refilled each second) */
+  eventBudget?: { at: number; left: number };
 }
+
+/** a room's kept events: the last ROOM_EVENT_LOG of them, none older than ROOM_EVENT_TTL_MS */
+interface KeptRoomEvent { id: number; senderId: string; data: unknown; sentAt: number }
+export const ROOM_EVENT_LOG = 400;
+export const ROOM_EVENT_TTL_MS = 30 * 60 * 1000;
+/** room events a player may send a second */
+export const ROOM_EVENTS_PER_SECOND = 20;
 
 export const DEFAULT_MAX_PORTALS_PER_WORLD = SIDE_PORTALS;
 export const DEFAULT_POSITION_LIMIT = 5000;
@@ -180,6 +189,8 @@ export class RoomManager {
         return this.handleRtcSignal(session, msg.toPlayerId, msg.signal);
       case 'chat_message':
         return this.handleChatMessage(session, msg.id, msg.text, msg.bubbleStyle, msg.toPlayerIds);
+      case 'room_event':
+        return this.handleRoomEvent(session, msg.worldId, msg.data);
       default:
         return [this.error(connectionId, 'bad_message', 'Unsupported message type')];
     }
@@ -229,6 +240,7 @@ export class RoomManager {
     this.playerToConnection.set(playerId, connectionId);
 
     out.push(this.welcome(connectionId));
+    out.push(...this.replayRoomEvents(connectionId, worldId));
     out.push(...this.toWorld(worldId, { type: 'player_joined', player: cloneAvatar(avatar) }, connectionId));
     out.push(this.rosterUpdate(`${avatar.name} joined the metaverse in ${this.getWorldName(worldId)}`));
     return out.filter((o) => o.to.length > 0);
@@ -260,6 +272,37 @@ export class RoomManager {
     return this.toWorld(a.worldId, stateMsg, session.connectionId).filter((o) => o.to.length > 0);
   }
 
+  private readonly roomEventLogs = new Map<string, KeptRoomEvent[]>();
+  private roomEventSeq = 0;
+
+  /** a room event: to the others in the sender's room, and kept there for whoever comes later */
+  private handleRoomEvent(session: Session, worldId: string, data: unknown): Outbound[] {
+    const a = session.avatar;
+    // (only into the room you're in)
+    if (worldId !== a.worldId) return [];
+    const now = this.now();
+    const budget = session.eventBudget && now - session.eventBudget.at < 1000 ? session.eventBudget : (session.eventBudget = { at: now, left: ROOM_EVENTS_PER_SECOND });
+    if (budget.left <= 0) return [];
+    budget.left--;
+    const kept: KeptRoomEvent = { id: ++this.roomEventSeq, senderId: a.id, data, sentAt: now };
+    let log = this.roomEventLogs.get(worldId);
+    if (!log) this.roomEventLogs.set(worldId, (log = []));
+    log.push(kept);
+    while (log.length > ROOM_EVENT_LOG || (log.length && now - log[0].sentAt > ROOM_EVENT_TTL_MS)) log.shift();
+    return this.toWorld(worldId, { type: 'room_event', worldId, senderId: a.id, id: kept.id, data, sentAt: now }, session.connectionId).filter((o) => o.to.length > 0);
+  }
+
+  /** a room's kept events, to someone arriving in it */
+  private replayRoomEvents(connectionId: string, worldId: string): Outbound[] {
+    const log = this.roomEventLogs.get(worldId);
+    if (!log?.length) return [];
+    const now = this.now();
+    const me = this.sessions.get(connectionId)?.avatar.id;
+    return log
+      .filter((e) => now - e.sentAt <= ROOM_EVENT_TTL_MS && e.senderId !== me)
+      .map((e) => ({ to: [connectionId], message: { type: 'room_event' as const, worldId, senderId: e.senderId, id: e.id, data: e.data, sentAt: e.sentAt, replay: true } }));
+  }
+
   private handleSwitchWorld(
     session: Session,
     worldId: string,
@@ -283,6 +326,7 @@ export class RoomManager {
     return [
       ...this.toWorld(fromWorldId, { type: 'player_left', playerId: a.id, worldId: fromWorldId }, session.connectionId),
       this.welcome(session.connectionId),
+      ...this.replayRoomEvents(session.connectionId, worldId),
       ...this.toWorld(worldId, { type: 'player_joined', player: cloneAvatar(a) }, session.connectionId),
       this.rosterUpdate(`${a.name} entered ${this.getWorldName(worldId)}`),
     ].filter((o) => o.to.length > 0);

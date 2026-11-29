@@ -46,14 +46,16 @@ async function createClaudeVariant(options: WarpVariantOptions, style: FloorStyl
   };
 }
 
+export const quietGlowVariant: WarpVariantDefinition = {
+  id: 'claude-quiet-glow',
+  label: 'Prism · Quiet glow',
+  description: 'Prism slab with subdued round reflections and softly flickering hex outlines. Selecting this loads the saved 1% / 3% opacity, 16× galaxy speed and gentle, broad flicker preset. Adjust it below.',
+  preset: { opacityDefault: .01, opacityActive: .03, galaxySpeed: 16, flickerMin: .29, flickerMax: 1.17, flickerSpeed: .7, flickerScale: 4.9 },
+  create: options => createClaudeVariant(options, 'quiet-glow'),
+};
+
 export const variants: WarpVariantDefinition[] = [
-  {
-    id: 'claude-quiet-glow',
-    label: 'Prism · Quiet glow',
-    description: 'Prism slab with subdued round reflections and softly flickering hex outlines. Selecting this loads the saved 1% / 3% opacity, 16× galaxy speed and gentle, broad flicker preset. Adjust it below.',
-    preset: { opacityDefault: .01, opacityActive: .03, galaxySpeed: 16, flickerMin: .29, flickerMax: 1.17, flickerSpeed: .7, flickerScale: 4.9 },
-    create: options => createClaudeVariant(options, 'quiet-glow'),
-  },
+  quietGlowVariant,
   {
     id: 'claude-prism',
     label: 'Claude · Prism slab',

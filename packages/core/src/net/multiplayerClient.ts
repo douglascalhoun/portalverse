@@ -49,6 +49,8 @@ export interface MultiplayerClientOptions {
   onDynamicPortalsChange?: (portals: PortalDefinition[]) => void;
   onRtcSignal?: (fromPlayerId: string, worldId: string, signal: RtcSignalPayload) => void;
   onChatFallback?: (message: IncomingWsChatMessage) => void;
+  /** A room event from another player in your room (or the room's kept log on arrival: `replay`). */
+  onRoomEvent?: (worldId: string, data: unknown, from: { playerId: string; id: number; sentAt: number; replay: boolean }) => void;
   onError?: (message: string) => void;
   /** Override the socket implementation (tests / Node). Defaults to global WebSocket. */
   createSocket?: WebSocketFactory;
@@ -269,6 +271,12 @@ export class MultiplayerClient {
     if (!this.send(msg)) {
       this.emitRoster();
     }
+  }
+
+  /** share a room event with the others in `worldId` (your room) */
+  sendRoomEvent(worldId: string, data: unknown): boolean {
+    if (worldId !== this.worldId) return false;
+    return this.send({ type: 'room_event', worldId, data });
   }
 
   sendRtcSignal(toPlayerId: string, signal: RtcSignalPayload): boolean {
@@ -495,6 +503,11 @@ export class MultiplayerClient {
           bubbleStyle: msg.bubbleStyle,
           sentAt: msg.sentAt,
         });
+        break;
+      }
+      case 'room_event': {
+        if (msg.worldId !== this.worldId || msg.senderId === this.localPlayerId) break;
+        this.options.onRoomEvent?.(msg.worldId, msg.data, { playerId: msg.senderId, id: msg.id, sentAt: msg.sentAt, replay: !!msg.replay });
         break;
       }
       case 'error':

@@ -75,6 +75,8 @@ body {
 }
 
 .hud-top {
+  position: relative;
+  z-index: 35;
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -83,6 +85,17 @@ body {
 }
 
 .hud-top > * {
+  pointer-events: auto;
+}
+
+/* Keep empty gaps in the wrapped header pass-through so touch-look still works around buttons */
+.hud-top-left,
+.hud-actions {
+  pointer-events: none;
+}
+
+.hud-top-left > *,
+.hud-actions > * {
   pointer-events: auto;
 }
 
@@ -151,6 +164,7 @@ body {
   font-size: 13px;
   font-weight: 600;
   cursor: pointer;
+  touch-action: manipulation;
   transition: transform 0.12s ease, background 0.15s ease, border-color 0.15s ease;
 }
 
@@ -189,6 +203,7 @@ body {
   position: fixed;
   top: 84px;
   right: 16px;
+  z-index: 16;
   width: 230px;
   padding: 12px;
 }
@@ -1960,7 +1975,7 @@ body.touch-ui-active .portal-prompt {
 
 body.touch-ui-active .toast-stack {
   bottom: auto;
-  top: max(76px, calc(64px + env(safe-area-inset-top)));
+  top: calc(var(--hud-top-bottom, max(64px, calc(52px + env(safe-area-inset-top)))) + 12px);
   left: 50%;
   transform: translateX(-50%);
   align-items: center;
@@ -1985,13 +2000,13 @@ body.touch-ui-active .toast-stack {
     display: none;
   }
 
+  /* the actions wrap onto as many rows as they need: a hidden-scrollbar strip read as buttons cut off at the edge
+     (main.ts measures the bar's height into --hud-top-bottom, so what hangs under it moves down with it) */
   .hud-actions {
     gap: 6px;
-    flex-wrap: nowrap;
-    overflow-x: auto;
+    flex-wrap: wrap;
     max-width: 100%;
     padding-bottom: 2px;
-    scrollbar-width: none;
   }
 
   .hud-actions::-webkit-scrollbar {
@@ -2016,7 +2031,7 @@ body.touch-ui-active .toast-stack {
   }
 
   .tutorial-card {
-    top: max(72px, calc(60px + env(safe-area-inset-top)));
+    top: calc(var(--hud-top-bottom, max(64px, calc(52px + env(safe-area-inset-top)))) + 8px);
     width: min(296px, calc(100vw - 24px));
     padding: 11px 13px;
   }
@@ -3100,7 +3115,8 @@ body.touch-ui-active .toast-stack {
 @media (max-width: 820px), (pointer: coarse) {
   .chat-dock {
     left: 10px;
-    top: max(66px, calc(54px + env(safe-area-inset-top)));
+    /* --hud-top-bottom is measured in main.ts: the top bar wraps to two rows on phones */
+    top: calc(var(--hud-top-bottom, max(58px, calc(46px + env(safe-area-inset-top)))) + 8px);
     bottom: auto;
     width: min(320px, calc(100vw - 20px));
   }
@@ -3112,7 +3128,7 @@ body.touch-ui-active .toast-stack {
   }
   .voice-popover {
     position: fixed;
-    top: max(62px, calc(52px + env(safe-area-inset-top)));
+    top: calc(var(--hud-top-bottom, max(54px, calc(42px + env(safe-area-inset-top)))) + 6px);
     right: 12px;
   }
 }

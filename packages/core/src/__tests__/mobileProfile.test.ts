@@ -1,3 +1,5 @@
+import { readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import * as THREE from 'three/webgpu';
 import {
@@ -159,5 +161,37 @@ describe('AvatarController virtual touch inputs', () => {
     expect(avatar.position.y).toBe(0);
 
     avatar.dispose();
+  });
+});
+
+describe('mobile HUD touch stacking order', () => {
+  const stylesCss = readFileSync(resolve(process.cwd(), 'app/styles.css'), 'utf8');
+
+  function readBlock(selector: string): string {
+    const escaped = selector.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+    const match = stylesCss.match(new RegExp(`(?:^|\\n)${escaped}\\s*\\{([^}]*)\\}`));
+    expect(match, `expected CSS rule for ${selector}`).not.toBeNull();
+    return match![1];
+  }
+
+  function readZIndex(selector: string): number {
+    const block = readBlock(selector);
+    const match = block.match(/z-index\s*:\s*(\d+)/);
+    expect(match, `expected numeric z-index in ${selector}`).not.toBeNull();
+    return Number(match![1]);
+  }
+
+  it('stacks the top HUD bar and presence panel above mobile touch-look controls', () => {
+    const hudTopBlock = readBlock('.hud-top');
+    expect(hudTopBlock).toMatch(/position\s*:\s*(relative|fixed|absolute|sticky)/);
+
+    const mobileControlsZ = readZIndex('.mobile-controls');
+    const hudTopZ = readZIndex('.hud-top');
+    const presenceZ = readZIndex('.presence-panel');
+    const dialogueZ = readZIndex('.dialogue-overlay');
+
+    expect(hudTopZ).toBeGreaterThan(mobileControlsZ);
+    expect(presenceZ).toBeGreaterThan(mobileControlsZ);
+    expect(hudTopZ).toBeLessThan(dialogueZ);
   });
 });

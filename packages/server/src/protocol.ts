@@ -27,6 +27,8 @@ export const MAX_PORTAL_SUBTITLE_LENGTH = 60;
 export const MAX_SDP_LENGTH = 24 * 1024;
 export const MAX_ICE_CANDIDATE_LENGTH = 2048;
 export const MAX_CHAT_TARGETS = 64;
+/** A room event's data, as JSON (bytes): core/src/net/roomEvents.ts MAX_ROOM_EVENT_BYTES. */
+export const MAX_ROOM_EVENT_BYTES = 4096;
 export const DEFAULT_PORTAL_TRIGGER_RADIUS = 2.6;
 
 type Raw = Record<string, unknown>;
@@ -258,6 +260,14 @@ export function parseClientMessage(raw: string): ClientNetMessage | null {
         msg.toPlayerIds = targets;
       }
       return msg;
+    }
+    case 'room_event': {
+      const worldId = sanitizeId(data.worldId);
+      if (!worldId || data.data === undefined) return null;
+      let json: string;
+      try { json = JSON.stringify(data.data); } catch { return null; }
+      if (typeof json !== 'string' || json.length > MAX_ROOM_EVENT_BYTES) return null;
+      return { type: 'room_event', worldId, data: JSON.parse(json) };
     }
     case 'ping': {
       if (!isFiniteNumber(data.t)) return null;

@@ -17,12 +17,14 @@ fn paint(@builtin(global_invocation_id) id: vec3u) {
   let t = P.clock.x;
   let seed = P.paint.w;
   let aspect = select(1.0, P.mapU.w, u32(P.map.x + 0.5) == 2u);
-  let a = u32(P.paint.x + 0.5) % PROGRAM_COUNT;
-  var c = projectionProgram(a, uv, t, seed, aspect);
+  // this program, then (crossing) the next one mixed over it: a loop, so the programs are compiled once, not twice
   let k = P.paint.z;
-  if (k > 0.0) {
-    let b = u32(P.paint.y + 0.5) % PROGRAM_COUNT;
-    c = mix(c, projectionProgram(b, uv, t, seed, aspect), smoothstep(0.0, 1.0, k));
+  let programs = select(1u, 2u, k > 0.0);
+  var c = vec3f(0.0);
+  for (var j = 0u; j < programs; j++) {
+    let program = u32(select(P.paint.x, P.paint.y, j == 1u) + 0.5) % PROGRAM_COUNT;
+    let pc = projectionProgram(program, uv, t, seed, aspect);
+    c = select(pc, mix(c, pc, smoothstep(0.0, 1.0, k)), j == 1u);
   }
   textureStore(paintOut, id.xy, i, vec4f(max(c, vec3f(0.0)), 1.0));
 }

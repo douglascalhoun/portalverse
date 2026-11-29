@@ -66,34 +66,52 @@ export function createStaticSkyMaterial(): StaticSkyHandle {
     const staticBrightness = mix(float(0.28), float(0.82), uDaylight);
     const staticSky = staticBase.mul(staticBrightness);
 
-    // Low drifting rain clouds & wispy smog veils
+    // The Little Prince "500 Million Laughing Bells" golden starfield peeking through the dead-channel static!
+    const starGrid = skyUV.mul(18.0);
+    const starCell = floor(starGrid);
+    const starLocal = fract(starGrid).sub(vec2(0.5, 0.5));
+    const starHash = fract(sin(dot(starCell, vec2(127.1, 311.7))).mul(43758.5453));
+    const starOffset = vec2(
+      fract(sin(dot(starCell, vec2(269.5, 183.3))).mul(19341.2)).sub(0.5).mul(0.62),
+      fract(sin(dot(starCell, vec2(419.2, 371.9))).mul(28173.4)).sub(0.5).mul(0.62),
+    );
+    const starDist = length(starLocal.sub(starOffset));
+    const starTwinkle = sin(time.mul(3.4).add(starHash.mul(31.4))).mul(0.35).add(0.65);
+    const starPin = float(1.0)
+      .sub(smoothstep(float(0.012), float(0.085), starDist))
+      .mul(smoothstep(float(0.76), float(0.98), starHash))
+      .mul(starTwinkle)
+      .mul(smoothstep(float(0.14), float(0.52), elev));
+    const starGold = vec3(1.0, 0.88, 0.42).mul(starPin).mul(uStaticReveal.mul(1.65).mul(float(1.0).sub(uDaylight.mul(0.45))));
+    const staticWithStars = staticSky.add(starGold);
+
+    // Low drifting rain clouds & wispy smog veils (2 fast harmonic layers for high Retina FPS!)
     const drift1 = skyUV.add(vec2(time.mul(0.025), time.mul(0.012)));
     const drift2 = skyUV.mul(1.85).add(vec2(time.mul(-0.018), time.mul(0.02)));
     const wisp1 = sin(drift1.x.mul(1.8).add(sin(drift1.y.mul(1.5)).mul(1.1)))
       .mul(cos(drift1.y.mul(1.6).sub(drift1.x.mul(0.6))));
-    const wisp2 = sin(drift2.x.mul(2.5).sub(drift2.y.mul(2.1)).add(0.9)).mul(0.48);
-    const wisp3 = cos(drift2.x.mul(5.0).add(drift2.y.mul(4.1))).mul(0.24);
-    const cloudField = wisp1.add(wisp2).add(wisp3);
+    const wisp2 = sin(drift2.x.mul(2.5).sub(drift2.y.mul(2.1)).add(0.9)).mul(0.52);
+    const cloudField = wisp1.add(wisp2);
 
     const cloudThreshold = mix(float(-0.05), float(-0.52), uRain);
     const cloudMask = smoothstep(cloudThreshold, cloudThreshold.add(0.95), cloudField)
       .mul(smoothstep(float(0.02), float(0.2), elev));
 
-    const nightCloud = vec3(0.06, 0.075, 0.14);
-    const daySmogCloud = vec3(0.32, 0.27, 0.35);
+    const nightCloud = vec3(0.032, 0.04, 0.068);
+    const daySmogCloud = vec3(0.16, 0.13, 0.14);
     const cloudUnderGlow = mix(
-      vec3(0.42, 0.14, 0.28),
-      vec3(0.66, 0.42, 0.34),
+      vec3(0.32, 0.13, 0.09),
+      vec3(0.46, 0.24, 0.14),
       uDaylight,
     );
-    const cloudCol = mix(mix(nightCloud, daySmogCloud, uDaylight), cloudUnderGlow, float(1.0).sub(smoothstep(float(0.05), float(0.48), elev)).mul(0.65));
+    const cloudCol = mix(mix(nightCloud, daySmogCloud, uDaylight), cloudUnderGlow, float(1.0).sub(smoothstep(float(0.05), float(0.48), elev)).mul(0.72));
 
-    const horizonCol = mix(vec3(0.16, 0.08, 0.2), vec3(0.48, 0.32, 0.34), uDaylight);
-    const horizonFog = float(1.0).sub(smoothstep(float(0.0), float(0.28), elev));
+    const horizonCol = mix(vec3(0.11, 0.06, 0.07), vec3(0.28, 0.16, 0.12), uDaylight);
+    const horizonFog = float(1.0).sub(smoothstep(float(0.0), float(0.3), elev));
 
-    const cloudOpacity = clamp(cloudMask.mul(mix(float(0.66), float(0.95), uRain)).mul(float(1.0).sub(uStaticReveal.mul(0.24))), 0.18, 0.95);
-    let col = mix(staticSky, cloudCol, cloudOpacity);
-    col = mix(col, horizonCol, horizonFog.mul(0.92));
+    const cloudOpacity = clamp(cloudMask.mul(mix(float(0.72), float(0.96), uRain)).mul(float(1.0).sub(uStaticReveal.mul(0.22))), 0.22, 0.96);
+    let col = mix(staticWithStars, cloudCol, cloudOpacity);
+    col = mix(col, horizonCol, horizonFog.mul(0.94));
 
     return vec4(col, 1.0);
   })();
@@ -104,6 +122,7 @@ export function createStaticSkyMaterial(): StaticSkyHandle {
 export interface WetStreetHandle {
   material: THREE.MeshBasicNodeMaterial;
   uPlayerPos: { value: THREE.Vector3 };
+  uVehiclePos: { value: THREE.Vector3 };
   uRippleOrigin: { value: THREE.Vector2 };
   uRippleAge: { value: number };
   uRain: { value: number };
@@ -111,15 +130,16 @@ export interface WetStreetHandle {
 }
 
 /**
- * Rain-slicked Perpendicular Neo-Tokyo Intersection Shader:
- * - East–West wet asphalt boulevard (Z in [-5.8, +5.8]) with sunken glowing cyan trolley rails (Z = -3.2)
- *   and dashed amber center lane markings running PERPENDICULAR to the player's Z path!
- * - Wide illuminated Shibuya-style Zebra Crosswalk carrying the player's North–South pedestrian avenue
- *   right across the perpendicular boulevard!
- * - Tiled wet corner sidewalks with yellow tactile safety strips & rich neon shop reflections + raindrop rings!
+ * Blade Runner Rain-slicked Perpendicular Intersection Shader:
+ * - East–West wet asphalt boulevard (Z in [-5.8, +5.8]) with sunken oxidized-cyan trolley rails (Z = -3.2)
+ *   and weathered amber center lane markings running PERPENDICULAR to the player's Z path!
+ * - Worn rain-darkened Zebra Crosswalk carrying the player's North–South pedestrian avenue.
+ * - Dynamic sweeping sodium/teal rain-streak reflections, live moving Cyber-Taxi / Trolley
+ *   headlight ground pool (`uVehiclePos`), and raindrop rings!
  */
 export function createWetStreetMaterial(): WetStreetHandle {
   const uPlayerPos = uniform(new THREE.Vector3(0, -100, 0));
+  const uVehiclePos = uniform(new THREE.Vector3(999, 0, 0));
   const uRippleOrigin = uniform(new THREE.Vector2(999, 999));
   const uRippleAge = uniform(10.0);
   const uRain = uniform(0.85);
@@ -147,25 +167,24 @@ export function createWetStreetMaterial(): WetStreetHandle {
     const tileId = floor(p.mul(0.92));
     const tileHash = fract(sin(dot(tileId, vec2(12.9898, 78.233))).mul(43758.5453));
 
-    // Fine wet asphalt micro-grit on the perpendicular road
-    const grit = fract(sin(dot(floor(p.mul(44.0)), vec2(41.1, 289.7))).mul(43758.5453)).mul(0.028);
+    const tireWear = float(1.0).sub(smoothstep(float(0.25), float(0.85), abs(abs(wp.z.sub(2.0)).sub(1.45)))).mul(onCrossRoad).mul(0.015);
 
-    const dayLift = mix(float(1.0), float(1.72), uDaylight);
-    const roadBase = vec3(0.026, 0.031, 0.048).add(vec3(grit, grit, grit.mul(1.15))).mul(dayLift);
-    const pedBase = vec3(0.052, 0.058, 0.082)
-      .add(vec3(tileHash.mul(0.034), tileHash.mul(0.036), tileHash.mul(0.046)))
-      .mul(float(0.72).add(mortar.mul(0.28)))
+    const dayLift = mix(float(0.88), float(1.24), uDaylight);
+    const roadBase = vec3(0.022, 0.025, 0.034).sub(vec3(tireWear, tireWear, tireWear)).mul(dayLift);
+    const pedBase = vec3(0.036, 0.04, 0.052)
+      .add(vec3(tileHash.mul(0.026), tileHash.mul(0.026), tileHash.mul(0.03)))
+      .mul(float(0.68).add(mortar.mul(0.32)))
       .mul(dayLift);
 
     let baseCol = mix(pedBase, roadBase, onCrossRoad);
 
-    // Wide Shibuya-style Zebra Crosswalk spanning across the East–West boulevard right along the player's Z path!
+    // Worn rain-soaked Zebra Crosswalk spanning across the East–West boulevard right along the player's Z path!
     const cwXMask = float(1.0).sub(smoothstep(float(3.4), float(3.75), ax));
     const cwZMask = float(1.0).sub(smoothstep(float(4.8), float(5.3), az));
     const cwStripe = smoothstep(float(0.28), float(0.36), fract(wp.z.mul(0.85)))
       .mul(float(1.0).sub(smoothstep(float(0.74), float(0.82), fract(wp.z.mul(0.85)))));
     const crosswalk = cwXMask.mul(cwZMask).mul(cwStripe);
-    baseCol = mix(baseCol, vec3(0.46, 0.49, 0.54).mul(dayLift), crosswalk.mul(0.68));
+    baseCol = mix(baseCol, vec3(0.34, 0.36, 0.39).mul(dayLift), crosswalk.mul(0.62));
 
     // Perpendicular dashed amber center road divider running East–West along Z = +2.0 (outside crosswalk)
     const outsideCrosswalk = smoothstep(float(3.8), float(4.6), ax);
@@ -186,25 +205,39 @@ export function createWetStreetMaterial(): WetStreetHandle {
 
     // Organic rain puddles pooled across the intersection & sidewalks
     const puddleWave = sin(p.x.mul(0.34).add(sin(p.y.mul(0.28)).mul(1.15)))
-      .mul(cos(p.y.mul(0.31).sub(p.x.mul(0.19))))
-      .add(sin(p.x.mul(0.78).add(p.y.mul(0.64))).mul(0.28));
+      .mul(cos(p.y.mul(0.31).sub(p.x.mul(0.19))));
     const wetness = mix(float(0.54), float(1.0), uRain);
     const puddleMask = smoothstep(float(-0.08), float(0.42), puddleWave).mul(wetness);
 
     const viewDir = normalize(cameraPosition.sub(wp));
-    const fresnel = pow(float(1.0).sub(clamp(viewDir.y, 0.0, 1.0)), 2.1);
+    const fresnel = pow(float(1.0).sub(clamp(viewDir.y, 0.0, 1.0)), 2.0);
 
-    // Localized neon reflections matching the 4 street-corner shops + NE bus stop!
-    const noodleGlow = vec3(1.0, 0.34, 0.18).mul(float(1.0).sub(smoothstep(float(2.0), float(15.0), length(p.sub(vec2(-8.2, -9.5))))));
-    const opticsGlow = vec3(0.12, 0.92, 0.88).mul(float(1.0).sub(smoothstep(float(2.0), float(15.0), length(p.sub(vec2(8.2, -9.5))))));
-    const analogGlow = vec3(0.95, 0.25, 0.68).mul(float(1.0).sub(smoothstep(float(2.0), float(15.0), length(p.sub(vec2(-8.2, 11.2))))));
-    const conbiniGlow = vec3(0.96, 0.76, 0.24).mul(float(1.0).sub(smoothstep(float(2.0), float(15.0), length(p.sub(vec2(8.2, 11.2))))));
+    // Anisotropic wet-asphalt neon reflection shimmer (GTA VI wet-night street streak look!)
+    const streakNoise = sin(p.x.mul(3.4).add(p.y.mul(1.6).add(time.mul(0.8)))).mul(0.16).add(0.84);
+
+    // Localized neon reflections matching the 4 street-corner shops + Golden B-612 Fox / Rose glow!
+    const noodleGlow = vec3(1.0, 0.36, 0.18).mul(float(1.0).sub(smoothstep(float(2.0), float(16.0), length(p.sub(vec2(-8.2, -9.5))))));
+    const opticsGlow = vec3(0.12, 0.92, 0.88).mul(float(1.0).sub(smoothstep(float(2.0), float(16.0), length(p.sub(vec2(8.2, -9.5))))));
+    const analogGlow = vec3(0.95, 0.25, 0.68).mul(float(1.0).sub(smoothstep(float(2.0), float(16.0), length(p.sub(vec2(-8.2, 11.2))))));
+    const conbiniGlow = vec3(0.96, 0.76, 0.24).mul(float(1.0).sub(smoothstep(float(2.0), float(16.0), length(p.sub(vec2(8.2, 11.2))))));
+    const foxGoldGlow = vec3(1.0, 0.78, 0.22).mul(float(1.0).sub(smoothstep(float(0.6), float(7.5), length(p.sub(vec2(-5.6, 8.2))))));
     const ambientNeon = vec3(0.12, 0.16, 0.28).mul(dayLift);
     const reflectionCol = ambientNeon
-      .add(noodleGlow.mul(0.66))
-      .add(opticsGlow.mul(0.62))
-      .add(analogGlow.mul(0.58))
-      .add(conbiniGlow.mul(0.58));
+      .add(noodleGlow.mul(0.72))
+      .add(opticsGlow.mul(0.66))
+      .add(analogGlow.mul(0.62))
+      .add(conbiniGlow.mul(0.62))
+      .add(foxGoldGlow.mul(0.55))
+      .mul(streakNoise);
+
+    // Fast cool-amber wet asphalt puddle sheen
+    const puddleEdge = puddleMask.mul(float(1.0).sub(puddleMask)).mul(4.0).mul(onCrossRoad);
+    const oilIridescence = vec3(0.24, 0.52, 0.66).mul(puddleEdge).mul(fresnel).mul(0.22);
+
+    // Live moving Cyber-Taxi / Trolley headlight splash on the wet boulevard!
+    const vehDist = length(p.sub(uVehiclePos.xz));
+    const vehHeadlightPool = float(1.0).sub(smoothstep(float(0.8), float(6.2), vehDist)).mul(onCrossRoad);
+    const vehCol = vec3(0.75, 0.92, 1.0).mul(vehHeadlightPool).mul(mix(float(0.32), float(0.65), puddleMask));
 
     // Falling raindrop micro-ripples scaled by live rainIntensity
     const dropCell = fract(p.mul(1.45));
@@ -228,16 +261,18 @@ export function createWetStreetMaterial(): WetStreetHandle {
 
     const footGlow = float(1.0).sub(smoothstep(float(0.2), float(2.4), length(p.sub(uPlayerPos.xz)))).mul(0.1);
 
-    const reflected = mix(baseCol, reflectionCol, puddleMask.mul(fresnel.mul(0.72).add(0.24)).mul(float(1.0).sub(onCornerSidewalk.mul(0.12))));
+    const reflected = mix(baseCol, reflectionCol, puddleMask.mul(fresnel.mul(0.76).add(0.24)).mul(float(1.0).sub(onCornerSidewalk.mul(0.12))));
     const finalCol = reflected
-      .add(vec3(0.68, 0.92, 1.0).mul(dropRing.mul(0.36)))
+      .add(oilIridescence)
+      .add(vehCol)
+      .add(vec3(0.68, 0.92, 1.0).mul(dropRing.mul(0.38)))
       .add(vec3(0.45, 0.96, 0.95).mul(stepRing.mul(0.62)))
       .add(vec3(0.35, 0.82, 0.9).mul(footGlow));
 
     return vec4(finalCol, 1.0);
   })();
 
-  return { material, uPlayerPos, uRippleOrigin, uRippleAge, uRain, uDaylight };
+  return { material, uPlayerPos, uVehiclePos, uRippleOrigin, uRippleAge, uRain, uDaylight };
 }
 
 export function createHoloKoiMaterial(colorHex: string, phaseOffset: number): THREE.MeshBasicNodeMaterial {

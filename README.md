@@ -69,7 +69,7 @@ See [COLLAB.md](./COLLAB.md#building-your-room) for the full room authoring cont
 
 ## Community Rooms & Features
 
-The default route contains **15 polished rooms plus 3 warp rooms** (18 unique locations). Archived rooms and comparison studies are excluded from the normal circuit; the registry flags `inRotation: false` and `comparisonOnly` control that selection.
+The default route contains **18 polished rooms plus 3 warp rooms** (21 unique locations). Archived rooms and comparison studies are excluded from the normal circuit; the registry flags `inRotation: false` and `comparisonOnly` control that selection.
 
 | Room | Contributor | Description |
 | --- | --- | --- |
@@ -84,10 +84,13 @@ The default route contains **15 polished rooms plus 3 warp rooms** (18 unique lo
 | Alpine Snow Run | JP | A twilight snow promenade with lanterns and frosted firs. |
 | Bioluminescent Redwood Grove | Eric | A nocturnal forest with auroras, glowing mushrooms and spores. |
 | Golden Cloud Observatory | Eric | A marble-and-brass bridge above clouds and beneath rotating armillary rings. |
+| Ember Havens | Eric | A plaza with a firebender troupe, adapted from Seven Havens. |
 | Honey in da Hood Ya Heard | simplesessions | A winding road through honey trees beneath a giant bee. |
 | Sector 9 Rain Corner | douglascalhoun | A rainy Neo-Tokyo street with shops, inhabitants and interactive stories. |
 | Frostfire Hollow | simplesessions | A lava cavern and horned fire monster, with switches that freeze the cave into slippery ice. |
 | Starlight Dance Pavilion | Eric | A celestial dance stage with performers, spells and interactive props. |
+| Resonance Hall | Eric | A vaulted hall where a pianist’s notes form visible wavefronts and a thermostat changes the acoustics. |
+| The Singing Dunes | Eric | Golden dunes, ruins, footprints and shared sandbending beneath a singing wind. |
 
 ### Room map and looping rules
 
@@ -109,10 +112,13 @@ flowchart LR
   alpine["Alpine Snow Run"]
   grove["Redwood Grove"]
   observatory["Golden Cloud Observatory"]
+  havens["Ember Havens"]
   honey["Honey in da Hood"]
   sector["Sector 9 Rain Corner"]
   frost["Frostfire Hollow"]
   pavilion["Starlight Pavilion"]
+  hall["Resonance Hall"]
+  dunes["Singing Dunes"]
 
   reef --> jungle
   jungle --> jade
@@ -128,13 +134,16 @@ flowchart LR
   alpine --> grove
   grove --> amber
   amber --> observatory
-  observatory --> honey
+  observatory --> havens
+  havens --> honey
   honey --> violet
   violet --> sector
   sector --> frost
   frost --> pavilion
   pavilion --> violet
-  violet --> reef
+  violet --> hall
+  hall --> dunes
+  dunes --> reef
 
   classDef jadeRoom fill:#123d31,stroke:#70dfbd,color:#ffffff
   classDef amberRoom fill:#49351b,stroke:#efc276,color:#ffffff
@@ -150,9 +159,9 @@ flowchart LR
 | --- | --- | --- |
 | Jade | Abyss ↔ Visage | Jungle Path ↔ Apartment |
 | Amber | Redwood Grove ↔ Golden Cloud Observatory | Palace Lagoon ↔ Laser Forcefield Arena |
-| Violet | Starlight Pavilion ↔ Coral Reef Walk | Honey in da Hood ↔ Sector 9 Rain Corner |
+| Violet | Starlight Pavilion ↔ Resonance Hall | Honey in da Hood ↔ Sector 9 Rain Corner |
 
-**Keep going straight:** starting at any doorway and repeatedly taking its opposite tours all 15 polished rooms, then returns through the doorway opposite your original departure. Each ordinary room is visited once and each warp room twice, through its two different axes: 21 room visits in a complete circuit, without adding duplicate rooms to the catalog.
+**Keep going straight:** starting at any doorway and repeatedly taking its opposite tours all 18 polished rooms, then returns through the doorway opposite your original departure. Each ordinary room is visited once and each warp room twice, through its two different axes: 24 room visits in a complete circuit, without adding duplicate rooms to the catalog.
 
 **Turn left or right at a warp room:** you join a different point/direction on that same circuit. Continue straight after the turn and you eventually return to that warp room through the opposite of the door you chose. You may encounter the same warp room on its other axis along the way. Repeated additional turns can create shorter loops; visiting every room is guaranteed by continuing straight, not by arbitrary turns.
 
@@ -162,8 +171,9 @@ For example, from Coral Reef Walk, the forward tour is:
 Reef → Jungle → Jade (west→east) → Apartment → Relay → Abyss
      → Jade (entrance→exit) → Visage → Palace → Amber (west→east)
      → Laser → Alpine → Redwood Grove → Amber (entrance→exit)
-     → Observatory → Honey → Violet (west→east) → Sector 9
-     → Frostfire → Starlight → Violet (entrance→exit) → Reef
+     → Observatory → Ember Havens → Honey → Violet (west→east) → Sector 9
+     → Frostfire → Starlight → Violet (entrance→exit) → Resonance Hall
+     → Singing Dunes → Reef
 ```
 
 There are **no direct warp-to-warp links**. The normal room order is preserved while the junctions make it possible to change course. [registry.json](./registry.json) defines the connections, [routeNetwork.ts](./packages/core/src/portal/routeNetwork.ts) defines opposite doors and nearby rooms, and [warpRooms.test.ts](./packages/core/src/__tests__/warpRooms.test.ts) verifies the complete circuit from every doorway.
@@ -211,7 +221,7 @@ portalverse/
 │   └── server/              # Authoritative WebSocket room, presence & dynamic portal server
 ├── worlds/                  # One folder per community room — add yours here!
 │   ├── <your-room>/         # Your contributed room (index.ts + local assets)
-│   └── ...                  # 15 polished rooms + 3 warp junctions in the default route
+│   └── ...                  # 18 polished rooms + 3 warp junctions in the default route
 ├── registry.json            # World catalog, loop order & spawn manifest
 ├── COLLAB.md                # Full contributor & room authoring guide
 ├── AGENTS.md                # Coding agent conventions & deploy checklist
