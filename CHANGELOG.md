@@ -2,6 +2,17 @@
 
 Notable changes and design decisions in **Portalverse**, newest first. Each section names the commit(s) it shipped in and the *why* behind each decision so contributors and their agents stay in sync across sessions.
 
+## Warp rooms — portal variation controls and orbiting windows — Unreleased (2026-11-28)
+
+### Added
+
+- Added saved **Portal speed** (0–5×), **Portal wobble** (0–250%) and **Portal variation** controls in the development panel. Variations are the liked organic opening, orbiting strips, orbiting blobs, or both. Defaults retain the liked opening at 1× speed and 100% wobble; zero speed freezes motion and zero wobble rounds the main opening.
+- Added three tapered orbiting strips and four small organic blobs as optional disconnected parts of the same aperture mesh. They show the same spatially aligned destination view as the main opening, with no additional portal cameras. They taper out near the floor; only the main opening accepts walking crossings.
+
+### Design & engineering decisions
+
+- JP wanted to compare motion and shape variations, including detached pieces that reveal the room beyond. Keeping them in one aperture preserves consistent preview sampling and material ownership. The integrated animation clock avoids jumps when changing speed and does not advance twice for repeated render views. All four warp-room gates and their preview mounts share the chosen controls; the liked checkpoint remains `7bbfcc0`.
+
 ## Warp rooms — organic, frameless portals — Unreleased (2026-11-28)
 
 ### Changed

@@ -1,3 +1,4 @@
+import { organicPortalDefaults, portalVariations, type OrganicPortalSettings } from '../engine/organicPortalTuning';
 import { DEFAULT_GALAXY_SPEED, MAX_GALAXY_SPEED } from './warpMotion';
 
 export const floorEffects = [
@@ -5,7 +6,7 @@ export const floorEffects = [
   { value: 1, label: 'Silk veil', description: 'A softly drifting, organic field that reveals the floor around you.' },
   { value: 2, label: 'Luminous edges', description: 'Light flows smoothly along the honeycomb outlines; centres stay clearer.' },
 ] as const;
-export interface WarpSettings {
+export interface WarpSettings extends OrganicPortalSettings {
   design: string;
   galaxySpeed: number;
   floorEffect: number;
@@ -17,6 +18,7 @@ export interface WarpSettings {
   flickerScale: number;
 }
 export const warpDefaults: WarpSettings = {
+  ...organicPortalDefaults,
   design: 'original', galaxySpeed: DEFAULT_GALAXY_SPEED, floorEffect: 0, opacityDefault: 0.12, opacityActive: 0.65,
   flickerMin: .05, flickerMax: 1.5, flickerSpeed: 1, flickerScale: 1,
 };
@@ -25,6 +27,9 @@ export function normalizeWarpSettings(input: Partial<WarpSettings>): WarpSetting
     typeof value === 'number' && Number.isFinite(value) ? Math.max(0, Math.min(maximum, value)) : fallback;
   const flickerMax = bounded(input.flickerMax, warpDefaults.flickerMax, 5);
   return {
+    portalSpeed: bounded(input.portalSpeed, organicPortalDefaults.portalSpeed, 5),
+    portalWobble: bounded(input.portalWobble, organicPortalDefaults.portalWobble, 2.5),
+    portalVariation: portalVariations.some(option => option.value === input.portalVariation) ? input.portalVariation! : organicPortalDefaults.portalVariation,
     design: typeof input.design === 'string' && /^[a-z0-9-]{1,80}$/.test(input.design) ? input.design : warpDefaults.design,
     galaxySpeed: bounded(input.galaxySpeed, warpDefaults.galaxySpeed, MAX_GALAXY_SPEED),
     floorEffect: floorEffects.some(effect => effect.value === input.floorEffect) ? input.floorEffect! : warpDefaults.floorEffect,

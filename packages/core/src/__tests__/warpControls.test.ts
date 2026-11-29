@@ -53,11 +53,11 @@ it('opens Warp controls with K, leaves H to Help, applies dropdown/sliders, and 
     expect(panel.hidden).toBe(false);
     key('KeyK'); expect(panel.hidden).toBe(true);
     key('KeyK'); expect(panel.hidden).toBe(false);
-    for (const [label, value, event] of [['Model / design', 'claude-quiet-glow', 'change'], ['Floor effect', '2', 'change'], ['Default opacity', '0', 'input'], ['Active opacity', '.8', 'input'], ['Galaxy speed', '20', 'input'], ['Flicker min brightness', '.2', 'input'], ['Flicker max brightness', '2.5', 'input'], ['Flicker speed', '3', 'input'], ['Flicker pattern scale', '4', 'input']]) {
+    for (const [label, value, event] of [['Model / design', 'claude-quiet-glow', 'change'], ['Floor effect', '2', 'change'], ['Default opacity', '0', 'input'], ['Active opacity', '.8', 'input'], ['Galaxy speed', '20', 'input'], ['Flicker min brightness', '.2', 'input'], ['Flicker max brightness', '2.5', 'input'], ['Flicker speed', '3', 'input'], ['Flicker pattern scale', '4', 'input'], ['Portal variation', 'both', 'change'], ['Portal speed', '2', 'input'], ['Portal wobble', '1.5', 'input']]) {
       const control = body.find(label)!;
       expect(control).toBeTruthy(); control.value = value; control.dispatchEvent(new Event(event));
     }
-    expect(settings).toMatchObject({ design: 'claude-quiet-glow', floorEffect: 2, opacityDefault: 0, opacityActive: .8, galaxySpeed: 20, flickerMin: .2, flickerMax: 2.5, flickerSpeed: 3, flickerScale: 4 });
+    expect(settings).toMatchObject({ design: 'claude-quiet-glow', floorEffect: 2, opacityDefault: 0, opacityActive: .8, galaxySpeed: 20, flickerMin: .2, flickerMax: 2.5, flickerSpeed: 3, flickerScale: 4, portalVariation: 'both', portalSpeed: 2, portalWobble: 1.5 });
     expect(storage.has('portalverse.warp.controls.v2')).toBe(true);
     const minimum = body.find('Flicker min brightness')!;
     const maximum = body.find('Flicker max brightness')!;
@@ -67,7 +67,7 @@ it('opens Warp controls with K, leaves H to Help, applies dropdown/sliders, and 
     maximum.value = '0'; maximum.dispatchEvent(new Event('input'));
     expect(settings).toMatchObject({ flickerMin: 0, flickerMax: 0 });
     expect(minimum.value).toBe('0');
-    expect(JSON.parse(storage.get('portalverse.warp.controls.v2')!)).toMatchObject({ flickerMin: 0, flickerMax: 0, flickerSpeed: 3, flickerScale: 4 });
+    expect(JSON.parse(storage.get('portalverse.warp.controls.v2')!)).toMatchObject({ flickerMin: 0, flickerMax: 0, flickerSpeed: 3, flickerScale: 4, portalVariation: 'both', portalSpeed: 2, portalWobble: 1.5 });
     design.value = 'original'; design.dispatchEvent(new Event('change'));
     expect(minimum.parent!.hidden).toBe(true);
     design.value = 'claude-quiet-glow'; design.dispatchEvent(new Event('change'));

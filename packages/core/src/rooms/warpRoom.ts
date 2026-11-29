@@ -6,6 +6,7 @@ import { createArchwayPortal } from '../engine/PortalMesh';
 import { createWarpSky, galaxyBasis, NGC4536_PALETTE, type GalaxyView } from './warpSky';
 import { createWarpFloor } from './warpFloor';
 import { warpDefaults } from './warpTuning';
+import { setOrganicPortalSettings } from '../engine/organicPortalTuning';
 
 export const WARP_GATE_RADIUS = 12;
 export const WARP_FLOOR_RADIUS = 16;
@@ -75,6 +76,7 @@ export async function mountWarpRoom(ctx: WorldContext, accent: string, number: n
     ctx.onUpdate(dt => comparison.update(ctx.player?.position, dt));
     ctx.onDispose(() => comparison.dispose());
     ctx.onDispose(observeWarpSettings(settings => {
+      setOrganicPortalSettings(settings);
       motion.speed = settings.galaxySpeed;
       floor.setSettings(settings);
       comparison.apply(settings);

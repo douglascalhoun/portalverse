@@ -1,4 +1,5 @@
 import type { WarpVariantDefinition } from './warpVariants/types';
+import { portalVariations } from '../engine/organicPortalTuning';
 import { MAX_GALAXY_SPEED } from './warpMotion';
 import { floorEffects, normalizeWarpSettings, warpDefaults, type WarpSettings } from './warpTuning';
 
@@ -83,7 +84,7 @@ export function mountWarpControls(variants: WarpVariantDefinition[] = []): () =>
     select.value = String(value.floorEffect);
     description.textContent = floorEffects.find(effect => effect.value === value.floorEffect)!.description;
   });
-  function slider(name: 'opacityDefault' | 'opacityActive' | 'galaxySpeed' | 'flickerMin' | 'flickerMax' | 'flickerSpeed' | 'flickerScale', title: string, max: number, step: number, help: string, minimum = 0) {
+  function slider(name: 'opacityDefault' | 'opacityActive' | 'galaxySpeed' | 'flickerMin' | 'flickerMax' | 'flickerSpeed' | 'flickerScale' | 'portalSpeed' | 'portalWobble', title: string, max: number, step: number, help: string, minimum = 0) {
     const label = document.createElement('label');
     label.textContent = title; label.style.cssText = 'display:block;margin:16px 0;';
     const output = document.createElement('output');
@@ -105,7 +106,7 @@ export function mountWarpControls(variants: WarpVariantDefinition[] = []): () =>
     refreshers.push(value => {
       if (name.startsWith('flicker')) label.hidden = value.design !== 'claude-quiet-glow';
       input.value = String(value[name]);
-      output.value = (name === 'galaxySpeed' || name === 'flickerSpeed' || name === 'flickerScale') ? (value[name] === 0 ? 'Paused' : `${value[name].toFixed(1)}×`) : `${Math.round(value[name] * 100)}%`;
+      output.value = (name === 'galaxySpeed' || name === 'flickerSpeed' || name === 'flickerScale' || name === 'portalSpeed') ? (value[name] === 0 ? 'Paused' : `${value[name].toFixed(1)}×`) : `${Math.round(value[name] * 100)}%`;
       input.setAttribute('aria-valuetext', output.value);
     });
   }
@@ -116,6 +117,24 @@ export function mountWarpControls(variants: WarpVariantDefinition[] = []): () =>
   slider('flickerMax', 'Flicker max brightness', 5, .01, 'Bright end of the outline glow. Raise this to see more flicker.');
   slider('flickerSpeed', 'Flicker speed', 8, .1, '0 freezes the flicker. Higher values make it change faster.');
   slider('flickerScale', 'Flicker pattern scale', 10, .1, 'Larger values make broader patches of light; smaller values make finer flicker.', .1);
+  const portalLabel = document.createElement('label');
+  portalLabel.textContent = 'Portal variation';
+  portalLabel.style.cssText = 'display:block;margin:20px 0 10px;';
+  const portalSelect = document.createElement('select');
+  portalSelect.setAttribute('aria-label', 'Portal variation');
+  portalSelect.style.cssText = designSelect.style.cssText;
+  for (const variation of portalVariations) {
+    const option = document.createElement('option');
+    option.value = variation.value; option.textContent = variation.label; portalSelect.append(option);
+  }
+  portalSelect.addEventListener('change', () => updateSettings({ portalVariation: portalSelect.value as WarpSettings['portalVariation'] }));
+  const portalHelp = document.createElement('small');
+  portalHelp.textContent = 'Orbiting pieces are extra windows into the destination. Walk through the main opening.';
+  portalHelp.style.cssText = 'display:block;color:#a9b5d0;font-size:12px;margin-top:8px;';
+  portalLabel.append(portalSelect, portalHelp); panel.append(portalLabel);
+  refreshers.push(value => { portalSelect.value = value.portalVariation; });
+  slider('portalSpeed', 'Portal speed', 5, .1, 'Speed of the shape motion and orbit. 0 freezes it.');
+  slider('portalWobble', 'Portal wobble', 2.5, .05, '0 is round. 100% is the liked outline; higher values make deeper bulges.');
   const hint = document.createElement('p');
   hint.textContent = 'Saved in this browser. Press K to release the mouse and open these controls.';
   hint.style.cssText = 'color:#a9b5d0;font-size:12px;margin:8px 0 12px;';
