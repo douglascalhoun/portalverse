@@ -96,7 +96,7 @@ export function mountWarpControls(variants: WarpVariantDefinition[] = []): () =>
     select.value = String(value.floorEffect);
     description.textContent = floorEffects.find(effect => effect.value === value.floorEffect)!.description;
   });
-  function slider(name: 'opacityDefault' | 'opacityActive' | 'galaxySpeed' | 'flickerMin' | 'flickerMax' | 'flickerSpeed' | 'flickerScale' | 'portalSpeed' | 'portalWobble' | keyof SpiralSettings | keyof PortalExperimentSettings, title: string, max: number, step: number, help: string, minimum = 0) {
+  function slider(name: 'opacityDefault' | 'opacityActive' | 'galaxySpeed' | 'flickerMin' | 'flickerMax' | 'flickerSpeed' | 'flickerScale' | 'portalSpeed' | 'portalWobble' | 'portalOutlineOpacity' | keyof SpiralSettings | keyof PortalExperimentSettings, title: string, max: number, step: number, help: string, minimum = 0) {
     const label = document.createElement('label');
     label.textContent = title; label.style.cssText = 'display:block;margin:16px 0;';
     const output = document.createElement('output');
@@ -116,6 +116,7 @@ export function mountWarpControls(variants: WarpVariantDefinition[] = []): () =>
     detail.style.cssText = 'display:block;color:#a9b5d0;font-size:12px;';
     label.append(output, input, detail); panel.append(label);
     refreshers.push(value => {
+      if (name === 'portalOutlineOpacity') label.hidden = !value.portalOutline;
       if (name.startsWith('flicker')) label.hidden = value.design !== 'claude-quiet-glow';
       if (name.startsWith('portalSpiral')) label.hidden = value.portalVariation !== 'galaxy-spiral';
       if (name === 'portalSpiralSpacing') label.hidden ||= value.portalSpiralLevels === 1;
@@ -169,6 +170,21 @@ export function mountWarpControls(variants: WarpVariantDefinition[] = []): () =>
   outlineToggle.addEventListener('change', () => updateSettings({ portalOutline: outlineToggle.checked }));
   outlineLabel.append(outlineToggle, outlineText); panel.append(outlineLabel);
   refreshers.push(value => { outlineToggle.checked = value.portalOutline; });
+  const outlineColorLabel = document.createElement('label');
+  outlineColorLabel.textContent = 'Outline color';
+  outlineColorLabel.style.cssText = 'display:block;margin:16px 0;';
+  const outlineColor = document.createElement('input');
+  outlineColor.type = 'color'; outlineColor.setAttribute('aria-label', 'Outline color');
+  outlineColor.style.cssText = 'display:block;width:100%;height:34px;margin-top:8px;';
+  outlineColor.addEventListener('input', () => updateSettings({ portalOutlineColor: outlineColor.value }));
+  outlineColorLabel.append(outlineColor); panel.append(outlineColorLabel);
+  refreshers.push(value => {
+    outlineColor.value = value.portalOutlineColor;
+    outlineColorLabel.hidden = !value.portalOutline;
+    outlineColorLabel.style.display = value.portalOutline ? 'block' : 'none';
+  });
+  slider('portalOutlineOpacity', 'Outline opacity', 1, .01, 'Transparency of the portal outline. Zero makes it invisible.');
+
   slider('portalSpeed', 'Portal speed', 5, .1, 'Speed of the shape motion and orbit. 0 freezes it.');
   slider('portalWobble', 'Portal wobble', 2.5, .05, 'Contour variation in the main opening. Spiral arms have their own controls below.');
   slider('portalSpiralLevels', 'Galaxy layers', 3, 1, 'Each layer is a complete galaxy with its own rotation speed.', 1);

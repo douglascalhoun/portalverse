@@ -47,6 +47,8 @@ export function normalizeWarpSettings(input: Partial<WarpSettings>): WarpSetting
     portalSpiralMorph: bounded(input.portalSpiralMorph, organicPortalDefaults.portalSpiralMorph, 1),
     portalSpiralBlend: bounded(input.portalSpiralBlend, organicPortalDefaults.portalSpiralBlend, 1),
     portalOutline: typeof input.portalOutline === 'boolean' ? input.portalOutline : organicPortalDefaults.portalOutline,
+    portalOutlineColor: typeof input.portalOutlineColor === 'string' && /^#[0-9a-f]{6}$/i.test(input.portalOutlineColor) ? input.portalOutlineColor.toLowerCase() : organicPortalDefaults.portalOutlineColor,
+    portalOutlineOpacity: bounded(input.portalOutlineOpacity, organicPortalDefaults.portalOutlineOpacity, 1),
     portalSpeed: bounded(input.portalSpeed, organicPortalDefaults.portalSpeed, 5),
     portalWobble: bounded(input.portalWobble, organicPortalDefaults.portalWobble, 2.5),
     portalVariation: portalVariations.some(option => option.value === input.portalVariation) ? input.portalVariation! : organicPortalDefaults.portalVariation,

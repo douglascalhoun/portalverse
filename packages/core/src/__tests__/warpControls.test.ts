@@ -71,6 +71,16 @@ it('opens Warp controls with K, leaves H to Help, applies dropdown/sliders, and 
     outline.checked = false; outline.dispatchEvent(new Event('change'));
     expect(settings.portalOutline).toBe(false);
     expect(JSON.parse(storage.get('portalverse.warp.controls.v2')!).portalOutline).toBe(false);
+    expect(body.find('Outline color')!.parent!.style.display).toBe('none');
+    expect(body.find('Outline opacity')!.parent!.style.display).toBe('none');
+    outline.checked = true; outline.dispatchEvent(new Event('change'));
+    const outlineColor = body.find('Outline color')!;
+    const outlineOpacity = body.find('Outline opacity')!;
+    expect(outlineColor.parent!.style.display).toBe('block');
+    expect(outlineOpacity.parent!.style.display).toBe('block');
+    outlineColor.value = '#ff8800'; outlineColor.dispatchEvent(new Event('input'));
+    outlineOpacity.value = '.23'; outlineOpacity.dispatchEvent(new Event('input'));
+    expect(JSON.parse(body.find('Current portal JSON')!.value).settings).toMatchObject({ portalOutlineColor: '#ff8800', portalOutlineOpacity: .23 });
     const portalVariation = body.find('Portal variation')!;
     expect(body.find('Galaxy layers')!.parent!.hidden).toBe(true);
     portalVariation.value = 'galaxy-spiral'; portalVariation.dispatchEvent(new Event('change'));

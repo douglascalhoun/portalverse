@@ -17,7 +17,7 @@ it('preserves the screenshot as a separate restorable preset with the requested 
 
 it('remembers different edits for each dropdown entry, including two using the same renderer', () => {
   const book = new PortalPresetBook({ ...organicPortalDefaults, portalSpeed: 2.7 });
-  expect(book.select('plain').portalSpeed).toBe(2.7);
+  expect(book.select('noise-bloom').portalSpeed).toBe(2.7);
   book.select('galaxy-spiral');
   book.remember({ ...book.current.settings, portalSpeed: 1.9, portalSpiralLevels: 1 });
   expect(book.select('galaxy-lumpy').portalSpeed).toBe(4.8);

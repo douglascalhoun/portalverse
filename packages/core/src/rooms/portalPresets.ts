@@ -38,7 +38,7 @@ export class PortalPresetBook {
   private readonly entries = new Map<string, PortalPreset>();
   constructor(active: OrganicPortalSettings, saved?: unknown) {
     for (const preset of portalPresetDefaults) this.entries.set(preset.id, { ...preset, settings: { ...preset.settings } });
-    this.selectedId = this.entries.has(active.portalVariation) ? active.portalVariation : 'plain';
+    this.selectedId = this.entries.has(active.portalVariation) ? active.portalVariation : organicPortalDefaults.portalVariation;
     this.remember(active);
     if (!saved || typeof saved !== 'object') return;
     const data = saved as Partial<PortalPresetExport>;

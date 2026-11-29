@@ -69,6 +69,8 @@ export function createOrganicPortal(portal: PortalDefinition, options: { passage
   group.add(aperture, rim);
   const reshape = () => {
     rim.visible = settings.portalOutline;
+    rimMaterial.color.set(settings.portalOutlineColor);
+    rimMaterial.opacity = settings.portalOutlineOpacity;
     if (settings.portalVariation === 'galaxy-spiral') {
       layered ??= new LayeredSpiralPortal();
       layered.update(elapsed, phase, settings.portalWobble, settings,
@@ -121,7 +123,6 @@ export function createOrganicPortal(portal: PortalDefinition, options: { passage
       elapsed += delta * settings.portalSpeed;
       reshape();
     },
-    setProximity: proximity => { rimMaterial.opacity = .52 + THREE.MathUtils.clamp(proximity, 0, 1) * .13; },
     dispose() {
       if (disposed) return;
       disposed = true;

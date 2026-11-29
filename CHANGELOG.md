@@ -2,6 +2,13 @@
 
 Notable changes and design decisions in **Portalverse**, newest first. Each section names the commit(s) it shipped in and the *why* behind each decision so contributors and their agents stay in sync across sessions.
 
+## Warp portals — Noise Bloom default and outline styling — Unreleased (2026-11-28)
+
+### Changed
+
+- Preserved all evolving spiral/noise experiments in `205cd1c`, then selected **Noise · Bloom** as the shipped default following JP's preference. Existing saved selections and the comparison options remain available.
+- Added outline color and opacity controls, saved independently per portal preset and included in JSON exports. Both hide when the outline is disabled. Opacity is exact, including zero; approaching the portal no longer overrides it with proximity brightening.
+
 ## Warp controls — actually hide irrelevant sliders — Unreleased (2026-11-28)
 
 ### Fixed

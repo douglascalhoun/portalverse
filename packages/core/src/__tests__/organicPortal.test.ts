@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import * as THREE from 'three/webgpu';
 import { createArchwayPortal } from '../engine/PortalMesh';
 import { organicPortalRadius } from '../engine/OrganicPortal';
@@ -9,8 +9,25 @@ import { PORTAL_CENTER_Y } from '../portal/roomLayout';
 const make = () => createArchwayPortal({ id: 'test-organic', label: 'Test', targetWorldId: 'jp-reef',
   position: [0, 0, 0], visualStyle: 'organic' }, { routeGate: true });
 
+const plainSettings = { ...organicPortalDefaults, portalVariation: 'plain' };
+
 describe('organic portal openings', () => {
+  beforeEach(() => setOrganicPortalSettings(plainSettings));
   afterEach(() => setOrganicPortalSettings(organicPortalDefaults));
+  it('applies outline color and exact opacity across live updates, including zero', () => {
+    const handle = make();
+    try {
+      const rim = handle.group.children.find(child => child.name === 'Organic portal fine rim') as THREE.Mesh<THREE.BufferGeometry, THREE.MeshBasicMaterial>;
+      setOrganicPortalSettings({ ...organicPortalDefaults, portalOutlineColor: '#ff8800', portalOutlineOpacity: .23 });
+      handle.update!(1, 5);
+      handle.setProximity?.(1);
+      expect(rim.material.color.getHexString()).toBe('ff8800');
+      expect(rim.material.opacity).toBe(.23);
+      setOrganicPortalSettings({ ...organicPortalDefaults, portalOutlineOpacity: 0 });
+      handle.setProximity?.(1);
+      expect(rim.material.opacity).toBe(0);
+    } finally { handle.dispose!(); }
+  });
   it('stays approximately circular and morphs freely through the floor plane', () => {
     const handle = make();
     const positions = handle.aperture.geometry.getAttribute('position');
@@ -80,7 +97,7 @@ describe('organic portal openings', () => {
       };
       expect(findIsland()).toBeUndefined();
       for (const portalVariation of ['strips', 'blobs', 'both'] as const) {
-        setOrganicPortalSettings({ ...organicPortalDefaults, portalVariation });
+        setOrganicPortalSettings({ ...plainSettings, portalVariation });
         handle.group.updateMatrixWorld(true);
         const point = findIsland()!;
         expect(point).toBeDefined();
@@ -90,7 +107,7 @@ describe('organic portal openings', () => {
         expect(detectCameraCrossing(handle, origin, origin.clone().setZ(-1))).toBeNull();
         expect(handle.group.children).toHaveLength(2);
       }
-      setOrganicPortalSettings(organicPortalDefaults);
+      setOrganicPortalSettings(plainSettings);
       expect(findIsland()).toBeUndefined();
     } finally { handle.dispose!(); }
   });
@@ -101,15 +118,15 @@ describe('organic portal openings', () => {
     handle.aperture.material = live;
     try {
       const rim = handle.group.children.find(child => child.name === 'Organic portal fine rim')!;
-      setOrganicPortalSettings({ ...organicPortalDefaults, portalVariation: 'lava-mixed', portalOutline: false });
+      setOrganicPortalSettings({ ...plainSettings, portalVariation: 'lava-mixed', portalOutline: false });
       expect(rim.visible).toBe(false);
       expect(handle.aperture.material).toBe(live);
       handle.update!(1, 5);
       expect(handle.aperture.material).toBe(live);
-      setOrganicPortalSettings({ ...organicPortalDefaults, portalVariation: 'lava-blobs', portalOutline: true });
+      setOrganicPortalSettings({ ...plainSettings, portalVariation: 'lava-blobs', portalOutline: true });
       expect(rim.visible).toBe(true);
       expect(handle.aperture.material).toBe(live);
-      setOrganicPortalSettings(organicPortalDefaults);
+      setOrganicPortalSettings(plainSettings);
       expect(handle.aperture.geometry.getAttribute('position').count).toBe(162);
     } finally { handle.dispose!(); live.dispose(); }
   });
@@ -120,11 +137,11 @@ describe('organic portal openings', () => {
     const vertices = () => Array.from(positions.array);
     try {
       handle.update!(1, 10);
-      setOrganicPortalSettings({ ...organicPortalDefaults, portalSpeed: 0 });
+      setOrganicPortalSettings({ ...plainSettings, portalSpeed: 0 });
       const frozen = vertices();
       handle.update!(1, 20);
       expect(vertices()).toEqual(frozen);
-      setOrganicPortalSettings({ ...organicPortalDefaults, portalSpeed: 3 });
+      setOrganicPortalSettings({ ...plainSettings, portalSpeed: 3 });
       expect(vertices()).toEqual(frozen);
       handle.update!(1 / 60, 20 + 1 / 60);
       expect(Math.abs(positions.getX(1) - frozen[3])).toBeLessThan(.01);
@@ -132,7 +149,7 @@ describe('organic portal openings', () => {
       handle.update!(1 / 60, 20 + 1 / 60);
       handle.update!(1 / 60, 1); // snapshot pose must not rewind the clock
       expect(vertices()).toEqual(once);
-      setOrganicPortalSettings({ ...organicPortalDefaults, portalWobble: 0 });
+      setOrganicPortalSettings({ ...plainSettings, portalWobble: 0 });
       for (let i = 1; i < 162; i++) expect(Math.hypot(positions.getX(i), positions.getY(i))).toBeCloseTo(PORTAL_CENTER_Y, 5);
     } finally { handle.dispose!(); }
   });
@@ -142,17 +159,17 @@ describe('organic portal openings', () => {
     const live = new THREE.MeshBasicMaterial();
     handle.aperture.material = live;
     try {
-      setOrganicPortalSettings({ ...organicPortalDefaults, portalVariation: 'galaxy-spiral', portalSpiralLevels: 3, portalSpiralSpacing: 1.2 });
+      setOrganicPortalSettings({ ...plainSettings, portalVariation: 'galaxy-spiral', portalSpiralLevels: 3, portalSpiralSpacing: 1.2 });
       const g = handle.aperture.geometry;
       expect(g.userData.galaxyLayers).toBe(3);
       expect(g.boundingBox!.min.z).toBeCloseTo(-2.4);
       expect(g.boundingBox!.max.z).toBeCloseTo(0);
       handle.update!(1, 10);
-      setOrganicPortalSettings({ ...organicPortalDefaults, portalVariation: 'galaxy-spiral', portalSpiralLevels: 3, portalSpeed: 0 });
+      setOrganicPortalSettings({ ...plainSettings, portalVariation: 'galaxy-spiral', portalSpiralLevels: 3, portalSpeed: 0 });
       const frozen = Array.from(g.getAttribute('position').array);
       handle.update!(1, 20);
       expect(Array.from(g.getAttribute('position').array)).toEqual(frozen);
-      setOrganicPortalSettings({ ...organicPortalDefaults, portalVariation: 'galaxy-spiral', portalSpiralLevels: 1, portalSpeed: 0 });
+      setOrganicPortalSettings({ ...plainSettings, portalVariation: 'galaxy-spiral', portalSpiralLevels: 1, portalSpeed: 0 });
       expect(g.userData.galaxyLayers).toBe(1);
       expect(g.boundingBox!.min.z).toBe(0);
       expect(handle.aperture.material).toBe(live);

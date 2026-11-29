@@ -14,6 +14,8 @@ export const portalVariations = [
 ] as const;
 export interface OrganicPortalSettings extends SpiralSettings, PortalExperimentSettings {
   portalOutline: boolean;
+  portalOutlineColor: string;
+  portalOutlineOpacity: number;
   portalSpeed: number;
   portalWobble: number;
   portalVariation: typeof portalVariations[number]['value'];
@@ -21,7 +23,8 @@ export interface OrganicPortalSettings extends SpiralSettings, PortalExperimentS
 export const organicPortalDefaults: OrganicPortalSettings = {
   ...spiralDefaults,
   ...portalExperimentDefaults,
-  portalSpeed: 1, portalWobble: 1, portalVariation: 'plain', portalOutline: true,
+  portalSpeed: 1, portalWobble: 1, portalVariation: 'noise-bloom', portalOutline: true,
+  portalOutlineColor: '#b5c8dc', portalOutlineOpacity: .52,
 };
 let current = { ...organicPortalDefaults };
 const listeners = new Set<(settings: OrganicPortalSettings) => void>();
