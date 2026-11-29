@@ -1,8 +1,8 @@
 import * as THREE from 'three/webgpu';
 import {
-  Fn, If, abs, cameraPosition, clamp, cos, dFdx, dFdy, dot, exp, float, fwidth, length, max, min, mix,
+  Fn, If, abs, blendOverlay, cameraPosition, clamp, cos, dFdx, dFdy, dot, exp, float, fwidth, length, max, min, mix,
   mx_noise_float, normalize, positionLocal, positionWorld, pow, reflect, smoothstep, sqrt, uniform,
-  vec2, vec3, vec4,
+  vec2, vec3, vec4, viewportTexture,
 } from 'three/tsl';
 import { warpDefaults, type WarpSettings } from '../../warpTuning';
 import { starRadiance } from './deepSky';
@@ -19,7 +19,7 @@ export interface ForcefieldFloor {
   mesh: THREE.Mesh;
   state: FieldState;
   update(feet: THREE.Vector3 | null | undefined, dt: number): void;
-  setSettings(settings: Pick<WarpSettings, 'opacityDefault' | 'opacityActive'> & Partial<Pick<WarpSettings, 'flickerMin' | 'flickerMax' | 'flickerSpeed' | 'flickerScale'>>): void;
+  setSettings(settings: Pick<WarpSettings, 'opacityDefault' | 'opacityActive'> & Partial<Pick<WarpSettings, 'flickerMin' | 'flickerMax' | 'flickerSpeed' | 'flickerScale' | 'reflectionOpacity' | 'reflectionBlend'>>): void;
   dispose(): void;
 }
 
@@ -152,6 +152,7 @@ function foam(s: Shared): Shade {
  */
 export function createForcefieldFloor(options: {
   radius: number; gateRadius: number; accent: string; galaxyDir: THREE.Vector3; style: FloorStyle;
+  galaxyReflection?: { sample(origin: N, ray: N): N };
 }): ForcefieldFloor {
   const outer = Math.min(options.radius, OUTER_RADIUS);
   const gate = options.gateRadius;
@@ -247,6 +248,43 @@ export function createForcefieldFloor(options: {
   mesh.position.y = 0.004;
   mesh.renderOrder = 2;
   mesh.userData.glow = state;
+  const reflectionOpacity = uniform(warpDefaults.reflectionOpacity);
+  let reflectionBlend = -1;
+  let reflectionMaterial: THREE.MeshBasicNodeMaterial | undefined;
+  let reflectionSurface: N;
+  let overlaySurface: N;
+  let subtractSurface: N;
+  // Overlay and clamped subtraction need the actual backdrop; other shaders skip this copy.
+  // the galaxy photograph itself remains a single capture in every mode.
+  const backdropTextures = new Set<THREE.Texture>();
+  if (options.galaxyReflection) {
+    reflectionMaterial = new THREE.MeshBasicNodeMaterial({ transparent: true, depthWrite: false, fog: false,
+      side: THREE.FrontSide, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneFactor });
+    reflectionMaterial.name = 'Galaxy photograph reflection';
+    const reflectedSurface = Fn(() => {
+      const ray = positionWorld.sub(cameraPosition).normalize();
+      // Reflect across the stable horizontal surface, with only a gentle broad bend.
+      const normal = normalize(vec3(
+        mx_noise_float(vec3(positionWorld.xz.mul(.18), time.mul(.018))).mul(.002), 1,
+        mx_noise_float(vec3(positionWorld.xz.mul(.18).add(19), time.mul(.018))).mul(.002)));
+      const photo = options.galaxyReflection!.sample(positionWorld, reflect(ray, normal)).toVar();
+      const radialFade = float(1).sub(smoothstep(outer - 2.5, outer - .1, length(positionLocal.xz)));
+      const enabled = smoothstep(0, .005, max(resting, active));
+      const opacity = reflectionOpacity.mul(radialFade).mul(enabled);
+      // Luminance-keyed coverage prevents Normal mode from painting a black image rectangle.
+      const ink = smoothstep(.001, .045, max(max(photo.r, photo.g), photo.b));
+      return vec4(photo.mul(opacity), opacity.mul(ink));
+    })();
+    reflectionSurface = reflectedSurface;
+    reflectionMaterial.colorNode = reflectedSurface.rgb;
+    reflectionMaterial.opacityNode = reflectedSurface.a;
+    const reflection = new THREE.Mesh(geometry, reflectionMaterial);
+    reflection.name = 'Galaxy photograph reflection';
+    reflection.position.y = .001;
+    reflection.renderOrder = 3;
+    reflection.raycast = () => {};
+    mesh.add(reflection);
+  }
   return {
     mesh, state,
     update(player, dt) {
@@ -259,6 +297,39 @@ export function createForcefieldFloor(options: {
       }
     },
     setSettings(settings) {
+      reflectionOpacity.value = settings.reflectionOpacity ?? warpDefaults.reflectionOpacity;
+      const blend = settings.reflectionBlend ?? warpDefaults.reflectionBlend;
+      if (reflectionMaterial && blend !== reflectionBlend) {
+        reflectionBlend = blend;
+        reflectionMaterial.blendEquation = blend === 4 ? THREE.ReverseSubtractEquation : THREE.AddEquation;
+        reflectionMaterial.blendSrc = blend === 5 ? THREE.DstColorFactor : THREE.OneFactor;
+        reflectionMaterial.blendDst = blend === 1 ? THREE.OneMinusSrcColorFactor
+          : blend === 2 || blend === 3 || blend === 5 ? THREE.OneMinusSrcAlphaFactor : THREE.OneFactor;
+        reflectionMaterial.blendEquationAlpha = THREE.AddEquation;
+        reflectionMaterial.blendSrcAlpha = THREE.OneFactor;
+        reflectionMaterial.blendDstAlpha = THREE.OneMinusSrcAlphaFactor;
+        if ((blend === 3 || blend === 4) && !overlaySurface) {
+          const backdrop = viewportTexture();
+          backdropTextures.add(backdrop.value);
+          const getTexture = backdrop.getTextureForReference.bind(backdrop);
+          backdrop.getTextureForReference = reference => {
+            const texture = getTexture(reference);
+            backdropTextures.add(texture);
+            return texture;
+          };
+          // Standard Overlay: multiply dark backdrop channels, screen light ones.
+          // Apply opacity after the blend, preserving the soft photograph boundary.
+          const source = clamp(reflectionSurface.rgb.div(max(reflectionSurface.a, .00001)), 0, 1);
+          overlaySurface = blendOverlay(backdrop.rgb, source).mul(reflectionSurface.a);
+          // HDR targets permit negatives; clamp the amount removed so tone mapping
+          // cannot turn negative subtraction results back into bright pixels.
+          subtractSurface = min(reflectionSurface.rgb, max(backdrop.rgb, 0));
+        }
+        reflectionMaterial.colorNode = blend === 3 ? overlaySurface
+          : blend === 4 ? subtractSurface
+          : blend === 5 ? min(reflectionSurface.rgb, reflectionSurface.a) : reflectionSurface.rgb;
+        reflectionMaterial.needsUpdate = true;
+      }
       resting.value = settings.opacityDefault;
       active.value = settings.opacityActive;
       flickerMin.value = settings.flickerMin ?? warpDefaults.flickerMin;
@@ -269,6 +340,8 @@ export function createForcefieldFloor(options: {
     dispose() {
       geometry.dispose();
       material.dispose();
+      reflectionMaterial?.dispose();
+      for (const texture of backdropTextures) texture.dispose();
       mesh.removeFromParent();
     },
   };

@@ -3,6 +3,7 @@ import type { WarpVariantDefinition, WarpVariantInstance, WarpVariantOptions } f
 import { createDeepSky, createNearStars } from './deepSky';
 import { createForcefieldFloor, type FloorStyle } from './floor';
 import { createLayeredGalaxy, galaxyFrame } from './galaxy';
+import { createGalaxySnapshot } from './galaxySnapshot';
 
 /**
  * Claude's warp-junction designs. Both share one living, three-dimensional galaxy (real
@@ -18,9 +19,11 @@ async function createClaudeVariant(options: WarpVariantOptions, style: FloorStyl
   const nearStars = createNearStars();
   root.add(nearStars);
   await options.breathe();
+  const galaxySnapshot = style === 'quiet-glow' ? createGalaxySnapshot(galaxy.group, frame) : undefined;
   const floor = createForcefieldFloor({
     radius: options.radius, gateRadius: options.gateRadius, accent: options.accent,
     galaxyDir: frame.centre, style,
+    galaxyReflection: galaxySnapshot,
   });
   root.add(floor.mesh);
   await options.breathe();
@@ -34,6 +37,7 @@ async function createClaudeVariant(options: WarpVariantOptions, style: FloorStyl
       if (disposed) return;
       disposed = true;
       floor.dispose();
+      galaxySnapshot?.dispose();
       galaxy.dispose();
       nearStars.geometry.dispose();
       (nearStars.material as THREE.Material).dispose();

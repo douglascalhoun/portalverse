@@ -1151,7 +1151,7 @@ export class PortalPreviews {
 
   /** Four corner hits inside a convex opening (or a guaranteed solid core)
    * mean the entire viewport looks through it. Never use a noisy outer contour. */
-  private fillsView(aperture: Aperture, viewer: THREE.PerspectiveCamera): boolean {
+  fillsView(aperture: Aperture, viewer: THREE.PerspectiveCamera): boolean {
     const coreRadius = aperture.userData.portalCoreRadius as number | undefined;
     const solidCore = typeof coreRadius === 'number' && Number.isFinite(coreRadius) && coreRadius > 0;
     if (!solidCore && !(aperture.geometry instanceof THREE.PlaneGeometry || aperture.geometry instanceof THREE.CircleGeometry)) return false;

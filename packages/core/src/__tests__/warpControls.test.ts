@@ -25,7 +25,7 @@ it('opens Warp controls with K, leaves H to Help, applies dropdown/sliders, and 
   const body = new Element('body');
   const window = new EventTarget();
   const storage = new Map<string, string>();
-  storage.set('portalverse.warp.controls.v2', JSON.stringify({ portalVariation: 'galaxy-flow', portalOutlineColor: '#ff0000', portalOutlineOpacity: .8, portalOutline: false }));
+  storage.set('portalverse.warp.controls.v2', JSON.stringify({ reflectionOpacity: .8, reflectionBlend: 5, portalVariation: 'galaxy-flow', portalOutlineColor: '#ff0000', portalOutlineOpacity: .8, portalOutline: false }));
   const document = { body, pointerLockElement: {} as object | null,
     createElement: (tag: string) => new Element(tag),
     exitPointerLock: vi.fn(() => { document.pointerLockElement = null; }),
@@ -48,6 +48,8 @@ it('opens Warp controls with K, leaves H to Help, applies dropdown/sliders, and 
     cleanup = mountWarpControls([{ id: 'claude-quiet-glow', label: 'Model design', description: 'A comparison', preset: { opacityDefault: .01, opacityActive: .03, galaxySpeed: 16, flickerMin: .29, flickerMax: 1.17, flickerSpeed: .7, flickerScale: 4.9 }, create: () => { throw new Error('Not mounted by controls'); } }]);
     const panel = body.children[0].children[1];
     expect(settings).toMatchObject({ portalVariation: 'noise-bloom', portalOutline: true, portalOutlineColor: '#b5c8dc', portalOutlineOpacity: .03 });
+    expect(settings).toMatchObject({ reflectionOpacity: .04, reflectionBlend: 1 });
+    expect(storage.get('portalverse.reflection.screen-4pct.v1')).toBe('applied');
     expect(storage.get('portalverse.portal.pale-outline-3pct.v1')).toBe('applied');
     for (const preset of JSON.parse(storage.get('portalverse.portal.presets.v1')!).portals) {
       expect(preset.settings).toMatchObject({ portalOutline: true, portalOutlineColor: '#b5c8dc', portalOutlineOpacity: .03 });
@@ -168,6 +170,28 @@ it('opens Warp controls with K, leaves H to Help, applies dropdown/sliders, and 
     portalVariation.value = 'galaxy-flow'; portalVariation.dispatchEvent(new Event('change'));
     expect(pitch.value).toBe('19');
     expect(pitch.parent!.style.display).toBe('block');
+    const { mountReflectionControls } = await import('../rooms/reflectionControls');
+    let closeReflection = mountReflectionControls();
+    try {
+      const opacity = body.find('Reflection opacity')!;
+      opacity.value = '.37'; opacity.dispatchEvent(new Event('input'));
+      const blend = body.find('Reflection blend')!;
+      blend.value = '1'; blend.dispatchEvent(new Event('change'));
+      expect(settings).toMatchObject({ reflectionOpacity: .37, reflectionBlend: 1 });
+      expect(JSON.parse(storage.get('portalverse.warp.controls.v2')!)).toMatchObject({ reflectionOpacity: .37, reflectionBlend: 1 });
+      expect(blend.children.map(option => option.textContent)).toEqual(['Add', 'Screen', 'Normal', 'Overlay', 'Subtract', 'Multiply']);
+      for (const value of [3, 4, 5, 0]) {
+        blend.value = String(value); blend.dispatchEvent(new Event('change'));
+        expect(settings.reflectionBlend).toBe(value);
+        expect(JSON.parse(storage.get('portalverse.warp.controls.v2')!).reflectionBlend).toBe(value);
+      }
+      body.find('Toggle reflection controls')!.click();
+      expect(body.find('Galaxy reflection controls')!.children[1].hidden).toBe(true);
+      closeReflection();
+      closeReflection = mountReflectionControls();
+      expect(body.find('Galaxy reflection controls')!.children[1].hidden).toBe(true);
+      expect(body.find('Reflection opacity')!.value).toBe('0.37');
+    } finally { closeReflection(); }
     await new Promise(resolve => setTimeout(resolve, 0));
     expect(revokeUrl).toHaveBeenCalledWith('blob:portal-test');
     cleanup(); cleanup = undefined;

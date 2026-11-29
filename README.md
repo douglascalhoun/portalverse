@@ -5,7 +5,7 @@ An open-source, community-built **Three.js WebGPU + TSL** portal metaverse where
 - **Play Live:** [portalverse-server-production.up.railway.app](https://portalverse-server-production.up.railway.app)
 - **Add Your Room or Improve the Code:** Clone this repo, drop a folder in `worlds/<your-room>/` (or edit shared engine/UI code), and run `pnpm submit`! Passing PRs **auto-merge into `main` and deploy live in ~2 minutes**.
 
-Every contributed room is linked into one seamless circular promenade loop with live perspective-correct portal previews, real-time multiplayer presence, live portal linking, and federated portal handoffs between servers.
+The default walking route connects the polished community rooms through a circuit with three four-way warp rooms. Walking straight still tours every room; turning at a junction lets you join another part of the circuit. Live perspective-correct portal previews, real-time multiplayer presence, player-created links, and federated handoffs connect the worlds.
 
 ## Clone & Run Locally
 
@@ -69,24 +69,112 @@ See [COLLAB.md](./COLLAB.md#building-your-room) for the full room authoring cont
 
 ## Community Rooms & Features
 
-- **Seamless Circular Portal Loop (`registry.json`)** — currently 14 community rooms and growing:
-  1. **Eric's Room (`worlds/eric-world`)** — Cyan holographic studio (`ericrius1`).
-  2. **JP's Solarpunk Meadow (`worlds/jp-world`)** — Sunlit meadow with 26,000 Bezier-elastica grass blades, California wildflowers, and solar arches (`jpwhitaker`).
-  3. **Breezy Plant Garden (`worlds/jp-garden`)** — Giant flat-coloured tropical plants swaying in the breeze and bending away as you pass (`jpwhitaker`).
-  4. **Kāneʻohe Fishpond (`worlds/fishpond`)** — Hawaiian coastal *loko iʻa* boardwalk over turquoise TSL lagoon water, basalt walls, swaying palms, reef fish, and Koʻolau cliffs (`jpwhitaker`).
-  5. **Coral Reef Walk (`worlds/jp-reef`)** — A sea-floor path through a coral canyon with caustic light, jellyfish, fish schools, a turtle, and a manta ray (`jpwhitaker`).
-  6. **Apartment (`worlds/jp-apartment`)** — An open-plan loft above the night city, with warm lamps and a shiba that follows you around (`jpwhitaker`).
-  7. **Abyss (`worlds/jp-abyss`)** — A crooked path of ancient floating stones high above a chasm of drifting fog, glowing from beneath and trailing smoke, with needle spires rising out of the murk (`jpwhitaker`).
-  8. **Palace Lagoon (`worlds/eric-palace-lagoon`)** — Earth's Palace of Fine Arts across a mirror-still lagoon at golden hour, from a wind-blown wildflower meadow. The first room drawn with [weft](https://github.com/ericrius1/weft) instead of Three.js, composited with depth through the engine's GPU layers (`ericrius1`).
-  9. **Laser Forcefield Arena (`worlds/laser-lab`)** — Pitch-black light-show gallery with sweeping volumetric TSL laser fans, pulsing scanline forcefield walls, and floating prisms (`jpwhitaker`).
-  10. **Alpine Snow Run (`worlds/alpine-sled`)** — Twilight snow promenade with lantern-lit sled fences, frosted fir forests, alpenglow peaks, toboggans, and drifting snow (`jpwhitaker`).
-  11. **Bioluminescent Redwood Grove (`worlds/eric-biolum-grove`)** — Nocturnal redwood cathedral under TSL aurora curtains, player-reactive glowing mushrooms, and drifting firefly spores (`ericrius1`).
-  12. **Golden Cloud Observatory (`worlds/eric-sun-observatory`)** — Floating marble-and-brass celestial bridge above a sunset TSL cloud sea, crowned by colossal rotating brass armillary rings (`ericrius1`).
-  13. **Honey in da Hood Ya Heard (`worlds/honey-hood`)** — A winding road of light-up tiles through honey-dripping trees, golden plants, and a fire hydrant, under a giant bee in a blue jacket who eats passing birds (`simplesessions`).
-  14. **Sector 9 Rain Corner (`worlds/doug-cassette-station`)** — A dense Neo-Tokyo Blade Runner street corner under a dead-channel static sky behind low rain clouds, with a full day/night & dynamic rain cycle, White Dragon open-air noodle bar, 3 scheduled corner shops, future-punks & bio-engineered animal-hybrid humans (kitsune, neko, okami, usagi) walking and riding neon scooters before dissolving into transparent polygon meshes at the edge, a rare Electro-Punk Trolley picking up bus-stop passengers, interactive NPC dialogue, and 5 hidden easter eggs (`douglascalhoun`).
+The default route contains **15 polished rooms plus 3 warp rooms** (18 unique locations). Archived rooms and comparison studies are excluded from the normal circuit; the registry flags `inRotation: false` and `comparisonOnly` control that selection.
+
+| Room | Contributor | Description |
+| --- | --- | --- |
+| Coral Reef Walk | JP | A sea-floor path through coral, fish schools and drifting jellyfish. |
+| Jungle Path | JP | A winding dirt path between layered leaf walls and peripheral yellow eyes. |
+| Apartment | JP | A warm loft above the night city with a following shiba. |
+| Relay | JP | Ranks of rack cages over a black mirror floor, with orange glyphs chasing their LED rims. |
+| Abyss | JP | Ancient floating stones over a chasm of fog and glowing spires. |
+| Visage | JP | Colossal weathered faces, black mirrored eyes and crimson pools. |
+| Palace Lagoon | Eric | The Palace of Fine Arts and lagoon, rendered with [weft](https://github.com/ericrius1/weft). |
+| Laser Forcefield Arena | JP | A dark gallery of lasers, forcefields and floating prisms. |
+| Alpine Snow Run | JP | A twilight snow promenade with lanterns and frosted firs. |
+| Bioluminescent Redwood Grove | Eric | A nocturnal forest with auroras, glowing mushrooms and spores. |
+| Golden Cloud Observatory | Eric | A marble-and-brass bridge above clouds and beneath rotating armillary rings. |
+| Honey in da Hood Ya Heard | simplesessions | A winding road through honey trees beneath a giant bee. |
+| Sector 9 Rain Corner | douglascalhoun | A rainy Neo-Tokyo street with shops, inhabitants and interactive stories. |
+| Frostfire Hollow | simplesessions | A lava cavern and horned fire monster, with switches that freeze the cave into slippery ice. |
+| Starlight Dance Pavilion | Eric | A celestial dance stage with performers, spells and interactive props. |
+
+### Room map and looping rules
+
+Each colored junction below is **one physical warp room**, even though the straight-through circuit visits it twice. Arrows show the forward tour; every connection also has a reciprocal doorway for returning the other way. Diagram line angles are schematic: use the opposite-door pairs in the table below to determine what counts as straight.
+
+```mermaid
+flowchart LR
+  jade(("Jade warp"))
+  amber(("Amber warp"))
+  violet(("Violet warp"))
+  reef["Coral Reef Walk"]
+  jungle["Jungle Path"]
+  apartment["Apartment"]
+  relay["Relay"]
+  abyss["Abyss"]
+  visage["Visage"]
+  palace["Palace Lagoon"]
+  laser["Laser Forcefield Arena"]
+  alpine["Alpine Snow Run"]
+  grove["Redwood Grove"]
+  observatory["Golden Cloud Observatory"]
+  honey["Honey in da Hood"]
+  sector["Sector 9 Rain Corner"]
+  frost["Frostfire Hollow"]
+  pavilion["Starlight Pavilion"]
+
+  reef --> jungle
+  jungle --> jade
+  jade --> apartment
+  apartment --> relay
+  relay --> abyss
+  abyss --> jade
+  jade --> visage
+  visage --> palace
+  palace --> amber
+  amber --> laser
+  laser --> alpine
+  alpine --> grove
+  grove --> amber
+  amber --> observatory
+  observatory --> honey
+  honey --> violet
+  violet --> sector
+  sector --> frost
+  frost --> pavilion
+  pavilion --> violet
+  violet --> reef
+
+  classDef jadeRoom fill:#123d31,stroke:#70dfbd,color:#ffffff
+  classDef amberRoom fill:#49351b,stroke:#efc276,color:#ffffff
+  classDef violetRoom fill:#33234b,stroke:#bca1ef,color:#ffffff
+  class jade jadeRoom
+  class amber amberRoom
+  class violet violetRoom
+```
+
+**Straight means leave through the door opposite the one you entered:** `entrance ↔ exit` or `west ↔ east`. In an ordinary room, continue from entrance to exit (or vice versa). In a warp room, the two straight paths are:
+
+| Warp room | Entrance ↔ exit axis | West ↔ east axis |
+| --- | --- | --- |
+| Jade | Abyss ↔ Visage | Jungle Path ↔ Apartment |
+| Amber | Redwood Grove ↔ Golden Cloud Observatory | Palace Lagoon ↔ Laser Forcefield Arena |
+| Violet | Starlight Pavilion ↔ Coral Reef Walk | Honey in da Hood ↔ Sector 9 Rain Corner |
+
+**Keep going straight:** starting at any doorway and repeatedly taking its opposite tours all 15 polished rooms, then returns through the doorway opposite your original departure. Each ordinary room is visited once and each warp room twice, through its two different axes: 21 room visits in a complete circuit, without adding duplicate rooms to the catalog.
+
+**Turn left or right at a warp room:** you join a different point/direction on that same circuit. Continue straight after the turn and you eventually return to that warp room through the opposite of the door you chose. You may encounter the same warp room on its other axis along the way. Repeated additional turns can create shorter loops; visiting every room is guaranteed by continuing straight, not by arbitrary turns.
+
+For example, from Coral Reef Walk, the forward tour is:
+
+```text
+Reef → Jungle → Jade (west→east) → Apartment → Relay → Abyss
+     → Jade (entrance→exit) → Visage → Palace → Amber (west→east)
+     → Laser → Alpine → Redwood Grove → Amber (entrance→exit)
+     → Observatory → Honey → Violet (west→east) → Sector 9
+     → Frostfire → Starlight → Violet (entrance→exit) → Reef
+```
+
+There are **no direct warp-to-warp links**. The normal room order is preserved while the junctions make it possible to change course. [registry.json](./registry.json) defines the connections, [routeNetwork.ts](./packages/core/src/portal/routeNetwork.ts) defines opposite doors and nearby rooms, and [warpRooms.test.ts](./packages/core/src/__tests__/warpRooms.test.ts) verifies the complete circuit from every doorway.
+
+Preloading follows the actual connections **two portal hops** out, including branches at junctions. Moving a demanding room can therefore affect more than its immediate neighbors.
+
+### Portal rendering and multiplayer
+
 - **Seamless Circular Portals & 3rd-Person Traversal**:
   - Perspective-correct live portal windows at screen resolution, two rooms deep along the loop, so the portal at the far end of the next room is already live and stays steady as you walk through. Portals beyond that show snapshots.
-  - A distance-compressed lens that keeps distant doors small, zero-dip 3rd-person walk-through crossings (forward or backing in) with mirrored character transit, and an organic liquid-membrane warp that builds as you walk into a portal's warp zone.
+  - A distance-compressed lens keeps distant doors small. Third-person crossings preserve character/camera offsets; an organic noise reveal grows from the existing portal opening to cover leftover old-room areas during an angled handoff, sharing the liquid warp and chromatic effect. Full-view crossings bypass the reveal.
 - **Round Preload Gate**:
   - Preloads WebGPU, adjacent rooms, portal snapshots, and post-processing pipelines behind a circular click-to-enter curtain gate for stutter-free room transitions.
 - **Direct Shareable Links & Real-Time Co-op (`M` / `P`)**:
@@ -123,7 +211,7 @@ portalverse/
 │   └── server/              # Authoritative WebSocket room, presence & dynamic portal server
 ├── worlds/                  # One folder per community room — add yours here!
 │   ├── <your-room>/         # Your contributed room (index.ts + local assets)
-│   └── ...                  # 14 community rooms currently in the loop
+│   └── ...                  # 15 polished rooms + 3 warp junctions in the default route
 ├── registry.json            # World catalog, loop order & spawn manifest
 ├── COLLAB.md                # Full contributor & room authoring guide
 ├── AGENTS.md                # Coding agent conventions & deploy checklist

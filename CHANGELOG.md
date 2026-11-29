@@ -2,6 +2,62 @@
 
 Notable changes and design decisions in **Portalverse**, newest first. Each section names the commit(s) it shipped in and the *why* behind each decision so contributors and their agents stay in sync across sessions.
 
+## Documentation — room map and warp-loop rules — Unreleased (2026-11-28)
+
+### Changed
+
+- Replaced the README's obsolete 14-room list with the current 15 polished rooms and three warp junctions. Added a Mermaid room graph, opposite-door table, complete straight-through itinerary, and an explanation of how turns rejoin the circuit.
+- Documented that the 18 unique locations produce 21 visits per full straight-through circuit because each warp room is visited on both axes. Explained reciprocal links, excluded comparison rooms, no direct warp-to-warp connections, and two-hop graph preloading.
+- Room ownership, room order and Palace Lagoon remain unchanged. This documents the implemented route rather than applying the proposed Palace/Observatory swap.
+
+## Portal crossings — growing organic reveal — Unreleased (2026-11-28)
+
+### Added
+
+- Local portal handoffs now grow the actual visible aperture into a full-screen, noise-shaped reveal over up to 0.32 seconds. Areas already inside the opening stay revealed. This covers third-person sideways camera handoffs that previously popped the remaining old-room scenery away.
+- The two views combine before the existing liquid warp and chromatic sampling, so they share one continuous effect. Crossings whose portal already fills the view bypass the reveal entirely.
+
+### Design & engineering decisions
+
+- Preserve one HDR outgoing frame, keep the destination live, and build a 256px nearest-aperture distance field once per partial-view handoff. Full-resolution single-channel coverage preserves the original contour; a fixed noise field keeps expansion monotonic. Detached portal pieces seed growth too. An off-screen opening starts at the nearest screen edge.
+- Reversing during a reveal captures its current composite before reusing the snapshot. Viewport resize and explicit room jumps cancel stale masks. The mobile-lite profile retains its existing direct rendering without this extra post-processing.
+- No second live room render runs throughout the transition. Additional costs are an HDR retained frame, a coverage texture, small distance-field buffers, one-time mask passes, and extra sampling during growth. The held outgoing perspective may be noticeable during fast camera movement; live browser timing remains to be measured.
+
+## Galaxy reflection — Screen at 4% — Unreleased (2026-11-28)
+
+### Changed
+
+- Set the reflection to Screen blending at 4% opacity for a faint luminous reflection. A one-time saved-settings migration applies this selection to existing browsers, preserving subsequent manual adjustments.
+
+## Galaxy reflection — additional blend modes — Unreleased (2026-11-28)
+
+### Added
+
+- Added Overlay, Subtract and Multiply to the reflection blend menu, alongside Add (previously Add glow), Screen and Normal. Every mode uses the existing opacity and soft edge masks, saves its selection, and reuses the same frozen galaxy photograph.
+
+### Design & engineering decisions
+
+- Overlay samples the current backdrop to apply the actual dark-channel multiply / light-channel screen formula. Overlay and Subtract copy the framebuffer while selected, without recapturing the galaxy; Subtract limits the removed light to prevent negative HDR values turning bright under tone mapping. Add, Screen, Normal and Multiply use hardware blending alone. Subtract and Multiply darken the existing scene, so their effect is naturally subdued over black space.
+
+## Quiet Glow — frozen galaxy photograph reflection — Unreleased (2026-11-28)
+
+### Added
+
+- Quiet Glow captures the actual galaxy meshes and particles once into a 1024px HDR texture per room mount. The photograph stays frozen; reflected view rays reproject it as the player moves. This replaces the simplified shader approximation that lost the galaxy's detail, without a recurring mirror render.
+- Added a small Reflection panel with Add glow, Screen and Normal blending plus independent opacity. Settings and panel visibility persist; the disabled full warp and jungle panels remain disabled.
+- A broad circular feather removes the photograph's rectangular boundary, and another feather fades it at the floor rim. Reflection is continuous across hexes, avoids repeated round highlights, and disappears at zero reflection opacity or when both floor opacity settings are zero.
+
+### Design & engineering decisions
+
+- The capture excludes portals, avatars and the floor, preserving only the real galaxy's stars, dust and luminous core. It shares source materials without taking ownership, restores renderer state after capture, and disposes its render target with the room. Planar reprojection is an approximation of the photographed 3D galaxy, deliberately trading exact depth for a single capture.
+
+## Warp galaxy — angled ambient light — Unreleased (2026-11-28)
+
+### Changed
+
+- Aimed the hemisphere fill toward each room's visible galaxy, with a stronger blue-white sky side and a dim blue underside. Strengthened the warm directional core light to bring out the avatar against space. Three.js derives hemisphere direction from position, not rotation.
+- This pass changes illumination of lit materials only. The Quiet Glow floor's bespoke reflections and the galaxy artwork remain as tuned; a reflected galaxy image would require a separate environment-map or floor-shader treatment.
+
 ## Warp portal reveal — centered growth and small previews — Unreleased (2026-11-28)
 
 ### Fixed

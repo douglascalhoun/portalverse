@@ -15,6 +15,15 @@ try {
     if (legacy !== null) settings = normalizeWarpSettings({ ...settings, galaxySpeed: Number(legacy) });
   }
 } catch { /* Storage may be unavailable. */ }
+// Apply the chosen reflection once to existing browsers; later edits still persist.
+try {
+  const reflectionPresetKey = 'portalverse.reflection.screen-4pct.v1';
+  if (localStorage.getItem(reflectionPresetKey) !== 'applied') {
+    settings = { ...settings, reflectionOpacity: .04, reflectionBlend: 1 };
+    localStorage.setItem(key, JSON.stringify(settings));
+    localStorage.setItem(reflectionPresetKey, 'applied');
+  }
+} catch { /* Storage may be unavailable. */ }
 const portalKey = 'portalverse.portal.presets.v1';
 let savedPortals: unknown;
 try { savedPortals = JSON.parse(localStorage.getItem(portalKey) ?? 'null'); } catch { /* Start from current controls. */ }
@@ -35,7 +44,7 @@ export function observeWarpSettings(listener: (settings: WarpSettings) => void):
   listeners.add(listener); listener(settings);
   return () => { listeners.delete(listener); };
 }
-function updateSettings(patch: Partial<WarpSettings>) {
+export function updateWarpSettings(patch: Partial<WarpSettings>) {
   if (patch.portalVariation && patch.portalVariation !== portalBook.current.settings.portalVariation) portalBook.select(patch.portalVariation);
   settings = normalizeWarpSettings({ ...settings, ...patch });
   portalBook.remember(settings);
@@ -45,6 +54,7 @@ function updateSettings(patch: Partial<WarpSettings>) {
   } catch { /* Session-only is fine. */ }
   for (const listener of listeners) listener(settings);
 }
+const updateSettings = updateWarpSettings;
 
 /** Dynamically imported in development only; only the active room owns the panel. */
 let comparisonStatus = '';

@@ -6,7 +6,13 @@ export const floorEffects = [
   { value: 1, label: 'Silk veil', description: 'A softly drifting, organic field that reveals the floor around you.' },
   { value: 2, label: 'Luminous edges', description: 'Light flows smoothly along the honeycomb outlines; centres stay clearer.' },
 ] as const;
+export const reflectionBlends = [
+  { value: 0, label: 'Add' }, { value: 1, label: 'Screen' }, { value: 2, label: 'Normal' },
+  { value: 3, label: 'Overlay' }, { value: 4, label: 'Subtract' }, { value: 5, label: 'Multiply' },
+] as const;
 export interface WarpSettings extends OrganicPortalSettings {
+  reflectionOpacity: number;
+  reflectionBlend: number;
   design: string;
   galaxySpeed: number;
   floorEffect: number;
@@ -19,6 +25,7 @@ export interface WarpSettings extends OrganicPortalSettings {
 }
 export const warpDefaults: WarpSettings = {
   ...organicPortalDefaults,
+  reflectionOpacity: .04, reflectionBlend: 1,
   design: 'original', galaxySpeed: DEFAULT_GALAXY_SPEED, floorEffect: 0, opacityDefault: 0.12, opacityActive: 0.65,
   flickerMin: .05, flickerMax: 1.5, flickerSpeed: 1, flickerScale: 1,
 };
@@ -27,6 +34,8 @@ export function normalizeWarpSettings(input: Partial<WarpSettings>): WarpSetting
     typeof value === 'number' && Number.isFinite(value) ? Math.max(0, Math.min(maximum, value)) : fallback;
   const flickerMax = bounded(input.flickerMax, warpDefaults.flickerMax, 5);
   return {
+    reflectionOpacity: bounded(input.reflectionOpacity, warpDefaults.reflectionOpacity, 1),
+    reflectionBlend: reflectionBlends.some(mode => mode.value === input.reflectionBlend) ? input.reflectionBlend! : warpDefaults.reflectionBlend,
     portalNoiseScale: Math.max(.3, bounded(input.portalNoiseScale, organicPortalDefaults.portalNoiseScale, 3)),
     portalNoiseSpeed: bounded(input.portalNoiseSpeed, organicPortalDefaults.portalNoiseSpeed, 3),
     portalNoiseAmount: bounded(input.portalNoiseAmount, organicPortalDefaults.portalNoiseAmount, 1.5),

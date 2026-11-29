@@ -18,6 +18,7 @@ import {
   vec4,
 } from 'three/tsl';
 import { createSceneTarget } from './sceneTarget';
+import { PortalReveal } from './PortalReveal';
 
 /**
  * Always-ready organic liquid-wave post-processing pass.
@@ -43,10 +44,47 @@ export class PortalRipplePass {
   private readonly uAspect = uniform(1.0);
   private readonly uTime = uniform(0.0);
 
+  private readonly reveal = new PortalReveal();
+  private readonly outgoing = createSceneTarget(1, 1);
+  private captureTarget: THREE.RenderTarget | null = null;
+  private captureMaterial: THREE.MeshBasicNodeMaterial | null = null;
+  private hasFrame = false;
+
   private currentStrength = 0;
   private phase = 0;
 
-  constructor(private readonly renderer: THREE.WebGPURenderer) {}
+  constructor(private readonly renderer: THREE.WebGPURenderer) {
+    this.outgoing.depthBuffer = false;
+    this.outgoing.texture.minFilter = this.outgoing.texture.magFilter = THREE.LinearFilter;
+  }
+
+  /** Freeze the previous composed view only when some old room is still visible. */
+  beginPortalReveal(aperture: THREE.Mesh, viewer: THREE.PerspectiveCamera, fillsView: boolean): void {
+    if (fillsView || !this.hasFrame || !this.target) { this.reveal.cancel(); return; }
+    const renderer = this.renderer;
+    const previous = renderer.getRenderTarget();
+    const { width, height } = this.target;
+    try {
+      // Reversing through a portal during the reveal starts from the image on screen,
+      // not from an unblended room frame that would cause another pop.
+      if (this.reveal.active) {
+        this.captureTarget ??= createSceneTarget(width, height);
+        this.captureTarget.setSize(width, height);
+        const material = this.quad!.material;
+        this.quad!.material = this.captureMaterial!;
+        try {
+          renderer.setRenderTarget(this.captureTarget);
+          renderer.render(this.scene, this.camera);
+        } finally { this.quad!.material = material; }
+      } else {
+        renderer.setRenderTarget(this.target);
+      }
+      renderer.copyTextureToTexture(renderer.getRenderTarget()!.texture, this.outgoing.texture);
+      this.reveal.build(renderer, aperture, viewer, width / height);
+    } finally { renderer.setRenderTarget(previous); }
+  }
+
+  cancelPortalReveal(): void { this.reveal.cancel(); }
 
   /** Pre-allocate the persistent RenderTarget and compile the WebGPU composite pipeline during startup. */
   warmUp(): void {
@@ -54,8 +92,18 @@ export class PortalRipplePass {
     const prevTarget = this.renderer.getRenderTarget();
     try {
       this.uStrength.value = 0;
+      this.reveal.warmUp(this.renderer);
+      this.renderer.setRenderTarget(this.outgoing);
+      this.renderer.clear();
       this.renderer.setRenderTarget(rt);
       this.renderer.clear();
+      this.captureTarget ??= createSceneTarget(1, 1);
+      this.renderer.setRenderTarget(this.captureTarget);
+      // Compile the interrupted-crossing capture pipeline before it is needed.
+      const material = this.quad!.material;
+      this.quad!.material = this.captureMaterial!;
+      try { this.renderer.render(this.scene, this.camera); }
+      finally { this.quad!.material = material; }
       this.renderer.setRenderTarget(null);
       this.composite();
     } finally {
@@ -68,6 +116,7 @@ export class PortalRipplePass {
    * target bell-curve intensity [0..1] with movement speed amplification [0..1].
    */
   update(dt: number, elapsed: number, targetStrength: number, moveNorm: number): void {
+    this.reveal.update(dt);
     // Constantly flowing wave phase; surges faster while moving through the portal
     this.phase += dt * (2.4 + 2.8 * moveNorm);
     const alpha = Math.min(1, dt * 14);
@@ -86,6 +135,7 @@ export class PortalRipplePass {
     const w = Math.max(1, Math.floor(this.size.x));
     const h = Math.max(1, Math.floor(this.size.y));
     this.uAspect.value = w / h;
+    this.outgoing.setSize(w, h);
 
     if (!this.target) {
       this.target = createSceneTarget(w, h);
@@ -99,6 +149,9 @@ export class PortalRipplePass {
       const uAsp = this.uAspect;
       const uT = this.uTime;
       const tex = this.target.texture;
+      const sampleView = (uv: any) => this.reveal.sample(texture(tex, uv).rgb, texture(this.outgoing.texture, uv).rgb, uv);
+      this.captureMaterial = new THREE.MeshBasicNodeMaterial({ depthTest: false, depthWrite: false });
+      this.captureMaterial.fragmentNode = Fn(() => vec4(sampleView(screenUV), 1))();
 
       const rippleFn = Fn(() => {
         const uv = screenUV;
@@ -137,9 +190,9 @@ export class PortalRipplePass {
         const uvG = clamp(uv.add(offset), 0.001, 0.999);
         const uvB = clamp(uv.add(offset).sub(chroma), 0.001, 0.999);
 
-        const r = texture(tex, uvR).x;
-        const g = texture(tex, uvG).y;
-        const b = texture(tex, uvB).z;
+        const r = sampleView(uvR).x;
+        const g = sampleView(uvG).y;
+        const b = sampleView(uvB).z;
         return vec3(r, g, b);
       });
 
@@ -154,6 +207,8 @@ export class PortalRipplePass {
       this.quad = new THREE.Mesh(this.quadGeo, mat);
       this.scene.add(this.quad);
     } else if (this.target.width !== w || this.target.height !== h) {
+      this.reveal.cancel();
+      this.hasFrame = false;
       this.target.setSize(w, h);
     }
 
@@ -166,6 +221,7 @@ export class PortalRipplePass {
     this.renderer.setRenderTarget(rt);
     try {
       renderScene();
+      this.hasFrame = true;
     } finally {
       // Name the screen outright: a background precompile can leave another target set.
       this.renderer.setRenderTarget(null);
@@ -193,6 +249,10 @@ export class PortalRipplePass {
 
   dispose(): void {
     this.currentStrength = 0;
+    this.reveal.dispose();
+    this.outgoing.dispose();
+    this.captureTarget?.dispose();
+    this.captureMaterial?.dispose();
     this.target?.dispose();
     this.target = null;
     this.material?.dispose();

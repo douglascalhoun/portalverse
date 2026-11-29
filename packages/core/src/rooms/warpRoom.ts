@@ -99,12 +99,21 @@ export async function mountWarpRoom(ctx: WorldContext, accent: string, number: n
       comparison.apply(settings);
     }));
     // Tuning stays saved, but the controls and K shortcut are disabled for now.
+    const { mountReflectionControls } = await import('./reflectionControls');
+    ctx.onActivate(mountReflectionControls);
   }
 
-  // Light for avatars only: dim starlight, warmed from the galaxy's direction.
-  root.add(new THREE.HemisphereLight('#a9b8dc', '#090b12', 1.1));
-  const galaxyLight = new THREE.DirectionalLight(NGC4536_PALETTE.bulge, 1.2);
-  galaxyLight.position.copy(galaxyBasis(view).centre).multiplyScalar(40);
+  // Broad blue-white arm light, angled toward the visible galaxy rather than
+  // straight up. HemisphereLight uses its position direction, not its rotation.
+  const basis = galaxyBasis(view);
+  const galaxyFill = new THREE.HemisphereLight('#c5d4ff', '#30394e', 2.2);
+  galaxyFill.name = 'Galaxy hemisphere fill';
+  galaxyFill.position.copy(basis.centre).multiplyScalar(40);
+  root.add(galaxyFill);
+  // Warm core highlights retain a readable direction within the soft fill.
+  const galaxyLight = new THREE.DirectionalLight(NGC4536_PALETTE.bulge, 2);
+  galaxyLight.name = 'Galaxy core light';
+  galaxyLight.position.copy(basis.centre).multiplyScalar(40);
   root.add(galaxyLight);
 
   ctx.onDispose(() => {
