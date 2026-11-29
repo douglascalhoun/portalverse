@@ -94,7 +94,7 @@ The default route contains **18 polished rooms plus 3 warp rooms** (21 unique lo
 
 ### Room map and looping rules
 
-Each colored junction below is **one physical warp room**, even though the straight-through circuit visits it twice. Arrows show the forward tour; every connection also has a reciprocal doorway for returning the other way. Diagram line angles are schematic: use the opposite-door pairs in the table below to determine what counts as straight.
+This diagram is a snapshot of the current 18-room route. New rooms join automatically; the runtime circuit has no fixed room count. Each colored junction below is **one physical warp room**, even though the straight-through circuit visits it twice. Arrows show the forward tour; every connection also has a reciprocal doorway for returning the other way. Diagram line angles are schematic: use the opposite-door pairs in the table below to determine what counts as straight.
 
 ```mermaid
 flowchart LR
@@ -176,7 +176,7 @@ Reef → Jungle → Jade (west→east) → Apartment → Relay → Abyss
      → Singing Dunes → Reef
 ```
 
-There are **no direct warp-to-warp links**. The normal room order is preserved while the junctions make it possible to change course. [registry.json](./registry.json) defines the connections, [routeNetwork.ts](./packages/core/src/portal/routeNetwork.ts) defines opposite doors and nearby rooms, and [warpRooms.test.ts](./packages/core/src/__tests__/warpRooms.test.ts) verifies the complete circuit from every doorway.
+There are **no direct warp-to-warp links**. The normal room order is preserved while the junctions make it possible to change course. Add rooms anywhere in the registry, including between existing portal neighbors or at the end: the session rebuilds both directions of every connection. Each warp room declares a `warpJunction.sideAfter` anchor for its second visit, rather than hard-coding links on neighboring rooms. If an anchor is removed, a free gap is selected deterministically. [registry.json](./registry.json) defines the connections, [warpCircuit.ts](./packages/core/src/portal/warpCircuit.ts) generates reciprocal links, [routeNetwork.ts](./packages/core/src/portal/routeNetwork.ts) defines opposite doors and nearby rooms, and [warpRooms.test.ts](./packages/core/src/__tests__/warpRooms.test.ts) verifies the complete circuit from every doorway.
 
 Preloading follows the actual connections **two portal hops** out, including branches at junctions. Moving a demanding room can therefore affect more than its immediate neighbors.
 

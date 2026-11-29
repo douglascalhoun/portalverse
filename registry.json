@@ -87,12 +87,6 @@
           "position": [0, 0, 35.75],
           "yaw": 0
         }
-      },
-      "routeLinks": {
-        "exit": {
-          "targetWorldId": "jp-warp-jade",
-          "targetSpawnId": "west"
-        }
       }
     },
     {
@@ -108,12 +102,6 @@
         "default": {
           "position": [0, 0, 35.75],
           "yaw": 0
-        }
-      },
-      "routeLinks": {
-        "entrance": {
-          "targetWorldId": "jp-warp-jade",
-          "targetSpawnId": "east"
         }
       }
     },
@@ -151,6 +139,7 @@
     },
     {
       "id": "jp-warp-jade",
+      "warpJunction": { "sideAfter": "jp-jungle-path" },
       "name": "Jade Warp Room",
       "owner": "jpwhitaker",
       "author": "JP (jpwhitaker)",
@@ -280,12 +269,6 @@
           "position": [-12.18, 0.02, 60.06],
           "yaw": -0.7191
         }
-      },
-      "routeLinks": {
-        "exit": {
-          "targetWorldId": "jp-warp-amber",
-          "targetSpawnId": "west"
-        }
       }
     },
     {
@@ -301,12 +284,6 @@
         "default": {
           "position": [0, 0, 35.75],
           "yaw": 0
-        }
-      },
-      "routeLinks": {
-        "entrance": {
-          "targetWorldId": "jp-warp-amber",
-          "targetSpawnId": "east"
         }
       }
     },
@@ -344,6 +321,7 @@
     },
     {
       "id": "jp-warp-amber",
+      "warpJunction": { "sideAfter": "eric-palace-lagoon" },
       "name": "Amber Warp Room",
       "owner": "jpwhitaker",
       "author": "JP (jpwhitaker)",
@@ -438,12 +416,6 @@
           "position": [0, 0, 35.75],
           "yaw": 0
         }
-      },
-      "routeLinks": {
-        "exit": {
-          "targetWorldId": "jp-warp-violet",
-          "targetSpawnId": "west"
-        }
       }
     },
     {
@@ -459,12 +431,6 @@
         "default": {
           "position": [0, 0, 35.75],
           "yaw": 0
-        }
-      },
-      "routeLinks": {
-        "entrance": {
-          "targetWorldId": "jp-warp-violet",
-          "targetSpawnId": "east"
         }
       }
     },
@@ -502,6 +468,7 @@
     },
     {
       "id": "jp-warp-violet",
+      "warpJunction": { "sideAfter": "honey-hood" },
       "name": "Violet Warp Room",
       "owner": "jpwhitaker",
       "author": "JP (jpwhitaker)",

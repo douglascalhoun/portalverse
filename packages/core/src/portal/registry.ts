@@ -106,7 +106,9 @@ export class WorldRegistry {
         );
       }
       if (!this.manifests.has(worldId)) this.manifests.set(worldId, cloneManifest(mod.manifest));
-      return mod;
+      // The session catalog owns routing. Scene modules bind the raw registry,
+      // whose side-portal targets may predate rooms inserted into the circuit.
+      return manifest ? { ...mod, manifest: cloneManifest(manifest) } : mod;
     })();
 
     this.loaded.set(worldId, promise);

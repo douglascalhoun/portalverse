@@ -19,7 +19,7 @@
 @media(max-width:480px) { #warp-circuit .legend { grid-template-columns:repeat(2,minmax(0,1fr)); } }
 </style>
 <div id="warp-circuit">
-  <div class="controls"><label class="form-label" for="wc-start">Start at</label><select id="wc-start" class="form-select"><option value="jp-warp-jade">Jade</option><option value="jp-warp-amber">Amber</option><option value="jp-warp-violet">Violet</option></select><span class="muted">18 rooms · 3 crossings · 1 circuit</span></div>
+  <div class="controls"><label class="form-label" for="wc-start">Start at</label><select id="wc-start" class="form-select"><option value="jp-warp-jade">Jade</option><option value="jp-warp-amber">Amber</option><option value="jp-warp-violet">Violet</option></select><span class="muted">Example: 18 rooms · 3 crossings · 1 circuit</span></div>
   <svg id="wc-map" role="img" aria-label="A single continuous circuit crossing itself at Jade, Amber, and Violet warp rooms. Numbered stops are the eighteen polished rooms."></svg>
   <div class="actions"><button type="button" class="btn" id="wc-left">Turn left</button><button type="button" class="btn btn-primary" id="wc-straight">Go straight</button><button type="button" class="btn" id="wc-right">Turn right</button><button type="button" class="btn" id="wc-lap">Trace a straight lap</button></div>
   <div id="wc-status" class="current" aria-live="polite"></div>

@@ -62,7 +62,9 @@ export interface WorldManifest {
   /** Side portals placed by the room builder (reserved across all variants). */
   customPortalSlots?: number;
   portals?: PortalDefinition[];
-  /** Explicit route endpoints; unlisted ends keep the catalog-order promenade. */
+  /** Insert a second visit to this junction after an ordinary room in the active circuit. */
+  warpJunction?: { sideAfter: string };
+  /** Resolved route endpoints; unlisted ends keep the catalog-order promenade. */
   routeLinks?: Partial<Record<'entrance' | 'exit', Pick<PortalDefinition, 'targetWorldId' | 'targetSpawnId'>>>;
 }
 
