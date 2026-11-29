@@ -575,3 +575,125 @@ describe('multi-story stairs, solid interior walls, Sims AI engine, and Block 32
     }
   });
 });
+
+describe('Lonely Midnight Tokyo Maze, Underground Subway, Hidden Cats & Playable CRT Arcades', () => {
+  it('keeps entrance and exit portals flat at Y = 0 and clears all N-S portal and E-W streetcar corridors', async () => {
+    const {
+      MIDNIGHT_BLOCKS,
+      MIDNIGHT_SUBWAY_OPENINGS,
+      clearsCorridors,
+      midnightHeight,
+    } = await import('./midnightLayout');
+
+    for (const pz of [ENTRANCE_Z, EXIT_Z]) {
+      for (const dx of [-4, -1.5, 0, 1.5, 4]) {
+        for (const dz of [-2, 0, 2]) {
+          expect(midnightHeight(dx, pz + dz, 0)).toBe(0);
+        }
+      }
+    }
+
+    // Continuous portal-to-portal path at Y = 0
+    for (let z = ENTRANCE_Z; z >= EXIT_Z; z -= 0.5) {
+      expect(midnightHeight(0, z, 0)).toBe(0);
+    }
+
+    // All 12 blocks and 4 subway stairwell cutouts keep main corridors completely clear
+    expect(MIDNIGHT_BLOCKS).toHaveLength(12);
+    for (const b of MIDNIGHT_BLOCKS) {
+      expect(clearsCorridors(b), `${b.id} must clear N-S & E-W corridors`).toBe(true);
+    }
+    expect(MIDNIGHT_SUBWAY_OPENINGS).toHaveLength(4);
+    for (const o of MIDNIGHT_SUBWAY_OPENINGS) {
+      expect(clearsCorridors(o), 'subway opening must clear N-S & E-W corridors').toBe(true);
+    }
+  });
+
+  it('supports seamless traversal from Street (0) down into Tokyo Subway (-4.2) and up through 2F (4.4) -> 3F (8.8) -> Lo-Fi Rooftop Bar (13.2)', async () => {
+    const {
+      MIDNIGHT_F2_Y,
+      MIDNIGHT_F3_Y,
+      MIDNIGHT_ROOF_Y,
+      MIDNIGHT_SUB_Y,
+      midnightHeight,
+    } = await import('./midnightLayout');
+
+    // 1. Descend SW Subway Stairwell D1 smoothly from street (X=-7.4 -> -13.6, Z=16.4)
+    let curY = 0;
+    for (let x = -7.4; x >= -13.6; x -= 0.4) {
+      const nextY = midnightHeight(x, 16.4, curY);
+      expect(nextY).toBeLessThanOrEqual(curY + 0.01);
+      curY = nextY;
+    }
+    curY = midnightHeight(-13.6, 16.4, curY);
+    expect(curY).toBeCloseTo(MIDNIGHT_SUB_Y, 2);
+
+    // 2. Walk across Underground Concourse, Yoru Bar & Subway Platform without snapping up to street
+    expect(midnightHeight(-11.0, 4.0, curY)).toBeCloseTo(MIDNIGHT_SUB_Y, 2);
+    expect(midnightHeight(0.0, -13.0, curY)).toBeCloseTo(MIDNIGHT_SUB_Y, 2);
+    expect(midnightHeight(11.0, -4.2, curY)).toBeCloseTo(MIDNIGHT_SUB_Y, 2);
+
+    // 3. Climb back up NE Subway Stairwell D4 from Subway (-4.2) to Street (0.0)
+    for (let x = 13.4; x >= 7.2; x -= 0.4) {
+      curY = midnightHeight(x, -11.4, curY);
+    }
+    curY = midnightHeight(7.2, -11.4, curY);
+    expect(curY).toBeCloseTo(0, 2);
+
+    // 4. Climb U1 (Street -> 2F), U4 (2F -> 3F), and U6 (3F -> 4F Lo-Fi Rooftop Bar)
+    curY = 0;
+    for (let x = -6.8; x >= -13.4; x -= 0.4) {
+      curY = midnightHeight(x, -7.2, curY);
+    }
+    curY = midnightHeight(-13.4, -7.2, curY);
+    expect(curY).toBeCloseTo(MIDNIGHT_F2_Y, 2);
+
+    for (let z = -7.2; z >= -13.4; z -= 0.4) {
+      curY = midnightHeight(-14.4, z, curY);
+    }
+    curY = midnightHeight(-14.4, -13.4, curY);
+    expect(curY).toBeCloseTo(MIDNIGHT_F3_Y, 2);
+
+    for (let x = -13.0; x <= -6.6; x += 0.4) {
+      curY = midnightHeight(x, -14.6, curY);
+    }
+    curY = midnightHeight(-6.6, -14.6, curY);
+    expect(curY).toBeCloseTo(MIDNIGHT_ROOF_Y, 2);
+    // Standing on the Lo-Fi Midnight Rooftop Bar holds steady at +13.2 m
+    expect(midnightHeight(4.2, -12.0, curY)).toBeCloseTo(MIDNIGHT_ROOF_Y, 2);
+  });
+
+  it('cycles the Tokyo Underground Subway Train cleanly and places all 8 hidden cats and 3 playable CRT arcades', async () => {
+    const {
+      ARCADE_CABINETS,
+      HIDDEN_CATS,
+      createSubwayState,
+      stepSubwayTrain,
+    } = await import('./midnightLayout');
+
+    expect(HIDDEN_CATS).toHaveLength(8);
+    expect(new Set(HIDDEN_CATS.map(c => c.id)).size).toBe(8);
+    expect(ARCADE_CABINETS).toHaveLength(3);
+    expect(new Set(ARCADE_CABINETS.map(c => c.id))).toEqual(new Set(['snake', 'breakout', 'pong']));
+
+    const train = createSubwayState(0.5);
+    expect(train.phase).toBe('TUNNEL_WAIT');
+    let sawApproaching = false;
+    let sawBoarding = false;
+    let sawDeparting = false;
+    let sawArrivedEvent = false;
+    for (let i = 0; i < 400; i++) {
+      stepSubwayTrain(train, 0.1);
+      if (train.phase === 'APPROACHING') sawApproaching = true;
+      if (train.phase === 'BOARDING') sawBoarding = true;
+      if (train.phase === 'DEPARTING') sawDeparting = true;
+      if (train.arrivedEvent) sawArrivedEvent = true;
+      if (sawDeparting && train.phase === 'TUNNEL_WAIT') break;
+    }
+    expect(sawApproaching).toBe(true);
+    expect(sawBoarding).toBe(true);
+    expect(sawDeparting).toBe(true);
+    expect(sawArrivedEvent).toBe(true);
+  });
+});
+
