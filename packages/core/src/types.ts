@@ -346,6 +346,8 @@ export interface WalkBounds {
   maxX: number;
   minZ: number;
   maxZ: number;
+  /** How high a player can go, walking or flying (default 75 m): for rooms whose ground rises higher. */
+  maxY?: number;
 }
 
 /** The controller supplies the feet height before vertical movement to support stacked one-way surfaces. */

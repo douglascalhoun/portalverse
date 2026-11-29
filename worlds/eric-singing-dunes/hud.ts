@@ -815,13 +815,13 @@ export class BendHud {
     const legend = document.createElement('div');
     legend.className = 'sb-legend';
     legend.textContent =
-      'Hold left mouse or Z: shape · Right mouse or X: dig · Wheel or [ ]: size · N: let every form crumble · 1-6: form';
+      'Hold left mouse or Z: shape · Right mouse or X: dig · Wheel or [ ]: size · L: let every form crumble · 1-6: form';
     const desktopRow = document.createElement('div');
     desktopRow.className = 'sb-desktop-row';
     const crumbleDesktop = document.createElement('button');
     crumbleDesktop.type = 'button';
     crumbleDesktop.className = 'sb-crumble-sm';
-    crumbleDesktop.textContent = 'Crumble all (N)';
+    crumbleDesktop.textContent = 'Crumble all (L)';
     crumbleDesktop.addEventListener('click', () => this.actions.crumble());
     desktopRow.appendChild(crumbleDesktop);
     desktopBox.append(this.lockTipEl, legend, desktopRow);

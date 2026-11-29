@@ -11,7 +11,7 @@
 //     where a crest stands against the sun, the sun's shadow marched over the heightfield (soft with distance);
 //   - the playa's cracked clay, the buttes' sandstone in strata;
 //   - streaks of blowing sand snaking downwind when the wind lifts it, and the air between (sky.wgsl aerial).
-#include "./common"
+#include "./lighting"
 #include "loom/sand_read"
 
 struct TOut {
@@ -76,7 +76,8 @@ fn ripples(xz: vec2f, foot: f32) -> vec3f {
   let fade = 1.0 - sstep(lam * 0.45, lam * 1.1, foot);
   if (fade <= 0.0) { return vec3f(0.0); }
   let u = dot(xz, WIND_DIR);
-  let warp = 1.7 * vnoise(xz / 1.25) + 5.0 * vnoise(xz / 8.5 + vec2f(3.0, 1.0));
+  let w0 = vnoise(xz / 1.25);
+  let warp = 1.7 * w0 + 5.0 * vnoise(xz / 8.5 + vec2f(3.0, 1.0));
   let ph = u / lam + warp;
   let f = fract(ph);
   // a gentle stoss over three quarters of the wave, a steep lee: the profile's slope along the wind
@@ -89,8 +90,8 @@ fn ripples(xz: vec2f, foot: f32) -> vec3f {
   let dhdu = a * dr / lam;
   // the ripples' crest lines bend with the warp: their gradient leans with the warp's own
   let ew = 0.07;
-  let wx = 1.7 * (vnoise((xz + vec2f(ew, 0.0)) / 1.25) - vnoise(xz / 1.25)) / ew;
-  let wz = 1.7 * (vnoise((xz + vec2f(0.0, ew)) / 1.25) - vnoise(xz / 1.25)) / ew;
+  let wx = 1.7 * (vnoise((xz + vec2f(ew, 0.0)) / 1.25) - w0) / ew;
+  let wz = 1.7 * (vnoise((xz + vec2f(0.0, ew)) / 1.25) - w0) / ew;
   let grad = (WIND_DIR + vec2f(wx, wz) * lam) * dhdu;
   return vec3f(grad * fade, fade);
 }
@@ -152,60 +153,24 @@ fn cracks(xz: vec2f) -> vec2f {
   return vec2f((sqrt(d2) - sqrt(d1)) * 0.75 * 0.5, shade);
 }
 
-fn orenNayar(n: vec3f, L: vec3f, V: vec3f, sigma: f32) -> f32 {
-  let NoL = dot(n, L);
-  let NoV = max(dot(n, V), 1e-3);
-  if (NoL <= 0.0) { return 0.0; }
-  let s2 = sigma * sigma;
-  let A = 1.0 - 0.5 * s2 / (s2 + 0.33);
-  let B = 0.45 * s2 / (s2 + 0.09);
-  let lp = normalize(L - n * NoL + vec3f(1e-5, 0.0, 0.0));
-  let vp = normalize(V - n * NoV + vec3f(1e-5, 0.0, 0.0));
-  let cphi = max(dot(lp, vp), 0.0);
-  let ti = acos(clamp(NoL, -1.0, 1.0));
-  let tr = acos(clamp(NoV, -1.0, 1.0));
-  let alpha = max(ti, tr);
-  let beta = min(ti, tr);
-  return NoL * (A + B * cphi * sin(alpha) * tan(beta));
-}
-
-fn ggxSpec(n: vec3f, V: vec3f, L: vec3f, rough: f32, f0: f32) -> f32 {
-  let H = normalize(V + L);
-  let NoH = max(dot(n, H), 0.0);
-  let NoL = max(dot(n, L), 0.0);
-  let NoV = max(dot(n, V), 1e-3);
-  let a2 = rough * rough * rough * rough;
-  let dd = NoH * NoH * (a2 - 1.0) + 1.0;
-  let D = a2 / (3.14159265 * dd * dd);
-  let k = rough * rough * 0.5;
-  let Gv = NoV / (NoV * (1.0 - k) + k);
-  let Gl = NoL / (NoL * (1.0 - k) + k);
-  let F = f0 + (1.0 - f0) * pow(1.0 - max(dot(H, V), 0.0), 5.0);
-  return D * Gv * Gl * F * NoL / (4.0 * NoV * max(NoL, 1e-3)) * NoL;
-}
-
-// the sun's shadow: its ray marched up over the heightfield (the steps growing out to 700 m), soft with distance
-fn sunShadow(p: vec3f, foot: f32) -> f32 {
-  let L = G.sunDir.xyz;
-  let lxz = length(L.xz);
-  if (lxz < 1e-3) { return 1.0; }
-  let dir = L.xz / lxz;
-  let tanE = L.y / lxz;
-  let steps = i32(G.quality.x);
-  var t = max(0.3, foot * 2.0);
-  let grow = pow(700.0 / t, 1.0 / max(f32(steps), 1.0));
-  let y0 = p.y + 0.03 + foot * 0.3;
-  var res = 1.0;
-  for (var k = 0; k < 40; k++) {
-    if (k >= steps) { break; }
-    let hr = y0 + t * tanE;
-    if (hr > 480.0) { break; }
-    let hg = groundAt(p.xz + dir * t, t * 0.08);
-    res = min(res, sat(0.5 + (hr - hg) / (t * 0.03)));
-    if (res < 0.005) { break; }
-    t *= grow;
-  }
-  return res * res * (3.0 - 2.0 * res);
+// ---------------------------------------------------------------- the ruins' floor
+// flagstones inside the enclosure where the sand's drifted thin over them: (how much stone shows, the stone's shade, how
+// near a joint 0..1)
+fn ruinPaving(xz: vec2f, foot: f32) -> vec3f {
+  let rp = ruinPad(xz);
+  if (rp.z > -0.6) { return vec3f(0.0); }
+  let film = vnoise(xz * 0.7 + vec2f(3.0, 1.0)) * 0.12;
+  let show = (1.0 - sstep(0.05, 0.3, rp.y + film)) * sstep(-0.6, -1.4, rp.z);
+  if (show <= 0.0) { return vec3f(0.0); }
+  let l = xz - RUIN_C;
+  let row = floor(l.y / 0.9);
+  let qx = l.x / 1.2 + row * 0.37;
+  let cell = vec2f(floor(qx), row);
+  let ju = min(fract(qx), 1.0 - fract(qx)) * 1.2;
+  let jv = min(fract(l.y / 0.9), 1.0 - fract(l.y / 0.9)) * 0.9;
+  let joint = 1.0 - smoothstep(0.0, 0.015 + foot * 0.6, min(ju, jv));
+  let shade = unitOf(hash2i(vec2i(cell) + vec2i(71, 13)));
+  return vec3f(show, shade, joint);
 }
 
 // ---------------------------------------------------------------- the aim's ring on the sand
@@ -254,7 +219,8 @@ fn aimRing(xz: vec2f) -> vec3f {
 
   // ---- the surface's own small things
   var grad = gradM;
-  let sandShare = (1.0 - rock) * (1.0 - sstep(0.4, 0.9, playa));
+  let pave = ruinPaving(p.xz, foot);
+  let sandShare = (1.0 - rock) * (1.0 - sstep(0.4, 0.9, playa)) * (1.0 - pave.x);
   let rippleMask = (1.0 - sstep(0.3, 0.48, slope)) * (1.0 - crest * 0.8) * sandShare * (1.0 - sat(b0.y));
   var rippleLeft = 0.0;
   if (rippleMask > 0.0) {
@@ -291,6 +257,12 @@ fn aimRing(xz: vec2f) -> vec3f {
     let strata = mix(vec3f(0.47, 0.22, 0.12), vec3f(0.66, 0.42, 0.26), band) * (0.85 + 0.25 * vnoise(vec2f(p.y / 1.6, 3.0)));
     albedo = mix(albedo, strata, sat(rock * sstep(0.35, 0.8, slope)));
   }
+  // the ruins' floor: worn flagstones, the sand in their joints
+  if (pave.x > 0.0) {
+    let stone = mix(vec3f(0.55, 0.38, 0.25), vec3f(0.66, 0.48, 0.32), pave.y) * (0.9 + 0.12 * vnoise(p.xz * 3.1));
+    albedo = mix(albedo, mix(stone, sand * 0.95, pave.z * 0.8), pave.x);
+    rough = mix(rough, 0.75, pave.x);
+  }
   // the bent sand: packed it's a little darker, and on its faces the layers it was packed in show
   let bent = sstep(0.02, 0.2, abs(b0.x));
   if (bent > 0.0) {
@@ -311,7 +283,8 @@ fn aimRing(xz: vec2f) -> vec3f {
   if (blow > 0.0 && dist < 260.0) {
     let uu = dot(p.xz, wdir);
     let vv = -p.x * wdir.y + p.z * wdir.x;
-    let tt = G.windT.z * G.wind.z * gust * 1.1;
+    // (carried by the wind's own integral, as the gusts are: a slackening wind slows them, never turns them back)
+    let tt = G.wind.w * (0.8 + 0.4 * gust);
     let fil = vnoise(vec2f((uu - tt) / 12.0, vv / 0.09)) * vnoise(vec2f((uu - tt * 1.25) / 3.5, vv / 0.05 + 5.0));
     let sheet = vnoise(vec2f((uu - tt * 0.8) / 18.0, vv / 6.0 + 2.0));
     let aa = 1.0 - sstep(0.04, 0.3, foot);
@@ -321,14 +294,16 @@ fn aimRing(xz: vec2f) -> vec3f {
   // ---- the light
   let L = G.sunDir.xyz;
   let E = G.sunColor.rgb;
-  let sh = select(sunShadow(p, foot), 0.0, dot(nMacro, L) < -0.05);
+  let sh = select(sunShadow(p, foot) * ruinShadowAt(p, nMacro), 0.0, dot(nMacro, L) < -0.05);
+  // (under the ruins' roofs: the sky's light much less, the sunlit sand's bounce a little)
+  let cover = ruinCover(p + vec3f(0.0, 0.3, 0.0));
   let diffuse = orenNayar(n, L, V, 0.55);
   // (the opposition glow: sand turned straight back at the sun brightens)
   let back = 1.0 + 0.3 * exp(-(1.0 - dot(V, L)) * 30.0);
   // (ripples under a pixel still shade it at a low sun)
   let rippleShade = 1.0 - 0.14 * rippleLeft * sat(1.0 - L.y * 3.0);
   let occl = 0.82 + 0.18 * sat(1.0 - crest) * sat(0.5 + h0 / 30.0);
-  var col = albedo * (E * diffuse * sh * back * rippleShade / 3.14159265 + skyAmbient(n) * occl);
+  var col = albedo * (E * diffuse * sh * back * rippleShade / 3.14159265 + skyAmbient(n) * occl * mix(1.0, 0.16, cover) + E * vec3f(0.07, 0.05, 0.03) * cover);
   // the sheen: wind-polished sand catches the sun at grazing angles, broad on the macro faces
   col += E * ggxSpec(nMacro, V, L, 0.5, 0.04) * sh * 0.4 * sandShare;
   // the rim: a crest standing against the sun, lit through its edge
@@ -340,6 +315,7 @@ fn aimRing(xz: vec2f) -> vec3f {
   }
   col = mix(col, (E * 0.16 * sh + skyAmbient(vec3f(0.0, 1.0, 0.0))) * sand * 1.2, streak * 0.18);
   col += aimRing(p.xz);
+  col += ruinShafts(p, i.pos.xy);
   col = aerial(col, p);
   return vec4f(col, 1.0);
 }

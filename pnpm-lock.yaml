@@ -190,7 +190,7 @@ importers:
         version: https://codeload.github.com/ericrius1/weft/tar.gz/f7adb28ab2f00911a7110e6c9cdab808ba865391
       '@ericrius1/loom':
         specifier: github:ericrius1/weft#dist/loom
-        version: https://codeload.github.com/ericrius1/weft/tar.gz/fce665e5b94a7454eb8693c38f1a825236895fd8(@ericrius1/weft@https://codeload.github.com/ericrius1/weft/tar.gz/cd454bbe679cd9e888c37d0a79d2bb5d1f579965(@types/node@22.20.5)(tsx@4.23.15))
+        version: https://codeload.github.com/ericrius1/weft/tar.gz/e35f1286947e202d1f69015c4de978bc46cd88ce(@ericrius1/weft@https://codeload.github.com/ericrius1/weft/tar.gz/cd454bbe679cd9e888c37d0a79d2bb5d1f579965(@types/node@22.20.5)(tsx@4.23.15))
       '@ericrius1/weft':
         specifier: git+https://github.com/ericrius1/weft.git#dist/weft
         version: https://codeload.github.com/ericrius1/weft/tar.gz/cd454bbe679cd9e888c37d0a79d2bb5d1f579965(@types/node@22.20.5)(tsx@4.23.15)
@@ -253,9 +253,9 @@ packages:
     resolution: {gitHosted: true, integrity: sha512-kHN7VZIToRyMRxuZRlaG+ZoX431QAXVBmL/mlrfjqpxKLMzmxijp7hj1BBoaVh0REfOgP/SAqsflk/D3258SRg==, tarball: https://codeload.github.com/ericrius1/weft/tar.gz/f7adb28ab2f00911a7110e6c9cdab808ba865391}
     version: 0.7.6
 
-  '@ericrius1/loom@https://codeload.github.com/ericrius1/weft/tar.gz/fce665e5b94a7454eb8693c38f1a825236895fd8':
-    resolution: {gitHosted: true, integrity: sha512-zYoQ/a55U5QZ6T7K1r6g+QaVmsh0k9+cOLTmkutEE/gf4rt+0Pvzwgn6s8xk3aZGdmPxVNoT5Vct98LiCDHyNg==, tarball: https://codeload.github.com/ericrius1/weft/tar.gz/fce665e5b94a7454eb8693c38f1a825236895fd8}
-    version: 0.1.23
+  '@ericrius1/loom@https://codeload.github.com/ericrius1/weft/tar.gz/e35f1286947e202d1f69015c4de978bc46cd88ce':
+    resolution: {gitHosted: true, integrity: sha512-8sTvgHJTlArAv0HU2gGT8a0SnTLYJwhHkrqX1XVwtodq67me7IuCq/LH7EfdoXobuA5mjiRulz9Knw/wBEc3Vg==, tarball: https://codeload.github.com/ericrius1/weft/tar.gz/e35f1286947e202d1f69015c4de978bc46cd88ce}
+    version: 0.1.25
     peerDependencies:
       '@ericrius1/weft': '*'
 
@@ -1526,7 +1526,7 @@ snapshots:
 
   '@ericrius1/cast@https://codeload.github.com/ericrius1/weft/tar.gz/f7adb28ab2f00911a7110e6c9cdab808ba865391': {}
 
-  '@ericrius1/loom@https://codeload.github.com/ericrius1/weft/tar.gz/fce665e5b94a7454eb8693c38f1a825236895fd8(@ericrius1/weft@https://codeload.github.com/ericrius1/weft/tar.gz/cd454bbe679cd9e888c37d0a79d2bb5d1f579965(@types/node@22.20.5)(tsx@4.23.15))':
+  '@ericrius1/loom@https://codeload.github.com/ericrius1/weft/tar.gz/e35f1286947e202d1f69015c4de978bc46cd88ce(@ericrius1/weft@https://codeload.github.com/ericrius1/weft/tar.gz/cd454bbe679cd9e888c37d0a79d2bb5d1f579965(@types/node@22.20.5)(tsx@4.23.15))':
     dependencies:
       '@ericrius1/weft': https://codeload.github.com/ericrius1/weft/tar.gz/cd454bbe679cd9e888c37d0a79d2bb5d1f579965(@types/node@22.20.5)(tsx@4.23.15)
       box3d.js: 0.1.1

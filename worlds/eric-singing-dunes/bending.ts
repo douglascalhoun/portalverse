@@ -10,7 +10,7 @@
  *   Draw     hold and sweep: grooves where you aim (7/8/9/0: a line, raked lines, a wave, a chain of rings)
  *
  * Shape: hold the left mouse (with the pointer locked) or Z, or the panel's Shape button. Dig: the right mouse or X
- * (Draw's dig smooths instead). Size: the wheel or [ ]. N lets every form near you crumble.
+ * (Draw's dig smooths instead). Size: the wheel or [ ]. L lets every form near you crumble (N is the app's music).
  *
  * Also here: your footprints, a sole set down every stride from how you move (deeper at a run, a scuff on a hard
  * landing), since the avatar's own feet aren't the room's to read.
@@ -46,6 +46,8 @@ export class Bending {
   readonly touch: BendingInput = { shape: false, dig: false };
   heldFor = 0;
   readonly waves: Wave[] = [];
+  /** the player's input is the game's (false while a menu, the chat or the Meta View has it) */
+  enabled = true;
   /** something to hear: (kind, x, z, strength) */
   onSound: ((kind: 'rise' | 'dig' | 'wave' | 'draw' | 'crumble', x: number, z: number, k: number) => void) | null = null;
   private keys = new Set<string>();
@@ -63,7 +65,7 @@ export class Bending {
   constructor(private bend: BendField, private sand: Sand | null, private canvas: HTMLElement) {
     const typing = (e: Event) => !!(e.target as HTMLElement | null)?.closest?.('input, textarea, select, [contenteditable="true"]');
     const onDown = (e: KeyboardEvent) => {
-      if (typing(e) || e.ctrlKey || e.metaKey || e.altKey) return;
+      if (!this.enabled || typing(e) || e.ctrlKey || e.metaKey || e.altKey) return;
       const c = e.code;
       if (c.startsWith('Digit')) {
         const d = Number(c.slice(5));
@@ -73,12 +75,12 @@ export class Bending {
       if (c === 'KeyZ' || c === 'KeyX') { this.keys.add(c); return; }
       if (c === 'BracketLeft') this.setSize(this.size / 1.25);
       else if (c === 'BracketRight') this.setSize(this.size * 1.25);
-      else if (c === 'KeyN' && !e.repeat) this.crumble();
+      else if (c === 'KeyL' && !e.repeat) this.crumble();
     };
     const onUp = (e: KeyboardEvent) => { this.keys.delete(e.code); };
     const locked = () => document.pointerLockElement === canvas;
     const onPointerDown = (e: PointerEvent) => {
-      if (!locked() || e.pointerType === 'touch') return;
+      if (!this.enabled || !locked() || e.pointerType === 'touch') return;
       if (e.button === 0) this.mouse.shape = true;
       if (e.button === 2) this.mouse.dig = true;
     };
@@ -86,7 +88,7 @@ export class Bending {
       if (e.button === 0) this.mouse.shape = false;
       if (e.button === 2) this.mouse.dig = false;
     };
-    const onWheel = (e: WheelEvent) => { this.setSize(this.size * Math.exp(-e.deltaY * 0.0012)); };
+    const onWheel = (e: WheelEvent) => { if (this.enabled) this.setSize(this.size * Math.exp(-e.deltaY * 0.0012)); };
     const onMenu = (e: Event) => e.preventDefault();
     const onBlur = () => { this.keys.clear(); this.mouse.shape = this.mouse.dig = false; };
     window.addEventListener('keydown', onDown);
@@ -151,6 +153,8 @@ export class Bending {
   update(dt: number, camera: THREE.Camera, feet: V3) {
     this.time += dt;
     this.feet = feet;
+    // (a menu has the input: let go of everything held)
+    if (!this.enabled) { this.keys.clear(); this.mouse.shape = this.mouse.dig = false; this.touch.shape = this.touch.dig = false; }
     this.held.shape = this.keys.has('KeyZ') || this.mouse.shape || this.touch.shape;
     this.held.dig = this.keys.has('KeyX') || this.mouse.dig || this.touch.dig;
     const p = this.hit(camera);
@@ -158,12 +162,13 @@ export class Bending {
     this.aim = p;
     this.aimState = !p ? 'none' : inReach ? 'sand' : 'far';
     const form = this.formId;
-    const shaping = this.held.shape && inReach;
+    // (a wave goes out round you: it needs no aim)
+    const shaping = this.held.shape && (inReach || form === 'wave');
     if (shaping) this.heldFor += dt; else if (!this.held.dig) this.heldFor = 0;
-    if (shaping && !this.wasShaping) this.begin(p!, feet);
+    if (shaping && !this.wasShaping) this.begin(p ?? feet, feet);
     if (!shaping && this.wasShaping) this.end();
     this.wasShaping = shaping;
-    if (shaping) this.shape(dt, p!, feet);
+    if (shaping && p) this.shape(dt, p, feet);
     if (this.held.dig && inReach && p) {
       this.heldFor += dt;
       if (form === 'draw') { this.bend.smooth(p[0], p[2], this.size * 1.2, Math.min(1, dt * 3)); this.sand?.soothe(p[0], p[2], this.size * 2.4); }
@@ -314,7 +319,8 @@ export class Footsteps {
     const vy = (feet[1] - was[1]) / dt;
     if (d > 6) { this.dist = 0; return; } // (a teleport)
     if (flying) { this.air = true; return; }
-    if (!grounded) { this.air = true; this.vy = Math.min(this.vy, vy); return; }
+    // (the fall's speed as it comes down, not the hardest dive of a whole flight)
+    if (!grounded) { this.air = true; this.vy = Math.min(vy, this.vy * Math.exp(-dt * 3)); return; }
     const ux = d > 1e-4 ? dx / d : 0, uz = d > 1e-4 ? dz / d : 1;
     if (this.air) {
       // (a landing: both feet, the harder the fall the deeper)

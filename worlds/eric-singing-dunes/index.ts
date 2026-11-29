@@ -2,6 +2,7 @@ import * as THREE from 'three/webgpu';
 import { defineRoom } from '@portalverse/core/portal/defineRoom';
 import { createFloatingLabel } from '@portalverse/core/engine/signage';
 import { duneHeight } from './dunes';
+import { ruinMove, ruinStand } from './ruins';
 import { BendField } from '@ericrius1/loom/sand/bend';
 import { SUN_DIR, type V3 } from './light';
 import type { DuneScene } from './renderer';
@@ -34,13 +35,28 @@ export default defineRoom('eric-singing-dunes', {
     ctx.scene.add(sun, fill);
     ctx.onDispose(() => { sun.dispose(); fill.dispose(); });
 
-    ctx.setTerrainHeight((x, z) => groundAt(x, z));
-    ctx.setWalkBounds({ minX: -1800, maxX: 1800, minZ: -1800, maxZ: 1800 });
+    // (the ruins stand on the ground: a wall's top, the dais, the tower's stair at the turn you're on)
+    ctx.setTerrainHeight((x, z, fromY) => {
+      const g = groundAt(x, z);
+      const s = ruinStand(x, z, fromY ?? g);
+      return Number.isNaN(s) ? g : Math.max(g, s);
+    });
+    // (the mega-dunes rise past 100 m and the ruins' tower stands on one: room to walk and fly over them)
+    ctx.setWalkBounds({ minX: -1800, maxX: 1800, minZ: -1800, maxZ: 1800, maxY: 320 });
     // the dunes alone never block a walker (their slip faces stand at 31°); a pillar or a wall you raised does
     ctx.setCollider({
-      move(from, to) {
+      move(from, to0, radius, height) {
+        // (the ruins' walls and columns first, then what's been bent)
+        const [rx, rz] = ruinMove(from, to0, radius, height);
+        const to = [rx, to0[1], rz];
         if (!bend.size) return [to[0], to[2]];
-        const free = (x: number, z: number) => groundAt(x, z) <= from[1] + STEP || bend.heightAt(x, z) - bend.heightAt(from[0], from[2]) < STEP;
+        // (free where the ground under the whole footprint is no more than a step up: a wall or a pillar stops you
+        // whatever your speed, the frame rate or how finely it's sampled)
+        const r = radius * 0.9;
+        const free = (x: number, z: number) => {
+          for (const [ox, oz] of [[0, 0], [r, 0], [-r, 0], [0, r], [0, -r]]) if (groundAt(x + ox, z + oz) > from[1] + STEP) return false;
+          return true;
+        };
         if (free(to[0], to[2])) return [to[0], to[2]];
         if (free(to[0], from[2])) return [to[0], from[2]];
         if (free(from[0], to[2])) return [from[0], to[2]];
@@ -76,6 +92,7 @@ export default defineRoom('eric-singing-dunes', {
     let hud: BendHud | null = null;
     let audio: AeolianSoundscape | null = null;
     let audioModule: typeof import('@ericrius1/loom/audio/aeolian') | null = null;
+    let making = false;
     const fwd = new THREE.Vector3();
     const up = new THREE.Vector3();
     const eye = new THREE.Vector3();
@@ -85,6 +102,7 @@ export default defineRoom('eric-singing-dunes', {
       const step = Math.min(dt, 0.05);
       scene.feet = player ? [player.position.x, player.position.y, player.position.z] as V3 : null;
       if (player && bending && scene.feet) {
+        bending.enabled = player.inputEnabled;
         bending.update(step, player.camera, scene.feet);
         steps?.update(dt, scene.feet, player.grounded, false);
         const a = bending.aim;
@@ -125,8 +143,16 @@ export default defineRoom('eric-singing-dunes', {
       const listen = () => {
         if (gone) return;
         if (!audio && audioModule) {
-          audio = new audioModule.AeolianSoundscape();
-          if (import.meta.env.DEV) (window as unknown as { duneAudio: AeolianSoundscape }).duneAudio = audio;
+          // (made once: its noise a buffer at a time, between frames)
+          if (!making) {
+            making = true;
+            void audioModule.AeolianSoundscape.create({ muted: new URLSearchParams(location.search).get('mute') === '1' }, () => ctx.breathe()).then((a) => {
+              if (gone && !audio) { a.dispose(); making = false; return; }
+              audio = a;
+              if (import.meta.env.DEV) (window as unknown as { duneAudio: AeolianSoundscape }).duneAudio = a;
+              if (!gone) a.resume();
+            });
+          }
         }
         audio?.resume();
       };

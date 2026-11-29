@@ -65,7 +65,9 @@ export interface Globals {
   vp: Vec4;
   waves: ArrayLike<number> | Vec4[];
   eye: Vec4;
+  ruinVP: Mat4;
+  ruinInfo: Vec4;
 }
 
-declare const shader: Shader<{ Frame: Frame; DuneSet: DuneSet; DraaSet: DraaSet; Globals: Globals }, 'frame' | 'G' | 'bendTex' | 'samp_linear' | 'samp_repeat' | 'samp_nearest' | 'samp_shadow'>;
+declare const shader: Shader<{ Frame: Frame; DuneSet: DuneSet; DraaSet: DraaSet; Globals: Globals }, 'frame' | 'G' | 'bendTex' | 'ruinShadow' | 'samp_linear' | 'samp_repeat' | 'samp_nearest' | 'samp_shadow'>;
 export default shader;

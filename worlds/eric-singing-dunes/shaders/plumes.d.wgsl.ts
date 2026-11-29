@@ -65,6 +65,8 @@ export interface Globals {
   vp: Vec4;
   waves: ArrayLike<number> | Vec4[];
   eye: Vec4;
+  ruinVP: Mat4;
+  ruinInfo: Vec4;
 }
 export interface BlownGrain {
   pos: Vec3;
@@ -76,6 +78,7 @@ export interface BlownU {
   counts: Vec4;
   step: Vec4;
   eye: Vec4;
+  look: Vec4;
 }
 export interface BlownOut {
   pos: Vec4;
@@ -83,5 +86,5 @@ export interface BlownOut {
   col: Vec4;
 }
 
-declare const shader: Shader<{ Frame: Frame; DuneSet: DuneSet; DraaSet: DraaSet; Globals: Globals; BlownGrain: BlownGrain; BlownU: BlownU; BlownOut: BlownOut }, 'frame' | 'G' | 'BU' | 'blownGrains' | 'blownGrainsR' | 'bendTex' | 'samp_linear' | 'samp_repeat' | 'samp_nearest' | 'samp_shadow'>;
+declare const shader: Shader<{ Frame: Frame; DuneSet: DuneSet; DraaSet: DraaSet; Globals: Globals; BlownGrain: BlownGrain; BlownU: BlownU; BlownOut: BlownOut }, 'frame' | 'G' | 'BU' | 'blownGrains' | 'blownGrainsR' | 'bendTex' | 'ruinShadow' | 'samp_linear' | 'samp_repeat' | 'samp_nearest' | 'samp_shadow'>;
 export default shader;

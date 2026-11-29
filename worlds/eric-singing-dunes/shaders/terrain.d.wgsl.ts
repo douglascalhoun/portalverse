@@ -65,6 +65,8 @@ export interface Globals {
   vp: Vec4;
   waves: ArrayLike<number> | Vec4[];
   eye: Vec4;
+  ruinVP: Mat4;
+  ruinInfo: Vec4;
 }
 export interface SandView {
   l0: Vec4;
@@ -77,5 +79,5 @@ export interface TOut {
   lod: number;
 }
 
-declare const shader: Shader<{ Frame: Frame; DuneSet: DuneSet; DraaSet: DraaSet; Globals: Globals; SandView: SandView; TOut: TOut }, 'frame' | 'G' | 'SV' | 'bendTex' | 'sandL0' | 'sandL1' | 'samp_linear' | 'samp_repeat' | 'samp_nearest' | 'samp_shadow'>;
+declare const shader: Shader<{ Frame: Frame; DuneSet: DuneSet; DraaSet: DraaSet; Globals: Globals; SandView: SandView; TOut: TOut }, 'frame' | 'G' | 'SV' | 'bendTex' | 'ruinShadow' | 'sandL0' | 'sandL1' | 'samp_linear' | 'samp_repeat' | 'samp_nearest' | 'samp_shadow'>;
 export default shader;

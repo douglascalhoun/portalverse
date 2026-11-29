@@ -15,6 +15,7 @@
 import { draa, transverseDunes, TAN_REPOSE, REPOSE_DEG, duneProfile, type DraaSet, type DuneSet } from '@ericrius1/loom/sand/dunes';
 import { gnoise, hash2, pcg, smax, smoothstep, unit, vnoise } from '@ericrius1/loom/sand/noise';
 import { DESERT } from '@ericrius1/loom/sand/aeolian';
+import { RUIN, ruinPad } from './ruins';
 
 export { TAN_REPOSE, REPOSE_DEG, duneProfile, gnoise, hash2, pcg, smoothstep, vnoise };
 
@@ -79,6 +80,12 @@ export function duneSample(x: number, z: number, lod = LOD_NEAR): DuneSample {
   if (supplyD > 0) {
     const mD = 0.45 + 0.55 * smoothstep(0.2, 0.8, vnoise(x / 2600 + 1, z / 2600 + 3));
     h += supplyD * mD * draa(x, z, DRAA);
+  }
+  // (the ruins' pad: the dunes levelled to their floor, the sand drifted against and into them)
+  const [pw, drift] = ruinPad(x, z);
+  if (pw > 0) {
+    h = h + (RUIN.floor - h) * pw + drift * pw;
+    crest *= 1 - pw;
   }
   let rock = 0;
   const far = smoothstep(2300, 3300, Math.hypot(x, z));

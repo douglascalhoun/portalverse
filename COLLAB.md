@@ -125,7 +125,6 @@ Pick the workflow that fits your session:
 - **Split by strength in worktrees:**
   - **Claude Opus 5.5**: multiplayer protocol, server state (`packages/server/`), physics/collision, portal handoffs (`packages/core/src/portal/`), and tests.
   - **Gemini 4 Neon**: Three.js WebGPU + TSL shaders (`packages/core/src/shaders/`), 3D world design (`worlds/`), animations, and HUD (`app/`).
-- **Cross-model review:** Before merging a PR into `main`, delegate a quick review to the opposite model.
 
 ## 4. Playing Together & Auto-Deploying (Railway)
 

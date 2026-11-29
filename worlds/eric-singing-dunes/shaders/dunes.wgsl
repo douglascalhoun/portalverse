@@ -27,6 +27,23 @@ fn gnoise(p: vec2f) -> f32 { return sandGnoise(p); }
 fn smin(a: f32, b: f32, k: f32) -> f32 { return sandSmin(a, b, k); }
 fn smax(a: f32, b: f32, k: f32) -> f32 { return sandSmax(a, b, k); }
 
+// ---------------------------------------------------------------- the ruins' pad (../ruins.ts RUIN, ruinPad)
+const RUIN_C = vec2f(-90.0, -470.0);
+const RUIN_FLOOR = 53.5;
+const RUIN_HALF = vec2f(18.0, 22.0);
+fn sdBox2(p: vec2f, h: vec2f) -> f32 { let d = abs(p) - h; return length(max(d, vec2f(0.0))) + min(max(d.x, d.y), 0.0); }
+// (how much of the ground is the ruins' level pad, the sand drifted on it (m), the distance from the enclosure's line)
+fn ruinPad(p: vec2f) -> vec3f {
+  let l = p - RUIN_C;
+  let d = sdBox2(l, RUIN_HALF);
+  if (d > 70.0) { return vec3f(0.0, 0.0, d); }
+  let w = 1.0 - sstep(6.0, 60.0, d);
+  var drift = 0.0;
+  if (d > 0.0) { drift = 2.2 * exp(-d / 7.0) * (0.75 + 0.25 * sin(l.x * 0.21 + l.y * 0.13)); }
+  else { drift = 0.85 * exp(d / 1.4); }
+  return vec3f(w, drift, d);
+}
+
 fn playaAt(p: vec2f) -> f32 {
   let r = length(vec2f(p.x, p.y * 0.8));
   return 1.0 - sstep(PLAYA_IN, PLAYA_OUT, r + 45.0 * (vnoise(p / 170.0 + vec2f(11.0, 4.0)) - 0.5));
@@ -74,6 +91,12 @@ fn duneSample(p: vec2f, lod: f32) -> vec4f {
   if (supplyD > 0.0) {
     let mD = 0.45 + 0.55 * sstep(0.2, 0.8, vnoise(p / 2600.0 + vec2f(1.0, 3.0)));
     h += supplyD * mD * draa(p, DRAA);
+  }
+  // (the ruins' pad: the dunes levelled to their floor, the sand drifted against and into them)
+  let rp = ruinPad(p);
+  if (rp.x > 0.0) {
+    h = mix(h, RUIN_FLOOR, rp.x) + rp.y * rp.x;
+    crest *= 1.0 - rp.x;
   }
   var rock = 0.0;
   let far = sstep(2300.0, 3300.0, length(p));

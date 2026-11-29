@@ -19,9 +19,12 @@ struct Globals {
   vp: vec4f,          // this view's viewport (px)
   waves: array<vec4f, 4>, // sand waves rolling out: xy centre, z radius (m), w height (m; 0: none)
   eye: vec4f,         // xyz the eye (m), w the player's feet height (for the haze's ground)
+  ruinVP: mat4x4f,    // the ruins' sun-shadow camera (lighting.wgsl ruinShadowAt)
+  ruinInfo: vec4f,    // x the ruins' shadow baked (0/1), y the beams' strength (0: none), z, w -
 }
 @group(1) @binding(0) var<uniform> G: Globals;
 @group(1) @binding(1) var bendTex: texture_2d<f32>;
+@group(1) @binding(2) var ruinShadow: texture_depth_2d;
 
 #include "./sky"
 
