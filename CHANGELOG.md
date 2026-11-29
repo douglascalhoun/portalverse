@@ -2,6 +2,20 @@
 
 Notable changes and design decisions in **Portalverse**, newest first. Each section names the commit(s) it shipped in and the *why* behind each decision so contributors and their agents stay in sync across sessions.
 
+## Warp routing — adapt to new rooms anywhere in the circuit — Unreleased (2026-11-29)
+
+### Fixed
+
+- Generate the circuit from the active catalog and junction anchors, wiring each connection in both directions. Inserting rooms between former detour neighbors or appending any number of rooms no longer leaves stale one-way links or skips rooms.
+- Loaded scene modules now receive the session's resolved manifest, so mounted side portals agree with routing, the directory and preloading rather than retaining raw registry destinations.
+- Removed the six hand-wired neighbor overrides. Each junction declares only the ordinary room after which its second visit belongs. The compiler reserves distinct gaps, preserves ordinary-room order, and keeps junctions apart. A removed anchor falls back to a free gap; fewer than two ordinary rooms per junction produces an explicit configuration error.
+
+### Design & engineering decisions
+
+- Construct one cyclic itinerary and derive reciprocal door pairs from it, rather than patching neighboring rooms independently. Tests traverse every doorway after insertions at every catalog position, multiple simultaneous inserts, archived anchors and batches up to 100 appended rooms. Golden Cloud's actual scene mount is checked for both gates (Amber and Ember Havens).
+- Documentation diagrams are labeled snapshots; their consistency checks use the illustrated room set so adding a room does not require hand-editing a diagram to pass CI. Runtime routing tests always cover the entire active catalog.
+- The reported black Amber portal in Golden Cloud was a separate local-server failure: the browser was using port 5173 while only Vite on 5174 was running. Restored port 5173; no changes to Eric's room implementation were needed.
+
 ## Warp circuit — integrate the latest community rooms — Unreleased (2026-11-28)
 
 ### Fixed
