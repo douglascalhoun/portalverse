@@ -1,16 +1,34 @@
 import * as THREE from 'three/webgpu';
+import { uniform } from 'three/tsl';
+import { advanceGalaxyMotion, DEFAULT_GALAXY_SPEED } from './warpMotion';
 import type { WorldContext } from '../types';
-import { seededRandom } from './kit';
 import { createArchwayPortal } from '../engine/PortalMesh';
+import { createWarpSky, galaxyBasis, NGC4536_PALETTE, type GalaxyView } from './warpSky';
+import { createWarpFloor } from './warpFloor';
+import { warpDefaults } from './warpTuning';
 
 export const WARP_GATE_RADIUS = 12;
 export const WARP_FLOOR_RADIUS = 16;
 export const WARP_WALK_RADIUS = 14;
 
-/** Three variants share a clear north–south promenade and east–west warp axis. */
+/**
+ * The same galaxy seen from three vantage points, one per junction. The core sits
+ * low enough to show near the top of a level view along at least one walking axis.
+ */
+export const WARP_GALAXY_VIEWS: Record<number, GalaxyView> = {
+  1: { azimuth: 24, elevation: 33, inclination: 64, roll: 16, spin: 0 },
+  2: { azimuth: 118, elevation: 36, inclination: 60, roll: -22, spin: 75 },
+  3: { azimuth: 208, elevation: 31, inclination: 67, roll: 28, spin: 150 },
+};
+
+/**
+ * Warp junction: an interlude between worlds. A walkable but nearly invisible
+ * floor glows only around the player, under an infinite starfield and a large
+ * NGC 4536-style spiral. The four doorways, collider and level path are unchanged.
+ */
 export async function mountWarpRoom(ctx: WorldContext, accent: string, number: number): Promise<void> {
   const root = new THREE.Group();
-  root.name = `Warp rotunda ${number}`;
+  root.name = `Warp junction ${number}`;
   ctx.scene.add(root);
   for (const end of ['entrance', 'exit'] as const) {
     ctx.customizeRouteGate?.(end, gate => {
@@ -23,24 +41,6 @@ export async function mountWarpRoom(ctx: WorldContext, accent: string, number: n
       return handle;
     });
   }
-  const geometries = new Set<THREE.BufferGeometry>();
-  const materials = new Set<THREE.Material>();
-  const own = <T extends THREE.Material>(material: T): T => { materials.add(material); return material; };
-  const mesh = (geometry: THREE.BufferGeometry, material: THREE.Material, position: [number, number, number]) => {
-    geometries.add(geometry);
-    const object = new THREE.Mesh(geometry, material);
-    object.position.set(...position);
-    root.add(object);
-    return object;
-  };
-  ctx.onDispose(() => {
-    root.traverse(object => { if (object instanceof THREE.InstancedMesh) object.dispose(); });
-    geometries.forEach(geometry => geometry.dispose());
-    materials.forEach(material => material.dispose());
-    root.removeFromParent();
-  });
-  ctx.scene.background = new THREE.Color('#080f1b');
-  ctx.scene.fog = new THREE.Fog('#080f1b', 65, 180);
   ctx.setTerrainHeight(() => 0);
   ctx.setCollider({
     move(_from, to, radius) {
@@ -49,113 +49,49 @@ export async function mountWarpRoom(ctx: WorldContext, accent: string, number: n
       return [to[0] * factor, to[2] * factor];
     },
   });
-  const stone = own(new THREE.MeshStandardMaterial({ color: '#a4a59b', roughness: 0.84, metalness: 0.08 }));
-  const dark = own(new THREE.MeshStandardMaterial({ color: '#263239', roughness: 0.65, metalness: 0.28 }));
-  const bronze = own(new THREE.MeshStandardMaterial({ color: '#b4a07d', roughness: 0.42, metalness: 0.65 }));
-  const glow = own(new THREE.MeshBasicMaterial({ color: accent, toneMapped: false }));
-  const softGlow = own(new THREE.MeshBasicMaterial({ color: new THREE.Color(accent).multiplyScalar(0.25) }));
-  root.add(new THREE.HemisphereLight('#c4d9f0', '#18202a', 2.0));
-  const moon = new THREE.DirectionalLight('#e6edff', 2.4);
-  moon.position.set(-20, 35, 15);
-  root.add(moon);
-  const warm = new THREE.DirectionalLight(accent, 0.8);
-  warm.position.set(20, 12, -15);
-  root.add(warm);
 
-  // Single flush floor, including every threshold. No central obstacle or step.
-  const floor = mesh(new THREE.CylinderGeometry(WARP_FLOOR_RADIUS, WARP_FLOOR_RADIUS + 0.6, 0.9, 128), stone, [0, -0.45, 0]);
-  floor.name = 'Level circular floor';
-  const flatRing = (radius: number, width: number, material: THREE.Material, y = 0.012) => {
-    const ring = mesh(new THREE.RingGeometry(radius - width / 2, radius + width / 2, 128), material, [0, y, 0]);
-    ring.rotation.x = -Math.PI / 2;
-    return ring;
-  };
-  for (const r of [3.5, 7, 11, 14, 15.7]) flatRing(r, r === 3.5 ? 0.22 : 0.08, bronze);
-  flatRing(3.8, 0.055, glow);
-  flatRing(11.3, 0.035, softGlow);
-  const disc = mesh(new THREE.CircleGeometry(3.25, 96), dark, [0, 0.008, 0]);
-  disc.rotation.x = -Math.PI / 2;
-  // The continuous, brighter axis always means "keep walking through".
-  for (const x of [-1.4, 1.4]) {
-    const strip = mesh(new THREE.PlaneGeometry(0.065, WARP_GATE_RADIUS * 2), glow, [x, 0.025, 0]);
-    strip.rotation.x = -Math.PI / 2;
-  }
-  for (const side of [-1, 1]) {
-    for (let step = 0; step < 5; step++) {
-      const strip = mesh(new THREE.PlaneGeometry(1.25, 0.07), softGlow, [side * (4 + step * 1.8), 0.026, 0]);
-      strip.rotation.x = -Math.PI / 2;
-    }
-  }
-  // Radial joints describe the circular room without adding floor collision.
-  const seamGeo = new THREE.PlaneGeometry(0.025, 12);
-  for (let i = 0; i < 32; i++) {
-    const a = i * Math.PI / 16;
-    const joint = mesh(seamGeo, dark, [Math.sin(a) * 9, 0.016, Math.cos(a) * 9]);
-    joint.rotation.set(-Math.PI / 2, 0, -a);
-  }
+  const view = WARP_GALAXY_VIEWS[number] ?? WARP_GALAXY_VIEWS[1];
+  ctx.scene.background = null;
+  ctx.scene.fog = null;
+  const motion = { seconds: 0, speed: DEFAULT_GALAXY_SPEED };
+  const galaxyClock = uniform(0);
+  ctx.scene.backgroundNode = createWarpSky(view, galaxyClock);
+  ctx.onUpdate(dt => { galaxyClock.value = advanceGalaxyMotion(motion, dt); });
   await ctx.breathe();
 
-  // Columns live outside the walking boundary and leave all four gates clear.
-  const instances = (geometry: THREE.BufferGeometry, material: THREE.Material, count: number) => {
-    geometries.add(geometry);
-    const object = new THREE.InstancedMesh(geometry, material, count);
-    root.add(object);
-    return object;
-  };
-  const shafts = instances(new THREE.CylinderGeometry(0.4, 0.5, 7, 12), stone, 24);
-  const bases = instances(new THREE.CylinderGeometry(0.8, 0.9, 0.5, 12), dark, 48);
-  const collars = instances(new THREE.CylinderGeometry(0.6, 0.6, 0.16, 16), bronze, 48);
-  const lamps = instances(new THREE.SphereGeometry(0.15, 12, 8), glow, 24);
-  const placement = new THREE.Matrix4();
-  for (let i = 0; i < 24; i++) {
-    const angle = (i + 0.5) * Math.PI / 12;
-    const x = Math.sin(angle) * 15.2;
-    const z = Math.cos(angle) * 15.2;
-    shafts.setMatrixAt(i, placement.makeTranslation(x, 3.75, z));
-    bases.setMatrixAt(i * 2, placement.makeTranslation(x, 0.25, z));
-    bases.setMatrixAt(i * 2 + 1, placement.makeTranslation(x, 7.5, z));
-    collars.setMatrixAt(i * 2, placement.makeTranslation(x, 0.65, z));
-    collars.setMatrixAt(i * 2 + 1, placement.makeTranslation(x, 6.8, z));
-    lamps.setMatrixAt(i, placement.makeTranslation(x * 0.965, 3.1, z * 0.965));
-    await ctx.breathe();
-  }
-  for (const object of [shafts, bases, collars, lamps]) object.computeBoundingSphere();
-  for (const y of [7.9, 8.35]) {
-    const cornice = mesh(new THREE.TorusGeometry(15.2, 0.42, 8, 128), stone, [0, y, 0]);
-    cornice.rotation.x = Math.PI / 2;
-  }
-  const rim = mesh(new THREE.TorusGeometry(14.85, 0.045, 8, 128), glow, [0, 8.1, 0]);
-  rim.rotation.x = Math.PI / 2;
+  const floor = createWarpFloor(WARP_FLOOR_RADIUS, WARP_WALK_RADIUS, WARP_GATE_RADIUS, accent);
+  root.add(floor.mesh);
+  ctx.onUpdate(dt => floor.update(ctx.player?.position, dt));
   await ctx.breathe();
 
-  // High, open orbital crown: a landmark, never something in the route.
-  const crown = new THREE.Group();
-  crown.name = 'Orbital crown';
-  crown.position.y = 10;
-  root.add(crown);
-  for (let i = 0; i < 3; i++) {
-    const geometry = new THREE.TorusGeometry(2.8 + i * 0.6, 0.055, 8, 96);
-    geometries.add(geometry);
-    const orbit = new THREE.Mesh(geometry, i === number - 1 ? glow : bronze);
-    orbit.rotation.set(Math.PI / 2 + (i - 1) * 0.22, i * Math.PI / 3, 0);
-    crown.add(orbit);
+  if (import.meta.env.DEV && typeof window !== 'undefined') {
+    const [{ observeWarpSettings, mountWarpControls, setWarpComparisonStatus }, { loadWarpVariants }, { WarpComparison }] = await Promise.all([
+      import('./warpControls'), import('./warpVariants/catalog'), import('./warpVariants/comparison'),
+    ]);
+    const variants = await loadWarpVariants();
+    const comparison = new WarpComparison(ctx.scene, { floor: floor.mesh, sky: ctx.scene.backgroundNode }, variants,
+      { accent, view, radius: WARP_WALK_RADIUS, gateRadius: WARP_GATE_RADIUS, clock: galaxyClock, breathe: () => ctx.breathe() },
+      warpDefaults, setWarpComparisonStatus);
+    ctx.onUpdate(dt => comparison.update(ctx.player?.position, dt));
+    ctx.onDispose(() => comparison.dispose());
+    ctx.onDispose(observeWarpSettings(settings => {
+      motion.speed = settings.galaxySpeed;
+      floor.setSettings(settings);
+      comparison.apply(settings);
+    }));
+    ctx.onActivate(() => mountWarpControls(variants));
   }
-  const random = seededRandom(5820);
-  const starGeo = new THREE.IcosahedronGeometry(0.12, 0);
-  geometries.add(starGeo);
-  const stars = new THREE.InstancedMesh(starGeo, softGlow, 180);
-  stars.name = 'Distant constellations';
-  const temp = new THREE.Object3D();
-  for (let i = 0; i < stars.count; i++) {
-    const a = random() * Math.PI * 2;
-    const radius = 60 + random() * 65;
-    temp.position.set(Math.sin(a) * radius, 22 + random() * 65, Math.cos(a) * radius);
-    temp.scale.setScalar(0.6 + random() * 1.7);
-    temp.updateMatrix();
-    stars.setMatrixAt(i, temp.matrix);
-    if (i % 24 === 0) await ctx.breathe();
-  }
-  stars.computeBoundingSphere();
-  root.add(stars);
-  ctx.onUpdate((_dt, elapsed) => { crown.rotation.y = elapsed * 0.035; });
+
+  // Light for avatars only: dim starlight, warmed from the galaxy's direction.
+  root.add(new THREE.HemisphereLight('#a9b8dc', '#090b12', 1.1));
+  const galaxyLight = new THREE.DirectionalLight(NGC4536_PALETTE.bulge, 1.2);
+  galaxyLight.position.copy(galaxyBasis(view).centre).multiplyScalar(40);
+  root.add(galaxyLight);
+
+  ctx.onDispose(() => {
+    floor.mesh.geometry.dispose();
+    (floor.mesh.material as THREE.Material).dispose();
+    root.removeFromParent();
+    ctx.scene.backgroundNode = null;
+  });
 }

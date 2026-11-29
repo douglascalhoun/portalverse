@@ -9,7 +9,11 @@ import { roomDoors, oppositeDoor, connectedRoomWindow } from '../portal/routeNet
 import { carryThroughPortal, crossingYawDelta } from '../engine/portalCrossing';
 import { PortalPreviews } from '../engine/PortalPreviews';
 import { RoomInstance } from '../engine/RoomInstance';
-import { mountWarpRoom, WARP_GATE_RADIUS, WARP_WALK_RADIUS } from '../rooms/warpRoom';
+import { mountWarpRoom, WARP_GALAXY_VIEWS, WARP_GATE_RADIUS, WARP_WALK_RADIUS } from '../rooms/warpRoom';
+import { normalizeWarpSettings, warpDefaults } from '../rooms/warpTuning';
+import { advanceGalaxyMotion } from '../rooms/warpMotion';
+import { galaxyBasis } from '../rooms/warpSky';
+import { followPlayer, type FloorGlowState } from '../rooms/warpFloor';
 
 const catalog = catalogForTour(registry as unknown as RegistryFile, '').worlds;
 const hubIds = ['jp-warp-jade', 'jp-warp-amber', 'jp-warp-violet'];
@@ -126,22 +130,26 @@ describe('warp junction network', () => {
   });
 });
 
-it('mounts independent, level rotundas with clear straight paths and complete cleanup', async () => {
-  const mount = async () => {
-    const scene = new THREE.Scene();
-    const cleanups: Array<() => void> = [];
-    let collider!: RoomCollider;
-    let height!: (x: number, z: number) => number;
-    let yields = 0;
-    await mountWarpRoom({ scene, onDispose: fn => cleanups.push(fn), onUpdate: () => {},
-      setTerrainHeight: fn => { height = fn; }, setCollider: value => { collider = value; },
-      breathe: async () => { yields++; },
-    } as Partial<WorldContext> as WorldContext, '#70dfbd', 1);
-    return { scene, cleanups, collider, height, yields };
-  };
-  const a = await mount();
-  const b = await mount();
-  expect(a.yields).toBeGreaterThan(20);
+const mountJunction = async (player: THREE.Vector3 | null = null, number = 1) => {
+  const scene = new THREE.Scene();
+  const cleanups: Array<() => void> = [];
+  const updates: Array<(dt: number, elapsed: number) => void> = [];
+  let collider!: RoomCollider;
+  let height!: (x: number, z: number) => number;
+  let yields = 0;
+  await mountWarpRoom({ scene, player: player ? { position: player } : null,
+    onDispose: fn => cleanups.push(fn), onUpdate: fn => updates.push(fn),
+    setTerrainHeight: fn => { height = fn; }, setCollider: value => { collider = value; },
+    breathe: async () => { yields++; },
+  } as Partial<WorldContext> as WorldContext, '#70dfbd', number);
+  const tick = (dt = 1 / 60) => updates.forEach(fn => fn(dt, 0));
+  return { scene, cleanups, collider, height, yields, tick };
+};
+
+it('mounts independent, level junctions with clear straight paths and complete cleanup', async () => {
+  const a = await mountJunction();
+  const b = await mountJunction();
+  expect(a.yields).toBeGreaterThanOrEqual(2);
   for (let z = -12.5; z <= 12.5; z += 0.5) {
     expect(a.height(0, z)).toBe(0);
     expect(a.collider.move([0, 0, z + 0.5], [0, 0, z], 0.35, 1.8)).toEqual([0, z]);
@@ -163,8 +171,71 @@ it('mounts independent, level rotundas with clear straight paths and complete cl
   a.cleanups.forEach(fn => fn());
   expect(released.size).toBe(resources.size);
   expect(a.scene.children).toHaveLength(0);
+  expect(a.scene.backgroundNode).toBeNull();
   expect(b.scene.children.length).toBeGreaterThan(0);
   b.cleanups.forEach(fn => fn());
+});
+
+it('opens onto an infinite sky: no fog, no solid floor or enclosure, only a translucent glow field', async () => {
+  for (const number of [1, 2, 3]) {
+    const room = await mountJunction(null, number);
+    expect(room.scene.fog).toBeNull();
+    expect(room.scene.background).toBeNull();
+    expect(room.scene.backgroundNode).toBeTruthy();
+    const meshes: THREE.Mesh[] = [];
+    room.scene.traverse(object => { if (object instanceof THREE.Mesh) meshes.push(object); });
+    expect(meshes).toHaveLength(1);
+    const material = meshes[0].material as THREE.Material;
+    expect(material.transparent).toBe(true);
+    expect(material.depthWrite).toBe(false);
+    expect(material.blending).toBe(THREE.NormalBlending);
+    const positions = meshes[0].geometry.getAttribute('position');
+    for (let i = 0; i < positions.count; i++) {
+      expect(Math.hypot(positions.getX(i), positions.getZ(i))).toBeLessThanOrEqual(WARP_WALK_RADIUS + 1e-6);
+    }
+    room.cleanups.forEach(fn => fn());
+  }
+});
+
+it('places the galaxy above the horizon and keeps the floor glow on the active player only', async () => {
+  for (const view of Object.values(WARP_GALAXY_VIEWS)) {
+    const { centre, normal } = galaxyBasis(view);
+    expect(centre.y).toBeGreaterThan(0.4);
+    expect(centre.dot(normal)).toBeGreaterThan(0.3);
+  }
+  const feet = new THREE.Vector3(2, 0, -5);
+  const active = await mountJunction(feet);
+  const glowOf = (room: { scene: THREE.Scene }) => {
+    let state: FloorGlowState | undefined;
+    room.scene.traverse(object => { state ??= object.userData.glow as FloorGlowState | undefined; });
+    return state!;
+  };
+  for (let i = 0; i < 60; i++) active.tick();
+  expect(glowOf(active)).toMatchObject({ x: 2, z: -5 });
+  expect(glowOf(active).presence).toBeGreaterThan(0.95);
+  feet.set(3, 0, -5);
+  active.tick();
+  expect(glowOf(active).x).toBe(3);
+  const preview = await mountJunction(null);
+  for (let i = 0; i < 60; i++) preview.tick();
+  expect(glowOf(preview).presence).toBe(0);
+  active.cleanups.forEach(fn => fn());
+  preview.cleanups.forEach(fn => fn());
+});
+
+it('keeps the field at the current player position and fades only its presence in flight or previews', () => {
+  const state: FloorGlowState = { x: 0, z: 0, presence: 0 };
+  followPlayer(state, new THREE.Vector3(9, 0, 4), 1 / 60);
+  expect(state).toMatchObject({ x: 9, z: 4 });
+  for (let i = 0; i < 120; i++) followPlayer(state, new THREE.Vector3(9, 0, 4), 1 / 60);
+  expect(state.presence).toBeGreaterThan(0.99);
+  followPlayer(state, new THREE.Vector3(-9, 0, -4), 1 / 60);
+  expect(state).toMatchObject({ x: -9, z: -4 });
+  for (let i = 0; i < 120; i++) followPlayer(state, new THREE.Vector3(-9, 8, -4), 1 / 60);
+  expect(state.presence).toBeLessThan(0.01);
+  state.presence = 1;
+  for (let i = 0; i < 60; i++) followPlayer(state, null, 1 / 60);
+  expect(state.presence).toBe(0);
 });
 
 
@@ -208,4 +279,35 @@ it('keeps the interactive diagram identical to the actual room network', () => {
       id: portal.id, to: portal.targetWorldId, spawn: portal.targetSpawnId,
     })));
   }
+});
+
+
+it('changes galaxy speed continuously and holds its exact position while paused', () => {
+  const motion = { seconds: 10, speed: 6 };
+  expect(advanceGalaxyMotion(motion, .5)).toBe(13);
+  motion.speed = 20;
+  expect(motion.seconds).toBe(13);
+  expect(advanceGalaxyMotion(motion, .5)).toBe(23);
+  motion.speed = 0;
+  expect(advanceGalaxyMotion(motion, 60)).toBe(23);
+  motion.speed = 6;
+  expect(advanceGalaxyMotion(motion, .5)).toBe(26);
+});
+
+
+it('bounds saved floor controls and preserves fully transparent or opaque endpoints', () => {
+  expect(normalizeWarpSettings({ opacityDefault: 0, opacityActive: 1 })).toMatchObject({ opacityDefault: 0, opacityActive: 1 });
+  expect(normalizeWarpSettings({ floorEffect: 99, opacityDefault: NaN, opacityActive: 2, galaxySpeed: -4 }))
+    .toEqual({ ...warpDefaults, opacityActive: 1, galaxySpeed: 0 });
+});
+
+it('moves the reveal ahead with a runner and leaves no lingering position history', () => {
+  const state = { x: 0, z: 0, presence: 1 };
+  for (let i = 1; i <= 60; i++) {
+    const feet = new THREE.Vector3(i * .25, 0, i * .1);
+    followPlayer(state, feet, 1 / 60);
+    expect([state.x, state.z, state.presence]).toEqual([feet.x, feet.z, 1]);
+  }
+  followPlayer(state, new THREE.Vector3(-10, 0, 8), 1 / 60);
+  expect(state).toEqual({ x: -10, z: 8, presence: 1 });
 });

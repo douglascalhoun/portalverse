@@ -2,6 +2,70 @@
 
 Notable changes and design decisions in **Portalverse**, newest first. Each section names the commit(s) it shipped in and the *why* behind each decision so contributors and their agents stay in sync across sessions.
 
+## Warp rooms — multi-model design comparison — Unreleased (2026-11-28)
+
+### Added
+
+- A development-only Model / design selector for five independently authored floor-and-galaxy treatments: Codex Perihelion, Claude Prism slab / Iridescent foam, and Gemini Prism Strata / Aether Vortex. The previous design remains available as the comparison baseline; shared opacity and galaxy-speed controls apply live.
+- Safe async switching retains the current design while the next initializes, disposes superseded results, and cleans up owned resources when leaving. Preview rooms use the selected treatment as well.
+
+### Design & engineering decisions
+
+- JP requested Codex, Claude and Gemini at high or extra-high effort to produce substantially different, impressive forcefield floors and galaxies with perceivable depth and differential motion. Each contender owns an independent module; the comparison UI is isolated from production until a design is chosen.
+
+## Warp rooms — continuous reveal field and floor comparison controls — Unreleased (2026-11-28)
+
+### Changed
+
+- Replaced all stored footstep impacts and cell-by-cell propagation with a continuous per-fragment field centred exactly on the player. The floor reveals walkable space around the player, with no expanding rings, quantized activation or lingering trail.
+- Added three live floor treatments: Soft glass (default), Silk veil (gently irregular, drifting reveal), and Luminous edges (clearer centres and brighter outlines). All retain the polished edge-opacity gradient and the exact outer-disc boundary.
+- Warp controls now use **K**, leaving H to the game's Help panel. Added a Floor effect dropdown and independent Default opacity / Active opacity sliders alongside Galaxy speed. The visible button also opens the panel; settings persist locally and remain excluded from production.
+
+### Design & engineering decisions
+
+- JP clarified the effect should reveal a place to walk rather than record past footsteps. The spatial field now follows the current player position without easing its centre, while presence alone fades on flight/preview transitions. Every fragment of the static honeycomb samples the continuous field, avoiding both whole-cell stepping and ring crests.
+- Opacity sliders directly control alpha without reciprocal compensation in radiance; setting both to zero truly removes the floor. Tests cover the K shortcut, unchanged H behavior, live dropdown/slider updates, persistence, cleanup, settings bounds and the absence of position lag.
+
+## Warp rooms — neighbour-lit hexagons and galaxy speed control — Unreleased (2026-11-28)
+
+### Changed
+
+- Removed the circular footstep crests. Steps now activate entire hexagons in outward neighbour-hop order, with staggered attack and fade. Light stays inside cells and stops at the existing outer circle.
+- Added a broad opacity gradient from dense luminous cell edges to clear centres, inspired by the edge falloff in the supplied shield texture.
+- Added development-only Warp controls (H), with a saved 0–100× Galaxy speed slider. Zero pauses; the default is 6× the original almost imperceptible motion. An integrated animation clock makes speed changes continuous without snapping the galaxy to a new orientation. Production excludes the controls and browser preferences.
+
+### Design & engineering decisions
+
+- JP wanted hexagonal neighbours to carry the activation rather than a smooth circular wave, plus more readable motion and more polished cell edges. The propagation now uses the hex lattice's graph distance; galaxy control changes only the animation clock and preserves the distinct layer rates.
+
+## Warp rooms — layered galaxy drift and footstep shield floor — Unreleased (2026-11-28)
+
+### Changed
+
+- Added almost imperceptible differential rotation to the galaxy's luminous disk, dust and star clusters. Background stars remain fixed; the three layers move at distinct speeds to give the overhead structure a subtle sense of depth.
+- Matched the floor geometry to the outer 14 m guide circle. Hexagons and all floor shading stop there. A faint translucent surface stays visible everywhere inside it.
+- Walking now leaves overlapping expanding impacts, with bright ring crests, soft halos, fine shader bands and temporarily filled hexagonal cells. Impacts are anchored to each footstep, fade after 2.8 seconds and do not emit while idle, flying or in portal previews. Teleports reset the step origin.
+
+### Design & engineering decisions
+
+- JP wanted more of the supplied Bruno shield/galaxy references' motion and layered shader richness. This continues the independent procedural implementation, adding differential motion and a bounded eight-impact buffer rather than copying example code or assets.
+- The floor uses normal alpha blending with HDR local glow: a ripple can make cells visibly more solid, while retaining a transparent baseline. Keeping the glow local avoids smearing the crisp starfield with global bloom. Routing and collision stay unchanged.
+
+## Warp rooms — infinite starfield and NGC 4536 sky — Unreleased (2026-11-28)
+
+### Changed / Added
+
+- Replaced the stone rotunda, columns, orbital crown, fog and opaque floor in all three junctions. Each is now open space: crisp stars in every direction, including below, and a large inclined spiral modelled on Hubble's NGC 4536 overhead. The galaxy has a cream-peach core, brown dust lanes, blue-white arms and sparse pink HII knots. Jade, Amber and Violet each see the same galaxy from a different direction.
+- The floor is a single additive hexagonal glow field, nearly invisible. It lights up softly within about 4.5 m of the player's feet and fades at the rim cell by cell. Faint promenade lines, side-axis dashes and the centre and edge rings stay as subtle orienting cues. The glow follows only the active player and fades in previews and while flying.
+- Added `docs/warp-starfield-design.md` covering sources, rendering choices, limitations and a realism checklist, and updated the junctions' `CREDITS.md`.
+
+### Design & engineering decisions
+
+- JP wanted an inspiring interlude: endless, crisp, falling-forever space with the galaxy as the hero and nothing bulky around it. The sky is one `scene.backgroundNode` that depends only on view direction. It sits at infinity with no dome, horizon or far-plane edge, works the same through every portal preview, and draws no geometry. Stars are pixel-sized Gaussians on a solid-angle-corrected cube-sphere grid. They are stable (no streaks or twinkle) and thin out in small previews rather than aliasing.
+- The galaxy is continuous surface brightness on a real tilted disk plane: a log spiral, bulge, disk, rings and wavelength-dependent dust reddening. It is deliberately not particle rings, so it reads as filled and dusty rather than as dots. The palette follows NASA/ESA observational composites, sampled from JP's reference image, not literal eye colour.
+- The floor takes the shield lesson's ideas (additive energy surface, per-cell threshold reveal, slow shimmer) and reimplements them analytically. No lesson code or assets are included. Routing, portal positions, walk radius, level terrain and collision are unchanged. The sense of infinity is visual only.
+- Tests check: no fog or opaque meshes; sky set and cleared; galaxy placement; glow following the active player and inert in previews; and the existing routing, crossing and cleanup coverage. Shaders were compiled to WGSL and validated with naga, using a temporary offscreen harness that was not committed.
+
 ## Warp rooms — one self-crossing circuit — Unreleased (2026-11-28)
 
 ### Changed / Added
