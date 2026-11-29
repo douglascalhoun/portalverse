@@ -2,6 +2,18 @@
 
 Notable changes and design decisions in **Portalverse**, newest first. Each section names the commit(s) it shipped in and the *why* behind each decision so contributors and their agents stay in sync across sessions.
 
+## Warp rooms — Prism energy-field experiment — Unreleased (2026-11-28)
+
+### Added
+
+- Added **Prism · Energy field** to the development-only design selector, retaining all five approved examples. It reuses Claude Prism's galaxy and underfloor wisps, with luminous plasma panes and fluid-driven light inside the hex frames instead of glass reflections and refraction.
+- A 64×64 velocity/pressure solver advects two charge fields at 30 Hz. Interpolated textures smooth the animation between simulation steps; previews and high flight do not run the solver. The current player position bounds the reveal, preventing an illuminated footstep trail while charge and turbulence vary its shape.
+
+### Design & engineering decisions
+
+- JP preferred Prism as the starting point but wanted energy panes and subtle kinetic frames. The existing alternatives were checkpointed in `e4a4f97` before this experiment. The fluid approach follows the advection/pressure technique in the local garden-portfolio liquid title and the supplied fluidsimulation.net reference, implemented here with small owned CPU arrays and textures rather than extra full-screen render passes per portal.
+- The floor still ends at 14 m, supports both opacity controls (including complete invisibility at zero), and preserves routing and collision. The new design remains excluded from production pending visual selection.
+
 ## Warp rooms — multi-model design comparison — Unreleased (2026-11-28)
 
 ### Added
