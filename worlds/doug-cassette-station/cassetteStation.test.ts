@@ -555,4 +555,23 @@ describe('multi-story stairs, solid interior walls, Sims AI engine, and Block 32
     matA.dispose();
     matB.dispose();
   });
+
+  it('keeps all minimalist Zen sculptural Blender landmarks clear of the N-S portal promenade, E-W trolley canal, and each other', async () => {
+    const { ZEN_LANDMARK_FOOTPRINTS } = await import('./zenSanctuary');
+    expect(ZEN_LANDMARK_FOOTPRINTS.length).toBeGreaterThanOrEqual(8);
+
+    for (const lm of ZEN_LANDMARK_FOOTPRINTS) {
+      expect(Math.abs(lm.x) - lm.radius, `${lm.id} must clear N-S portal avenue`).toBeGreaterThan(PEDESTRIAN_HALF_WIDTH);
+      expect(Math.abs(lm.z) - lm.radius, `${lm.id} must clear E-W trolley canal`).toBeGreaterThan(CROSS_ROAD_HALF_WIDTH);
+    }
+
+    for (let i = 0; i < ZEN_LANDMARK_FOOTPRINTS.length; i++) {
+      for (let j = i + 1; j < ZEN_LANDMARK_FOOTPRINTS.length; j++) {
+        const a = ZEN_LANDMARK_FOOTPRINTS[i];
+        const b = ZEN_LANDMARK_FOOTPRINTS[j];
+        const dist = Math.hypot(a.x - b.x, a.z - b.z);
+        expect(dist, `${a.id} overlaps ${b.id}`).toBeGreaterThan(a.radius + b.radius);
+      }
+    }
+  });
 });
