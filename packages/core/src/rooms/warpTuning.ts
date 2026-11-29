@@ -27,6 +27,17 @@ export function normalizeWarpSettings(input: Partial<WarpSettings>): WarpSetting
     typeof value === 'number' && Number.isFinite(value) ? Math.max(0, Math.min(maximum, value)) : fallback;
   const flickerMax = bounded(input.flickerMax, warpDefaults.flickerMax, 5);
   return {
+    portalNoiseScale: Math.max(.3, bounded(input.portalNoiseScale, organicPortalDefaults.portalNoiseScale, 3)),
+    portalNoiseSpeed: bounded(input.portalNoiseSpeed, organicPortalDefaults.portalNoiseSpeed, 3),
+    portalNoiseAmount: bounded(input.portalNoiseAmount, organicPortalDefaults.portalNoiseAmount, 1.5),
+    portalNoiseCoverage: bounded(input.portalNoiseCoverage, organicPortalDefaults.portalNoiseCoverage, 1),
+    portalNoiseWarp: bounded(input.portalNoiseWarp, organicPortalDefaults.portalNoiseWarp, 1),
+    portalFlowPitch: Math.max(8, bounded(input.portalFlowPitch, organicPortalDefaults.portalFlowPitch, 50)),
+    portalFlowArms: Math.max(2, Math.round(bounded(input.portalFlowArms, organicPortalDefaults.portalFlowArms, 6))),
+    portalFlowReach: bounded(input.portalFlowReach, organicPortalDefaults.portalFlowReach, 1),
+    portalFlowWidth: bounded(input.portalFlowWidth, organicPortalDefaults.portalFlowWidth, 1),
+    portalFlowEvolution: bounded(input.portalFlowEvolution, organicPortalDefaults.portalFlowEvolution, 1),
+    portalFlowBreakup: bounded(input.portalFlowBreakup, organicPortalDefaults.portalFlowBreakup, 1),
     portalSpiralLevels: Math.max(1, Math.round(bounded(input.portalSpiralLevels, organicPortalDefaults.portalSpiralLevels, 3))),
     portalSpiralSpacing: bounded(input.portalSpiralSpacing, organicPortalDefaults.portalSpiralSpacing, 2),
     portalSpiralArms: Math.max(2, Math.round(bounded(input.portalSpiralArms, organicPortalDefaults.portalSpiralArms, 8))),

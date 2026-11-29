@@ -1,7 +1,7 @@
 import { expect, it, vi } from 'vitest';
 
 class Element extends EventTarget {
-  style = { cssText: '' };
+  style = { cssText: '', display: '' };
   children: Element[] = [];
   parent: Element | null = null;
   attributes = new Map<string, string>();
@@ -119,6 +119,39 @@ it('opens Warp controls with K, leaves H to Help, applies dropdown/sliders, and 
     body.find('Restore portal preset')!.click();
     expect(settings.portalSpeed).toBe(4.8);
     expect(JSON.parse(storage.get('portalverse.portal.presets.v1')!).selectedId).toBe('galaxy-lumpy');
+    portalVariation.value = 'galaxy-flow'; portalVariation.dispatchEvent(new Event('change'));
+    expect(body.find('Galaxy layers')!.parent!.hidden).toBe(true);
+    expect(body.find('Blob scale')!.parent!.hidden).toBe(true);
+    const pitch = body.find('Whirlpool pitch')!;
+    expect(pitch.parent!.hidden).toBe(false);
+    pitch.value = '19'; pitch.dispatchEvent(new Event('input'));
+    expect(settings.portalFlowPitch).toBe(19);
+    portalVariation.value = 'noise-bloom'; portalVariation.dispatchEvent(new Event('change'));
+    expect(pitch.parent!.hidden).toBe(true);
+    expect(body.find('Galaxy layers')!.parent!.hidden).toBe(true);
+    const blobScale = body.find('Blob scale')!;
+    expect(blobScale.parent!.hidden).toBe(false);
+    blobScale.value = '2.4'; blobScale.dispatchEvent(new Event('input'));
+    expect(JSON.parse(body.find('Current portal JSON')!.value).settings.portalNoiseScale).toBe(2.4);
+    for (const variant of ['noise-bloom', 'noise-dissolve']) {
+      portalVariation.value = variant; portalVariation.dispatchEvent(new Event('change'));
+      for (const label of ['Galaxy layers', 'Layer spacing', 'Arms per galaxy', 'Arm length', 'Arm thickness', 'Spiral curl', 'Arm morphing', 'Blobby merging', 'Whirlpool pitch', 'Whirlpool arms', 'Whirlpool reach', 'Flow thickness', 'Shape evolution', 'Arm breakup']) {
+        expect(body.find(label)!.parent!.style.display, `${variant}: ${label}`).toBe('none');
+      }
+      for (const label of ['Blob scale', 'Noise speed', 'Noise amount', 'Mask coverage', 'Blob distortion', 'Portal speed', 'Portal wobble']) {
+        expect(body.find(label)!.parent!.style.display, `${variant}: ${label}`).toBe('block');
+      }
+    }
+    portalVariation.value = 'galaxy-spiral'; portalVariation.dispatchEvent(new Event('change'));
+    expect(blobScale.parent!.hidden).toBe(true);
+    expect(blobScale.parent!.style.display).toBe('none');
+    expect(body.find('Arms per galaxy')!.parent!.style.display).toBe('block');
+    const layers = body.find('Galaxy layers')!;
+    layers.value = '1'; layers.dispatchEvent(new Event('input'));
+    expect(body.find('Layer spacing')!.parent!.hidden).toBe(true);
+    portalVariation.value = 'galaxy-flow'; portalVariation.dispatchEvent(new Event('change'));
+    expect(pitch.value).toBe('19');
+    expect(pitch.parent!.style.display).toBe('block');
     await new Promise(resolve => setTimeout(resolve, 0));
     expect(revokeUrl).toHaveBeenCalledWith('blob:portal-test');
     cleanup(); cleanup = undefined;

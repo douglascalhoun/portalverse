@@ -1,6 +1,7 @@
 import type { WarpVariantDefinition } from './warpVariants/types';
 import { PortalPresetBook, portalPresetDefaults } from './portalPresets';
 import type { SpiralSettings } from '../engine/portalShapeVariants/spiral/settings';
+import type { PortalExperimentSettings } from '../engine/portalShapeVariants/experimentSettings';
 import { MAX_GALAXY_SPEED } from './warpMotion';
 import { floorEffects, normalizeWarpSettings, warpDefaults, type WarpSettings } from './warpTuning';
 
@@ -95,7 +96,7 @@ export function mountWarpControls(variants: WarpVariantDefinition[] = []): () =>
     select.value = String(value.floorEffect);
     description.textContent = floorEffects.find(effect => effect.value === value.floorEffect)!.description;
   });
-  function slider(name: 'opacityDefault' | 'opacityActive' | 'galaxySpeed' | 'flickerMin' | 'flickerMax' | 'flickerSpeed' | 'flickerScale' | 'portalSpeed' | 'portalWobble' | keyof SpiralSettings, title: string, max: number, step: number, help: string, minimum = 0) {
+  function slider(name: 'opacityDefault' | 'opacityActive' | 'galaxySpeed' | 'flickerMin' | 'flickerMax' | 'flickerSpeed' | 'flickerScale' | 'portalSpeed' | 'portalWobble' | keyof SpiralSettings | keyof PortalExperimentSettings, title: string, max: number, step: number, help: string, minimum = 0) {
     const label = document.createElement('label');
     label.textContent = title; label.style.cssText = 'display:block;margin:16px 0;';
     const output = document.createElement('output');
@@ -117,11 +118,19 @@ export function mountWarpControls(variants: WarpVariantDefinition[] = []): () =>
     refreshers.push(value => {
       if (name.startsWith('flicker')) label.hidden = value.design !== 'claude-quiet-glow';
       if (name.startsWith('portalSpiral')) label.hidden = value.portalVariation !== 'galaxy-spiral';
+      if (name === 'portalSpiralSpacing') label.hidden ||= value.portalSpiralLevels === 1;
+      if (name.startsWith('portalFlow')) label.hidden = value.portalVariation !== 'galaxy-flow';
+      if (name.startsWith('portalNoise')) label.hidden = !value.portalVariation.startsWith('noise-');
+      // Inline display:block overrides the browser's default [hidden] styling.
+      label.style.display = label.hidden ? 'none' : 'block';
       input.value = String(value[name]);
       output.value = (name === 'galaxySpeed' || name === 'flickerSpeed' || name === 'flickerScale' || name === 'portalSpeed') ? (value[name] === 0 ? 'Paused' : `${value[name].toFixed(1)}×`) : `${Math.round(value[name] * 100)}%`;
       if (name === 'portalSpiralLevels') output.value = String(value[name]);
       if (name === 'portalSpiralArms') output.value = String(value[name]);
       if (name === 'portalSpiralSpacing') output.value = `${value[name].toFixed(2)} m`;
+      if (name === 'portalFlowPitch') output.value = `${value[name].toFixed(0)}°`;
+      if (name === 'portalFlowArms') output.value = String(value[name]);
+      if (name === 'portalNoiseScale' || name === 'portalNoiseSpeed') output.value = `${value[name].toFixed(1)}×`;
       input.setAttribute('aria-valuetext', output.value);
     });
   }
@@ -170,6 +179,17 @@ export function mountWarpControls(variants: WarpVariantDefinition[] = []): () =>
   slider('portalSpiralTwist', 'Spiral curl', 1, .01, 'Low is a gentle sweep. High wraps the arms into a whirlpool.');
   slider('portalSpiralMorph', 'Arm morphing', 1, .01, 'How much the arms swell and bend as they turn. Portal wobble controls the centre.');
   slider('portalSpiralBlend', 'Blobby merging', 1, .01, 'Softens the connections between arms and the main opening.');
+  slider('portalFlowPitch', 'Whirlpool pitch', 50, 1, 'Low wraps the arms tightly. High opens them into a looser spiral.', 8);
+  slider('portalFlowArms', 'Whirlpool arms', 6, 1, 'Arms distributed around the full opening.', 2);
+  slider('portalFlowReach', 'Whirlpool reach', 1, .01, 'How far the spiral extends beyond the central passage.');
+  slider('portalFlowWidth', 'Flow thickness', 1, .01, 'From narrow flowing bands to broad, soft lobes.');
+  slider('portalFlowEvolution', 'Shape evolution', 1, .01, 'Traveling waves bend and swell the arms. Zero leaves a steady rotating spiral.');
+  slider('portalFlowBreakup', 'Arm breakup', 1, .01, 'Lets parts of the evolving arms thin, disappear and reconnect.');
+  slider('portalNoiseScale', 'Blob scale', 3, .05, 'Larger values make broader organic blobs.', .3);
+  slider('portalNoiseSpeed', 'Noise speed', 3, .05, 'Speed of the changing noise mask. Zero freezes its evolution.');
+  slider('portalNoiseAmount', 'Noise amount', 1.5, .01, 'How strongly the mask shapes the area around the opening.');
+  slider('portalNoiseCoverage', 'Mask coverage', 1, .01, 'How much of the surrounding mask is open to the destination.');
+  slider('portalNoiseWarp', 'Blob distortion', 1, .01, 'Bends the noise into more irregular flowing shapes.');
   const restorePortal = document.createElement('button');
   restorePortal.textContent = 'Restore portal preset'; restorePortal.style.cssText = toggle.style.cssText;
   restorePortal.setAttribute('aria-label', 'Restore portal preset');

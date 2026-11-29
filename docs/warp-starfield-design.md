@@ -296,3 +296,25 @@ The development controls keep each entry's latest parameters in
 versioned collection of every dropdown entry, including IDs, labels, descriptions
 and portal-only parameters. Floor and overhead-galaxy settings are excluded.
 **Restore portal preset** returns the selected entry to its shipped values.
+
+## Evolving fields after the liked spiral checkpoint
+
+`74639f1` preserves Living spiral and all earlier comparisons. The subsequent
+**Galaxy · Flowing whirlpool** uses logarithmic spiral bands, with a pitch control
+and continuously changing winding, width and reach. Shape evolution and breakup
+operate independently of the overall rotation. A test removes that rotation and
+checks that the silhouette still changes. Mathematical references and rendering
+limits are in `engine/portalShapeVariants/flow/README.md`.
+
+The Garden study inspected the actual `garden-portfolio` text and page-reveal
+source. **Noise · Bloom** and **Noise · Dissolve** adapt its smoothed noise and
+threshold concept into portal fields; no fluid solver is involved. Blob scale,
+noise speed, amount, coverage and distortion control the masks. Both keep the
+walking opening intact while surrounding pieces grow, appear and rejoin.
+
+Only each variant's relevant controls appear. Living spiral's layer controls are
+hidden on Flowing whirlpool and the noise options; layer spacing also hides at
+one layer. All new parameters remain in per-option browser storage and JSON
+exports. New analytic fields can refine edge crossings against the actual field,
+reducing interpolation error at sharp curves. The meshing grid still imposes a
+limit on extremely thin tips and transient pinches.

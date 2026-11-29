@@ -2,6 +2,26 @@
 
 Notable changes and design decisions in **Portalverse**, newest first. Each section names the commit(s) it shipped in and the *why* behind each decision so contributors and their agents stay in sync across sessions.
 
+## Warp controls — actually hide irrelevant sliders — Unreleased (2026-11-28)
+
+### Fixed
+
+- Explicitly hide inactive slider rows with `display: none`. Their inline `display: block` had overridden the browser's default `hidden` styling, so the selection rules ran but irrelevant sliders remained visible. Regression coverage now checks display styling for both noise options and restores the appropriate controls when switching back to spiral designs.
+
+## Warp rooms — evolving whirlpool and Garden noise masks — Unreleased (2026-11-28)
+
+### Added
+
+- Preserved all prior portal studies, Living spiral, Lumpy preset and JSON exports in `74639f1` (**WIP: preserve portal studies — JP likes Galaxy Living Spiral best**), after a passing build and 647 tests.
+- Added **Galaxy · Flowing whirlpool**: a continuous logarithmic spiral field with independently evolving winding, width, reach and breakup. Controls are pitch, arm count, reach, thickness, shape evolution and arm breakup. A de-rotated comparison test checks that evolution actually changes the silhouette rather than merely rotating it.
+- Added Garden-inspired noise-mask experiments with independent blob scale, noise speed, amount, coverage and distortion controls. Their techniques and reference paths are documented in the noise variant folder.
+- Each option shows only its relevant controls. Living spiral retains the full layer/arm controls; layer spacing hides when there is only one layer. Settings remain independent per dropdown entry and flow into the JSON exports.
+
+### Design & engineering decisions
+
+- JP prefers Living spiral but found the familiar strips in other variants too recognizable, and the spiral too rigid and prone to tip artifacts. New attempts preserve that checkpoint and explore changing fields rather than rotating fixed silhouettes. Logarithmic spirals provide a mathematical starting curve; the evolving deformation is an artistic treatment, not a physical galaxy simulation.
+- The Garden text/page reveals use smoothed noise and a moving threshold. An agent inspected the actual source before adapting it for portal contours. New field options can refine contour/grid intersections with bounded secant steps, improving curved-tip positioning without altering the earlier studies.
+
 ## Warp rooms — portal presets and JSON export — Unreleased (2026-11-28)
 
 ### Added

@@ -2,6 +2,7 @@ import * as THREE from 'three/webgpu';
 import { portalShapeCatalog } from './portalShapeVariants';
 import type { PortalShapeField } from './portalShapeVariants/types';
 import type { SpiralSettings } from './portalShapeVariants/spiral/settings';
+import type { PortalExperimentSettings } from './portalShapeVariants/experimentSettings';
 
 const CELLS = 112, SIDE = CELLS + 1, EXTENT = 4.8, STEP = EXTENT * 2 / CELLS;
 const CAPACITY = 8192;
@@ -38,6 +39,7 @@ export class PortalMetaballs {
   private blend = .25;
   private variantId = '';
   private variantField?: PortalShapeField;
+  private refineContours = false;
 
   constructor() {
     this.geometry.setAttribute('position', new THREE.BufferAttribute(this.positions, 3).setUsage(THREE.DynamicDrawUsage));
@@ -70,14 +72,15 @@ export class PortalMetaballs {
   sample(x: number, y: number): number {
     return this.field(x, y, (Math.atan2(y, x) / (Math.PI * 2) + 1) % 1 * 512, Math.hypot(x, y));
   }
-  update(seconds: number, phase: number, wobble: number, variation: string, radiusAt: (angle: number) => number, spiral?: SpiralSettings): void {
+  update(seconds: number, phase: number, wobble: number, variation: string, radiusAt: (angle: number) => number, spiral?: SpiralSettings & Partial<PortalExperimentSettings>): void {
     for (let i = 0; i <= 512; i++) this.radii[i] = radiusAt(i / 512 * Math.PI * 2);
     if (this.variantId !== variation) {
       this.variantField?.dispose?.();
       this.variantId = variation;
       this.variantField = portalShapeCatalog.get(variation)?.create();
+      this.refineContours = portalShapeCatalog.get(variation)?.refineContours === true;
     }
-    this.variantField?.update({ seconds, phase, wobble, radiusAt, spiral });
+    this.variantField?.update({ seconds, phase, wobble, radiusAt, spiral, controls: spiral });
     const lava = variation.startsWith('lava-');
     this.blend = lava ? .38 : .20;
     this.capsules = [];
@@ -128,8 +131,19 @@ export class PortalMetaballs {
     const edge = (a: number, b: number) => {
       const key = Math.min(a, b) * this.values.length + Math.max(a, b);
       const cached = edges.get(key); if (cached !== undefined) return cached;
-      const t = this.values[a] / (this.values[a] - this.values[b]);
+      let t = this.values[a] / (this.values[a] - this.values[b]);
       const ax = a % SIDE, ay = Math.floor(a / SIDE), bx = b % SIDE, by = Math.floor(b / SIDE);
+      if (this.refineContours) {
+        let lo = 0, hi = 1, va = this.values[a], vb = this.values[b];
+        // Two bounded secant steps reduce linear-grid interpolation wobble at
+        // tight turns. The bracket stays on the original topological grid edge.
+        for (let j = 0; j < 2; j++) {
+          const value = this.sample((ax + (bx - ax) * t) * STEP - EXTENT, (ay + (by - ay) * t) * STEP - EXTENT);
+          if (Math.abs(value) < 1e-6) break;
+          if ((value < 0) === (va < 0)) { lo = t; va = value; } else { hi = t; vb = value; }
+          t = lo + (hi - lo) * va / (va - vb);
+        }
+      }
       const index = points.length;
       points.push(new THREE.Vector2((ax + (bx - ax) * t) * STEP - EXTENT, (ay + (by - ay) * t) * STEP - EXTENT));
       links.push([]); edges.set(key, index); return index;

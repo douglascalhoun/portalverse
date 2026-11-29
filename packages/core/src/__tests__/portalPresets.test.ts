@@ -1,18 +1,18 @@
 import { expect, it } from 'vitest';
 import { organicPortalDefaults, portalVariations } from '../engine/organicPortalTuning';
-import { PortalPresetBook, portalPresetDefaults } from '../rooms/portalPresets';
+import { PortalPresetBook, portalPresetDefaults, portalSettings } from '../rooms/portalPresets';
 import lumpy from '../rooms/portalPresets/galaxy-lumpy.json';
 
 it('preserves the screenshot as a separate restorable preset with the requested notes', () => {
   const book = new PortalPresetBook(organicPortalDefaults);
-  expect(book.select('galaxy-lumpy')).toEqual(lumpy.settings);
+  expect(book.select('galaxy-lumpy')).toEqual(portalSettings(lumpy.settings));
   expect(book.current.description).toContain('lumpy');
   expect(book.current.description).toContain('bunch up oddly');
   expect(book.current.description).toContain('tearing artifacts');
   expect(book.current.description).toContain('sorta cool');
   book.remember({ ...book.current.settings, portalSpeed: .5, portalSpiralLength: .9 });
   expect(lumpy.settings.portalSpeed).toBe(4.8);
-  expect(book.restore()).toEqual(lumpy.settings);
+  expect(book.restore()).toEqual(portalSettings(lumpy.settings));
 });
 
 it('remembers different edits for each dropdown entry, including two using the same renderer', () => {
