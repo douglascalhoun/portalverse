@@ -214,3 +214,85 @@ The five model entries are selectable alongside Original. All were inspected
 through offscreen WebGPU renders; live in-engine/browser frame times and mobile
 performance have not yet been verified. Claude's measured offscreen GPU timings
 are specific to this Mac and do not establish portal-window or mobile budgets.
+
+
+## Organic portal comparison controls
+
+The development panel includes portal speed, wobble, variation and an outline
+checkbox. `7bbfcc0` preserves the liked frameless organic opening; `2d5df75`
+checkpoints the first orbiting windows. Defaults keep the liked single opening.
+
+Orbiting and lava variations share one aperture mesh and destination material.
+`portalMetaballs.ts` combines the main radial shape with animated capsules using a
+smooth minimum, extracts closed contours from a bounded grid, handles holes, and
+triangulates the result. Its rims use only those contours: connected pieces never
+retain internal outline strokes. The lava modes vary size, stretch and distance
+so connections form and break over time. They are procedural shapes, not a fluid
+physics simulation. A local warm geometry-update benchmark was about 1.7 ms per
+portal for the mixed mode; live browser performance remains to be measured.
+
+The outline checkbox hides the main and satellite rims together. All pieces show
+the same correctly aligned destination view, but only the main doorway accepts
+walking crossings. The original single-opening mode uses its previous geometry.
+Tests compare triangulated coverage to the field, check boundary-only rims,
+merging/separation, controls/persistence, material ownership and crossing behavior.
+
+The ground-plane anchor, field clipping and satellite fade have now been removed:
+openings can continue below world Y=0, seen through the translucent floor. Walking
+still uses the same level floor and main-doorway crossing rules.
+
+`engine/portalShapeVariants/types.ts` defines isolated, per-portal procedural fields
+for the three model studies. Each field caches its animated pose, then supplies
+signed samples to the shared contour extractor. The catalog feeds the development
+selector and descriptions; switching disposes the outgoing field while keeping
+the engine-owned live destination material. The studies cannot add extra portal
+cameras or distort destination texture coordinates.
+
+The first integrated studies are Codex's **Capillary drift** and **Undertow fold**.
+Their variable-radius swept membranes concentrate the motion into one budding
+mass or one peeling crescent, respectively. See
+`packages/core/src/engine/portalShapeVariants/codex/README.md` for research,
+offscreen inspection and timing limits. Their diagnostic renders verify the
+silhouette; live destination rendering and browser frame times remain unmeasured.
+
+Gemini's **Curl eddies** adds a crescent and unequal droplets with curl-based
+deformation; **Tidal coalescence** uses nested deformation of a continuous tidal
+field for broader waves and channels. Their sources and limits are in
+`packages/core/src/engine/portalShapeVariants/gemini/README.md`. Warm local full
+geometry updates measured about 2.5–2.6 ms per portal in the agent's benchmark;
+multiple visible portals multiply this CPU cost. Both have been inspected as
+offscreen silhouettes and through the shared WebGPU diagnostic window material.
+
+Claude's **Galaxy whirlpool** and **Tidal tail** are also integrated; their broad
+shoulders and peeling crescents remain independent comparison options. The parent
+inspected both through the shared offscreen WebGPU aperture material.
+
+## Complete galaxy layers
+
+**Galaxy · Living spiral** is a separate configurable option. Galaxy layers means
+1–3 complete full-circumference silhouettes at different depths, not arm bands.
+Arms per galaxy independently sets 2–8 arms on every silhouette. The front is at
+the existing portal plane; successive copies sit behind it by Layer spacing and
+rotate at 67% and 41% of the front layer's speed. The same aperture mesh holds all
+copies, so the live destination remains aligned through overlapping openings.
+
+Arm length, thickness, curl, morphing and blobby merging range from soft swollen
+openings to explicit spiral galaxies. The saved controls do not modify the
+overhead galaxy or floor. The full layered shape and its optional rims have 3D
+bounds, using the preview renderer's existing 3D-aperture path. Tests verify each
+depth plane contains a whole galaxy, the walking core remains open, setting and
+clock changes reach all layers, and translated views produce depth parallax.
+
+## Portal settings exports
+
+**Galaxy · Lumpy spiral** is a saved screenshot preset in
+`packages/core/src/rooms/portalPresets/galaxy-lumpy.json`, including JP's description
+of its uneven, occasionally tearing appearance. It uses the Living spiral renderer
+but retains independent settings in the dropdown.
+
+The development controls keep each entry's latest parameters in
+`portalverse.portal.presets.v1`. **Portal JSON** shows the current entry live;
+**Copy current JSON** copies it, and **Export all portals JSON** downloads a
+versioned collection of every dropdown entry, including IDs, labels, descriptions
+and portal-only parameters. Floor and overhead-galaxy settings are excluded.
+**Restore portal preset** returns the selected entry to its shipped values.

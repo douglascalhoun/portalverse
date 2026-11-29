@@ -1,0 +1,19 @@
+{
+  "id": "galaxy-lumpy",
+  "label": "Galaxy · Lumpy spiral",
+  "description": "It's lumpy. Sometimes the arms bunch up oddly, and there are odd tearing artifacts at the ends of the arms that don't look great. But it looks sorta cool.",
+  "settings": {
+    "portalVariation": "galaxy-spiral",
+    "portalOutline": false,
+    "portalSpeed": 4.8,
+    "portalWobble": 0.6,
+    "portalSpiralLevels": 3,
+    "portalSpiralSpacing": 0.3,
+    "portalSpiralArms": 5,
+    "portalSpiralLength": 0.36,
+    "portalSpiralThickness": 0,
+    "portalSpiralTwist": 1,
+    "portalSpiralMorph": 1,
+    "portalSpiralBlend": 0.63
+  }
+}

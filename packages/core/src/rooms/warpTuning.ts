@@ -27,6 +27,15 @@ export function normalizeWarpSettings(input: Partial<WarpSettings>): WarpSetting
     typeof value === 'number' && Number.isFinite(value) ? Math.max(0, Math.min(maximum, value)) : fallback;
   const flickerMax = bounded(input.flickerMax, warpDefaults.flickerMax, 5);
   return {
+    portalSpiralLevels: Math.max(1, Math.round(bounded(input.portalSpiralLevels, organicPortalDefaults.portalSpiralLevels, 3))),
+    portalSpiralSpacing: bounded(input.portalSpiralSpacing, organicPortalDefaults.portalSpiralSpacing, 2),
+    portalSpiralArms: Math.max(2, Math.round(bounded(input.portalSpiralArms, organicPortalDefaults.portalSpiralArms, 8))),
+    portalSpiralLength: bounded(input.portalSpiralLength, organicPortalDefaults.portalSpiralLength, 1),
+    portalSpiralThickness: bounded(input.portalSpiralThickness, organicPortalDefaults.portalSpiralThickness, 1),
+    portalSpiralTwist: bounded(input.portalSpiralTwist, organicPortalDefaults.portalSpiralTwist, 1),
+    portalSpiralMorph: bounded(input.portalSpiralMorph, organicPortalDefaults.portalSpiralMorph, 1),
+    portalSpiralBlend: bounded(input.portalSpiralBlend, organicPortalDefaults.portalSpiralBlend, 1),
+    portalOutline: typeof input.portalOutline === 'boolean' ? input.portalOutline : organicPortalDefaults.portalOutline,
     portalSpeed: bounded(input.portalSpeed, organicPortalDefaults.portalSpeed, 5),
     portalWobble: bounded(input.portalWobble, organicPortalDefaults.portalWobble, 2.5),
     portalVariation: portalVariations.some(option => option.value === input.portalVariation) ? input.portalVariation! : organicPortalDefaults.portalVariation,

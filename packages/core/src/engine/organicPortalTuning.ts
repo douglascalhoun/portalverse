@@ -1,16 +1,25 @@
+import { portalShapeVariants } from './portalShapeVariants';
+import { spiralDefaults, type SpiralSettings } from './portalShapeVariants/spiral/settings';
+
 export const portalVariations = [
   { value: 'plain', label: 'Organic opening' },
   { value: 'strips', label: 'Orbiting strips' },
   { value: 'blobs', label: 'Orbiting blobs' },
   { value: 'both', label: 'Strips + blobs' },
+  { value: 'lava-blobs', label: 'Lava · budding blobs' },
+  { value: 'lava-ribbons', label: 'Lava · flowing ribbons' },
+  { value: 'lava-mixed', label: 'Lava · ribbons + blobs' },
+  ...portalShapeVariants.map(variant => ({ value: variant.id, label: variant.label })),
 ] as const;
-export interface OrganicPortalSettings {
+export interface OrganicPortalSettings extends SpiralSettings {
+  portalOutline: boolean;
   portalSpeed: number;
   portalWobble: number;
   portalVariation: typeof portalVariations[number]['value'];
 }
 export const organicPortalDefaults: OrganicPortalSettings = {
-  portalSpeed: 1, portalWobble: 1, portalVariation: 'plain',
+  ...spiralDefaults,
+  portalSpeed: 1, portalWobble: 1, portalVariation: 'plain', portalOutline: true,
 };
 let current = { ...organicPortalDefaults };
 const listeners = new Set<(settings: OrganicPortalSettings) => void>();

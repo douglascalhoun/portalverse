@@ -1,5 +1,6 @@
 import type { WarpVariantDefinition } from './warpVariants/types';
-import { portalVariations } from '../engine/organicPortalTuning';
+import { PortalPresetBook, portalPresetDefaults } from './portalPresets';
+import type { SpiralSettings } from '../engine/portalShapeVariants/spiral/settings';
 import { MAX_GALAXY_SPEED } from './warpMotion';
 import { floorEffects, normalizeWarpSettings, warpDefaults, type WarpSettings } from './warpTuning';
 
@@ -13,14 +14,24 @@ try {
     if (legacy !== null) settings = normalizeWarpSettings({ ...settings, galaxySpeed: Number(legacy) });
   }
 } catch { /* Storage may be unavailable. */ }
+const portalKey = 'portalverse.portal.presets.v1';
+let savedPortals: unknown;
+try { savedPortals = JSON.parse(localStorage.getItem(portalKey) ?? 'null'); } catch { /* Start from current controls. */ }
+const portalBook = new PortalPresetBook(settings, savedPortals);
+settings = normalizeWarpSettings({ ...settings, ...portalBook.current.settings });
 const listeners = new Set<(settings: WarpSettings) => void>();
 export function observeWarpSettings(listener: (settings: WarpSettings) => void): () => void {
   listeners.add(listener); listener(settings);
   return () => { listeners.delete(listener); };
 }
 function updateSettings(patch: Partial<WarpSettings>) {
+  if (patch.portalVariation && patch.portalVariation !== portalBook.current.settings.portalVariation) portalBook.select(patch.portalVariation);
   settings = normalizeWarpSettings({ ...settings, ...patch });
-  try { localStorage.setItem(key, JSON.stringify(settings)); } catch { /* Session-only is fine. */ }
+  portalBook.remember(settings);
+  try {
+    localStorage.setItem(key, JSON.stringify(settings));
+    localStorage.setItem(portalKey, JSON.stringify(portalBook.export()));
+  } catch { /* Session-only is fine. */ }
   for (const listener of listeners) listener(settings);
 }
 
@@ -84,7 +95,7 @@ export function mountWarpControls(variants: WarpVariantDefinition[] = []): () =>
     select.value = String(value.floorEffect);
     description.textContent = floorEffects.find(effect => effect.value === value.floorEffect)!.description;
   });
-  function slider(name: 'opacityDefault' | 'opacityActive' | 'galaxySpeed' | 'flickerMin' | 'flickerMax' | 'flickerSpeed' | 'flickerScale' | 'portalSpeed' | 'portalWobble', title: string, max: number, step: number, help: string, minimum = 0) {
+  function slider(name: 'opacityDefault' | 'opacityActive' | 'galaxySpeed' | 'flickerMin' | 'flickerMax' | 'flickerSpeed' | 'flickerScale' | 'portalSpeed' | 'portalWobble' | keyof SpiralSettings, title: string, max: number, step: number, help: string, minimum = 0) {
     const label = document.createElement('label');
     label.textContent = title; label.style.cssText = 'display:block;margin:16px 0;';
     const output = document.createElement('output');
@@ -105,8 +116,12 @@ export function mountWarpControls(variants: WarpVariantDefinition[] = []): () =>
     label.append(output, input, detail); panel.append(label);
     refreshers.push(value => {
       if (name.startsWith('flicker')) label.hidden = value.design !== 'claude-quiet-glow';
+      if (name.startsWith('portalSpiral')) label.hidden = value.portalVariation !== 'galaxy-spiral';
       input.value = String(value[name]);
       output.value = (name === 'galaxySpeed' || name === 'flickerSpeed' || name === 'flickerScale' || name === 'portalSpeed') ? (value[name] === 0 ? 'Paused' : `${value[name].toFixed(1)}×`) : `${Math.round(value[name] * 100)}%`;
+      if (name === 'portalSpiralLevels') output.value = String(value[name]);
+      if (name === 'portalSpiralArms') output.value = String(value[name]);
+      if (name === 'portalSpiralSpacing') output.value = `${value[name].toFixed(2)} m`;
       input.setAttribute('aria-valuetext', output.value);
     });
   }
@@ -123,18 +138,77 @@ export function mountWarpControls(variants: WarpVariantDefinition[] = []): () =>
   const portalSelect = document.createElement('select');
   portalSelect.setAttribute('aria-label', 'Portal variation');
   portalSelect.style.cssText = designSelect.style.cssText;
-  for (const variation of portalVariations) {
+  for (const variation of portalPresetDefaults) {
     const option = document.createElement('option');
-    option.value = variation.value; option.textContent = variation.label; portalSelect.append(option);
+    option.value = variation.id; option.textContent = variation.label; portalSelect.append(option);
   }
-  portalSelect.addEventListener('change', () => updateSettings({ portalVariation: portalSelect.value as WarpSettings['portalVariation'] }));
+  portalSelect.addEventListener('change', () => updateSettings(portalBook.select(portalSelect.value)));
   const portalHelp = document.createElement('small');
-  portalHelp.textContent = 'Orbiting pieces are extra windows into the destination. Walk through the main opening.';
+  portalHelp.textContent = 'All pieces reveal the destination. Lava variations stretch, merge and separate. Walk through the main opening.';
   portalHelp.style.cssText = 'display:block;color:#a9b5d0;font-size:12px;margin-top:8px;';
   portalLabel.append(portalSelect, portalHelp); panel.append(portalLabel);
-  refreshers.push(value => { portalSelect.value = value.portalVariation; });
+  refreshers.push(() => {
+    portalSelect.value = portalBook.selectedId;
+    portalHelp.textContent = portalBook.current.description;
+  });
+  const outlineLabel = document.createElement('label');
+  outlineLabel.style.cssText = 'display:flex;align-items:center;gap:8px;margin:14px 0;';
+  const outlineToggle = document.createElement('input');
+  outlineToggle.type = 'checkbox'; outlineToggle.setAttribute('aria-label', 'Portal outline');
+  outlineToggle.style.cssText = 'accent-color:#9cbcff;';
+  const outlineText = document.createElement('span'); outlineText.textContent = 'Portal outline';
+  outlineToggle.addEventListener('change', () => updateSettings({ portalOutline: outlineToggle.checked }));
+  outlineLabel.append(outlineToggle, outlineText); panel.append(outlineLabel);
+  refreshers.push(value => { outlineToggle.checked = value.portalOutline; });
   slider('portalSpeed', 'Portal speed', 5, .1, 'Speed of the shape motion and orbit. 0 freezes it.');
-  slider('portalWobble', 'Portal wobble', 2.5, .05, '0 is round. 100% is the liked outline; higher values make deeper bulges.');
+  slider('portalWobble', 'Portal wobble', 2.5, .05, 'Contour variation in the main opening. Spiral arms have their own controls below.');
+  slider('portalSpiralLevels', 'Galaxy layers', 3, 1, 'Each layer is a complete galaxy with its own rotation speed.', 1);
+  slider('portalSpiralSpacing', 'Layer spacing', 2, .05, 'Physical distance between galaxies. Move sideways to see their parallax.');
+  slider('portalSpiralArms', 'Arms per galaxy', 8, 1, 'Arms spread around the full circumference of every galaxy layer.', 2);
+  slider('portalSpiralLength', 'Arm length', 1, .01, 'Low makes short buds. High extends the arms around and away from the opening.');
+  slider('portalSpiralThickness', 'Arm thickness', 1, .01, 'Thin ribbons through to thick, stubby lobes.');
+  slider('portalSpiralTwist', 'Spiral curl', 1, .01, 'Low is a gentle sweep. High wraps the arms into a whirlpool.');
+  slider('portalSpiralMorph', 'Arm morphing', 1, .01, 'How much the arms swell and bend as they turn. Portal wobble controls the centre.');
+  slider('portalSpiralBlend', 'Blobby merging', 1, .01, 'Softens the connections between arms and the main opening.');
+  const restorePortal = document.createElement('button');
+  restorePortal.textContent = 'Restore portal preset'; restorePortal.style.cssText = toggle.style.cssText;
+  restorePortal.setAttribute('aria-label', 'Restore portal preset');
+  restorePortal.addEventListener('click', () => updateSettings(portalBook.restore()));
+  const exportDetails = document.createElement('details');
+  exportDetails.style.cssText = 'margin:16px 0;';
+  const exportSummary = document.createElement('summary'); exportSummary.textContent = 'Portal JSON';
+  const exportHelp = document.createElement('p');
+  exportHelp.textContent = 'Each portal option remembers its own settings. This JSON updates as you adjust it. Export all includes every dropdown option.';
+  exportHelp.style.cssText = 'color:#a9b5d0;font-size:12px;';
+  const json = document.createElement('textarea');
+  json.readOnly = true; json.rows = 10; json.setAttribute('aria-label', 'Current portal JSON');
+  json.style.cssText = 'box-sizing:border-box;width:100%;resize:vertical;background:#080f20;color:#d1dfff;border:1px solid #9baee344;padding:8px;font:11px/1.5 monospace;';
+  refreshers.push(() => { json.value = JSON.stringify(portalBook.current, null, 2); });
+  const copy = document.createElement('button'); copy.textContent = 'Copy current JSON'; copy.style.cssText = toggle.style.cssText;
+  copy.setAttribute('aria-label', 'Copy current portal JSON');
+  const exportStatus = document.createElement('p'); exportStatus.setAttribute('role', 'status');
+  exportStatus.style.cssText = 'font-size:12px;color:#b9c8e5;';
+  copy.addEventListener('click', async () => {
+    try {
+      await navigator.clipboard.writeText(JSON.stringify(portalBook.current, null, 2));
+      exportStatus.textContent = 'Current portal JSON copied.';
+    } catch {
+      json.focus(); json.select();
+      exportStatus.textContent = 'Copy the selected JSON with your usual copy shortcut.';
+    }
+  });
+  const download = document.createElement('button'); download.textContent = 'Export all portals JSON';
+  download.setAttribute('aria-label', 'Export all portals JSON'); download.style.cssText = `${toggle.style.cssText}margin-top:8px;`;
+  download.addEventListener('click', () => {
+    const blob = new Blob([JSON.stringify(portalBook.export(), null, 2) + '\n'], { type: 'application/json' });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement('a'); link.href = url; link.download = 'portalverse-portal-presets.json';
+    document.body.append(link); link.click(); link.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 0);
+    exportStatus.textContent = 'Exported every portal option with its latest settings.';
+  });
+  exportDetails.append(exportSummary, exportHelp, json, copy, download, exportStatus);
+  panel.append(restorePortal, exportDetails);
   const hint = document.createElement('p');
   hint.textContent = 'Saved in this browser. Press K to release the mouse and open these controls.';
   hint.style.cssText = 'color:#a9b5d0;font-size:12px;margin:8px 0 12px;';

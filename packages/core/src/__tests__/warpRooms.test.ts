@@ -332,7 +332,7 @@ it('normalizes saved flicker controls and upgrades older saved settings', () => 
 
 
 it('defaults portal controls to the liked outline and bounds saved variations', () => {
-  expect(normalizeWarpSettings({})).toMatchObject({ portalSpeed: 1, portalWobble: 1, portalVariation: 'plain' });
+  expect(normalizeWarpSettings({})).toMatchObject({ portalSpeed: 1, portalWobble: 1, portalVariation: 'plain', portalOutline: true });
   expect(normalizeWarpSettings({ portalSpeed: -1, portalWobble: 99, portalVariation: 'invalid' as never }))
     .toMatchObject({ portalSpeed: 0, portalWobble: 2.5, portalVariation: 'plain' });
 });

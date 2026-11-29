@@ -7,12 +7,14 @@ class Element extends EventTarget {
   attributes = new Map<string, string>();
   hidden = false;
   value = '';
+  checked = false;
   textContent = '';
   constructor(public tag: string) { super(); }
   append(...children: Element[]) { for (const child of children) { child.parent = this; this.children.push(child); } }
   setAttribute(key: string, value: string) { this.attributes.set(key, value); }
   closest() { return ['input', 'select', 'textarea'].includes(this.tag) ? this : null; }
   remove() { if (this.parent) this.parent.children = this.parent.children.filter(child => child !== this); }
+  click() { this.dispatchEvent(new Event('click')); }
   find(label: string): Element | undefined {
     if (this.attributes.get('aria-label') === label) return this;
     for (const child of this.children) { const found = child.find(label); if (found) return found; }
@@ -31,6 +33,11 @@ it('opens Warp controls with K, leaves H to Help, applies dropdown/sliders, and 
   vi.stubGlobal('window', window);
   vi.stubGlobal('document', document);
   vi.stubGlobal('localStorage', { getItem: (key: string) => storage.get(key) ?? null, setItem: (key: string, value: string) => storage.set(key, value) });
+  const writeText = vi.fn().mockResolvedValue(undefined);
+  vi.stubGlobal('navigator', { clipboard: { writeText } });
+  let exportedBlob: Blob | undefined;
+  const createUrl = vi.spyOn(URL, 'createObjectURL').mockImplementation(blob => { exportedBlob = blob as Blob; return 'blob:portal-test'; });
+  const revokeUrl = vi.spyOn(URL, 'revokeObjectURL').mockImplementation(() => {});
   let cleanup: (() => void) | undefined;
   let unsubscribe: (() => void) | undefined;
   try {
@@ -59,6 +66,25 @@ it('opens Warp controls with K, leaves H to Help, applies dropdown/sliders, and 
     }
     expect(settings).toMatchObject({ design: 'claude-quiet-glow', floorEffect: 2, opacityDefault: 0, opacityActive: .8, galaxySpeed: 20, flickerMin: .2, flickerMax: 2.5, flickerSpeed: 3, flickerScale: 4, portalVariation: 'both', portalSpeed: 2, portalWobble: 1.5 });
     expect(storage.has('portalverse.warp.controls.v2')).toBe(true);
+    const outline = body.find('Portal outline')!;
+    expect(outline.checked).toBe(true);
+    outline.checked = false; outline.dispatchEvent(new Event('change'));
+    expect(settings.portalOutline).toBe(false);
+    expect(JSON.parse(storage.get('portalverse.warp.controls.v2')!).portalOutline).toBe(false);
+    const portalVariation = body.find('Portal variation')!;
+    expect(body.find('Galaxy layers')!.parent!.hidden).toBe(true);
+    portalVariation.value = 'galaxy-spiral'; portalVariation.dispatchEvent(new Event('change'));
+    for (const [label, value] of [['Galaxy layers', '3'], ['Layer spacing', '1.2'], ['Arms per galaxy', '6'], ['Arm length', '.9'], ['Arm thickness', '.7'], ['Spiral curl', '.8'], ['Arm morphing', '.6'], ['Blobby merging', '.4']]) {
+      const control = body.find(label)!;
+      expect(control.parent!.hidden).toBe(false);
+      control.value = value; control.dispatchEvent(new Event('input'));
+    }
+    expect(settings).toMatchObject({ portalSpiralLevels: 3, portalSpiralLength: .9, portalSpiralThickness: .7, portalSpiralTwist: .8, portalSpiralMorph: .6, portalSpiralBlend: .4 });
+    expect(JSON.parse(storage.get('portalverse.warp.controls.v2')!)).toMatchObject({ portalSpiralLevels: 3, portalSpiralMorph: .6 });
+    portalVariation.value = 'lava-mixed'; portalVariation.dispatchEvent(new Event('change'));
+    expect(body.find('Galaxy layers')!.parent!.hidden).toBe(true);
+    expect(settings.portalVariation).toBe('lava-mixed');
+    portalVariation.value = 'both'; portalVariation.dispatchEvent(new Event('change'));
     const minimum = body.find('Flicker min brightness')!;
     const maximum = body.find('Flicker max brightness')!;
     minimum.value = '4'; minimum.dispatchEvent(new Event('input'));
@@ -72,8 +98,31 @@ it('opens Warp controls with K, leaves H to Help, applies dropdown/sliders, and 
     expect(minimum.parent!.hidden).toBe(true);
     design.value = 'claude-quiet-glow'; design.dispatchEvent(new Event('change'));
     expect(minimum.parent!.hidden).toBe(false);
+    const beforePreset = { design: settings.design, galaxySpeed: settings.galaxySpeed, opacityDefault: settings.opacityDefault, opacityActive: settings.opacityActive };
+    portalVariation.value = 'galaxy-lumpy'; portalVariation.dispatchEvent(new Event('change'));
+    expect(settings).toMatchObject({ ...beforePreset, portalVariation: 'galaxy-spiral', portalSpeed: 4.8, portalWobble: .6, portalOutline: false, portalSpiralLevels: 3, portalSpiralSpacing: .3, portalSpiralLength: .36, portalSpiralThickness: 0, portalSpiralBlend: .63 });
+    const speed = body.find('Portal speed')!;
+    speed.value = '3.2'; speed.dispatchEvent(new Event('input'));
+    expect(JSON.parse(body.find('Current portal JSON')!.value)).toMatchObject({ id: 'galaxy-lumpy', settings: { portalSpeed: 3.2 } });
+    body.find('Copy current portal JSON')!.click();
+    await Promise.resolve();
+    expect(JSON.parse(writeText.mock.calls[0][0]).description).toContain('sorta cool');
+    body.find('Export all portals JSON')!.click();
+    const exported = JSON.parse(await exportedBlob!.text());
+    expect(exported.selectedId).toBe('galaxy-lumpy');
+    expect(exported.portals.find((p: any) => p.id === 'galaxy-lumpy').settings.portalSpeed).toBe(3.2);
+    expect(exported.portals.find((p: any) => p.id === 'both').settings.portalSpeed).toBe(2);
+    portalVariation.value = 'both'; portalVariation.dispatchEvent(new Event('change'));
+    expect(settings.portalSpeed).toBe(2);
+    portalVariation.value = 'galaxy-lumpy'; portalVariation.dispatchEvent(new Event('change'));
+    expect(settings.portalSpeed).toBe(3.2);
+    body.find('Restore portal preset')!.click();
+    expect(settings.portalSpeed).toBe(4.8);
+    expect(JSON.parse(storage.get('portalverse.portal.presets.v1')!).selectedId).toBe('galaxy-lumpy');
+    await new Promise(resolve => setTimeout(resolve, 0));
+    expect(revokeUrl).toHaveBeenCalledWith('blob:portal-test');
     cleanup(); cleanup = undefined;
     expect(body.children).toHaveLength(0);
     expect(key('KeyK').defaultPrevented).toBe(false);
-  } finally { cleanup?.(); unsubscribe?.(); vi.unstubAllGlobals(); }
+  } finally { cleanup?.(); unsubscribe?.(); createUrl.mockRestore(); revokeUrl.mockRestore(); vi.unstubAllGlobals(); }
 });

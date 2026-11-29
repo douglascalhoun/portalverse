@@ -2,6 +2,57 @@
 
 Notable changes and design decisions in **Portalverse**, newest first. Each section names the commit(s) it shipped in and the *why* behind each decision so contributors and their agents stay in sync across sessions.
 
+## Warp rooms — portal presets and JSON export — Unreleased (2026-11-28)
+
+### Added
+
+- Saved **Galaxy · Lumpy spiral** as a separate portal dropdown preset and JSON source: outline off, speed 4.8×, wobble 60%, three galaxy layers spaced 0.30 m apart, five arms, length 36%, thickness 0%, curl/morphing 100%, and blobby merging 63%. Its `description` preserves JP's feedback about lumpiness, odd bunching, occasional arm-tip tearing, and still looking sorta cool.
+- Every portal dropdown entry now remembers its own latest parameters, including entries that share the same underlying renderer. The browser saves the collection separately from floor/galaxy controls.
+- Added live **Portal JSON**, **Copy current JSON**, **Export all portals JSON**, and **Restore portal preset** controls. Export includes every option's ID, label, description and current portal-only settings; the shipped screenshot preset remains recoverable after edits.
+
+### Design & engineering decisions
+
+- JP wanted to preserve this exact exploratory result and its known visual flaws while continuing to adjust and compare other portals. Selecting another design now restores that design's settings instead of carrying arbitrary values between options. This is a preset/export change; the recorded shape and its quirks are preserved.
+
+## Warp rooms — layered living galaxy portals — Unreleased (2026-11-28)
+
+### Added
+
+- Added **Galaxy · Living spiral** with controls for **Galaxy layers** (1–3), **Layer spacing**, **Arms per galaxy** (2–8), **Arm length**, **Arm thickness**, **Spiral curl**, **Arm morphing**, and **Blobby merging**. Controls persist and appear only for this portal variation; the existing portal speed and outline settings still apply.
+- Each layer is a complete galaxy silhouette with arms distributed around its full circumference. Complete copies sit at separate depths and rotate at 100%, 67% and 41% of the portal speed, providing silhouette parallax as the player moves. Slightly larger rear copies show through foreground gaps. All layers use one live destination-window mesh and the existing destination camera.
+
+### Design & engineering decisions
+
+- JP clarified that levels mean whole overlapping galaxies, not extra arms or concentric arm bands. Layer count, arm count and physical spacing are therefore independent. Short, thick, softly joined arms produce blobby openings; long curling arms produce an explicit spiral. The central walking passage remains clear.
+- Shape sampling uses spatial bins; geometry bounds use drawn vertices rather than scanning oversized spare buffers. Three full animated galaxies remain more expensive than the single-plane comparison options. Offscreen renders and geometry/control tests cover layer depths, full-circumference coverage, parallax, extreme controls and the retained passage; live browser frame times remain unmeasured.
+
+## Warp rooms — unrestricted portal silhouettes and model studies — Unreleased (2026-11-28)
+
+### Changed
+
+- Removed the main opening's ground anchor and the orbiting shapes' ground clipping/fade. The aperture can extend below the transparent walkable floor; its lower lobes remain real destination windows. Portal positions, floor collision and routing are unchanged.
+- Added an isolated procedural-shape interface and catalog for the Codex, Claude and Gemini portal studies. Their named designs use the existing Portal variation dropdown, speed, wobble and outline controls, with per-design descriptions; floor and galaxy selection stays independent.
+- Codex's **Capillary drift** releases a pear-shaped bud from a swollen shoulder; **Undertow fold** opens a slit and peels off a broad crescent before reconnecting. Both preserve the main opening and use variable-width swept shapes rather than repeated round satellites.
+- Gemini's **Curl eddies** combines a flowing crescent with unequal stretched droplets; **Tidal coalescence** creates broad curved waves and channels with continuous field deformation. Both integrate with the shared outline toggle and below-floor destination windows.
+- Claude's **Galaxy whirlpool** provides broad rotating shoulders and a softly peeling crescent; **Tidal tail** extends and releases a longer trailing piece. These remain separate comparisons alongside the configurable layered spiral.
+
+### Design & engineering decisions
+
+- JP confirmed seamless connected windows work, but wanted more refined fluid silhouettes and a quiet galaxy-whirlpool impression without many literal arms. Each model is developing its own field while the shared mesher retains one destination view and one combined boundary. This also removes the artificial ground barrier visible against the infinite starfield.
+- Research includes Bridson, Hourihan and Nordenstam's [Curl-Noise for Procedural Fluid Flow](https://www.cs.ubc.ca/~rbridson/docs/bridson-siggraph2007-curlnoise.pdf), which motivates controllable procedural flow rather than a costly full fluid solver. Individual studies document their actual methods and sources separately.
+
+## Warp rooms — seamless lava portal variations — Unreleased (2026-11-28)
+
+### Added
+
+- Added a saved **Portal outline** checkbox and three new variations: **Lava · budding blobs**, **Lava · flowing ribbons**, and **Lava · ribbons + blobs**. Bodies swell, stretch, approach the main opening, merge and separate over time. Existing speed and wobble controls apply.
+- Orbiting shapes now use a smooth combined distance field, extracted as connected contours with holes and triangulated into one destination aperture. Overlapping pieces have no internal seam or rim; when outlines are enabled they follow only the combined boundaries. The original single opening keeps its exact, inexpensive geometry.
+
+### Design & engineering decisions
+
+- JP confirmed that seeing the next room through the detached pieces works, but disliked their outlines and requested lava-lamp merging. The previous orbiting-window version was committed first as `2d5df75`. The new checkbox can hide all rims, while a smooth union provides real geometry connections rather than overlapping windows. Walking still uses the main doorway, keeping tiny detached windows from triggering transit.
+- Contour extraction uses a bounded grid and skips distant shape calculations. A local warm benchmark measured approximately 1.7 ms per mixed-variation geometry update per portal; rendering uses the existing single destination view. Live browser and low-end performance remain unmeasured.
+
 ## Warp rooms — portal variation controls and orbiting windows — Unreleased (2026-11-28)
 
 ### Added

@@ -11,11 +11,12 @@ const make = () => createArchwayPortal({ id: 'test-organic', label: 'Test', targ
 
 describe('organic portal openings', () => {
   afterEach(() => setOrganicPortalSettings(organicPortalDefaults));
-  it('stays approximately circular, smoothly morphs and keeps its bottom on the floor', () => {
+  it('stays approximately circular and morphs freely through the floor plane', () => {
     const handle = make();
     const positions = handle.aperture.geometry.getAttribute('position');
     const initial = Array.from(positions.array);
     let changed = false;
+    let lowest = Infinity;
     for (const seconds of [0, 2, 10, 30, 60, 120]) {
       handle.update!(1 / 60, seconds);
       let bottom = Infinity;
@@ -25,10 +26,12 @@ describe('organic portal openings', () => {
         expect(Math.hypot(x, y)).toBeLessThan(3.1);
         bottom = Math.min(bottom, y + PORTAL_CENTER_Y);
       }
-      expect(bottom).toBeCloseTo(0, 5);
+      lowest = Math.min(lowest, bottom);
+      expect(Math.abs(bottom)).toBeLessThan(.4);
       changed ||= positions.getX(1) !== initial[3];
     }
     expect(changed).toBe(true);
+    expect(lowest).toBeLessThan(-.01);
     for (let angle = 0; angle < Math.PI * 2; angle += .1) {
       expect(Math.abs(organicPortalRadius(angle, 10) - organicPortalRadius(angle, 10 + 1 / 60))).toBeLessThan(.002);
     }
@@ -64,18 +67,15 @@ describe('organic portal openings', () => {
   it('adds destination islands to the same aperture while keeping transit in the main opening', () => {
     const handle = make();
     try {
-      const g = handle.aperture.geometry;
-      const positions = g.getAttribute('position');
-      const mainIndices = 160 * 3;
       const findIsland = () => {
-        const index = g.index!;
-        for (let i = mainIndices; i < index.count; i += 3) {
+        const g = handle.aperture.geometry, positions = g.getAttribute('position'), index = g.index!;
+        for (let i = 0; i < Math.min(index.count, g.drawRange.count); i += 3) {
           const a = new THREE.Vector3().fromBufferAttribute(positions, index.getX(i));
           const b = new THREE.Vector3().fromBufferAttribute(positions, index.getX(i + 1));
           const c = new THREE.Vector3().fromBufferAttribute(positions, index.getX(i + 2));
           const area = b.clone().sub(a).cross(c.clone().sub(a)).length();
           const center = a.add(b).add(c).divideScalar(3);
-          if (area > .0001 && center.length() > 3 && center.y > -2) return center;
+          if (area > .0001 && center.length() > 3.1 && center.y > -2) return center;
         }
       };
       expect(findIsland()).toBeUndefined();
@@ -93,6 +93,25 @@ describe('organic portal openings', () => {
       setOrganicPortalSettings(organicPortalDefaults);
       expect(findIsland()).toBeUndefined();
     } finally { handle.dispose!(); }
+  });
+
+  it('toggles all outlines and keeps the same destination material across merged variations', () => {
+    const handle = make();
+    const live = new THREE.MeshBasicMaterial();
+    handle.aperture.material = live;
+    try {
+      const rim = handle.group.children.find(child => child.name === 'Organic portal fine rim')!;
+      setOrganicPortalSettings({ ...organicPortalDefaults, portalVariation: 'lava-mixed', portalOutline: false });
+      expect(rim.visible).toBe(false);
+      expect(handle.aperture.material).toBe(live);
+      handle.update!(1, 5);
+      expect(handle.aperture.material).toBe(live);
+      setOrganicPortalSettings({ ...organicPortalDefaults, portalVariation: 'lava-blobs', portalOutline: true });
+      expect(rim.visible).toBe(true);
+      expect(handle.aperture.material).toBe(live);
+      setOrganicPortalSettings(organicPortalDefaults);
+      expect(handle.aperture.geometry.getAttribute('position').count).toBe(162);
+    } finally { handle.dispose!(); live.dispose(); }
   });
 
   it('freezes motion, changes speed without jumping, and can make the main opening round', () => {
@@ -116,6 +135,28 @@ describe('organic portal openings', () => {
       setOrganicPortalSettings({ ...organicPortalDefaults, portalWobble: 0 });
       for (let i = 1; i < 162; i++) expect(Math.hypot(positions.getX(i), positions.getY(i))).toBeCloseTo(PORTAL_CENTER_Y, 5);
     } finally { handle.dispose!(); }
+  });
+
+  it('applies layered galaxy settings to the live aperture and freezes every layer together', () => {
+    const handle = make();
+    const live = new THREE.MeshBasicMaterial();
+    handle.aperture.material = live;
+    try {
+      setOrganicPortalSettings({ ...organicPortalDefaults, portalVariation: 'galaxy-spiral', portalSpiralLevels: 3, portalSpiralSpacing: 1.2 });
+      const g = handle.aperture.geometry;
+      expect(g.userData.galaxyLayers).toBe(3);
+      expect(g.boundingBox!.min.z).toBeCloseTo(-2.4);
+      expect(g.boundingBox!.max.z).toBeCloseTo(0);
+      handle.update!(1, 10);
+      setOrganicPortalSettings({ ...organicPortalDefaults, portalVariation: 'galaxy-spiral', portalSpiralLevels: 3, portalSpeed: 0 });
+      const frozen = Array.from(g.getAttribute('position').array);
+      handle.update!(1, 20);
+      expect(Array.from(g.getAttribute('position').array)).toEqual(frozen);
+      setOrganicPortalSettings({ ...organicPortalDefaults, portalVariation: 'galaxy-spiral', portalSpiralLevels: 1, portalSpeed: 0 });
+      expect(g.userData.galaxyLayers).toBe(1);
+      expect(g.boundingBox!.min.z).toBe(0);
+      expect(handle.aperture.material).toBe(live);
+    } finally { handle.dispose!(); live.dispose(); }
   });
 
   it('keeps geometry alive when a live-window material replaces the fallback, and disposes owned resources once', () => {
