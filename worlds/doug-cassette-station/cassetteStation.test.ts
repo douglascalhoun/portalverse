@@ -695,5 +695,66 @@ describe('Lonely Midnight Tokyo Maze, Underground Subway, Hidden Cats & Playable
     expect(sawDeparting).toBe(true);
     expect(sawArrivedEvent).toBe(true);
   });
+
+  it('builds valid finite Weft GPU vertex/index buffers for city, 28 posters, and GPU-animated dynamic entities', async () => {
+    const {
+      DYN_CAT_BODY_BASE,
+      DYN_CAT_TAIL_BASE,
+      DYN_CRT_BASE,
+      DYN_GLITCH_SHELL,
+      DYN_SUBWAY,
+      DYN_TROLLEY,
+      DYN_VINYL,
+      buildMidnightWeftMeshes,
+    } = await import('./weftMesh');
+
+    const data = buildMidnightWeftMeshes();
+    for (const [name, mesh] of [
+      ['city', data.city],
+      ['posters', data.posters],
+      ['dynamic', data.dynamic],
+    ] as const) {
+      expect(mesh.count, `${name} must have triangles`).toBeGreaterThan(0);
+      expect(mesh.count % 3).toBe(0);
+      expect(mesh.vertices.length % mesh.strideFloats).toBe(0);
+      const vCount = mesh.vertices.length / mesh.strideFloats;
+      for (let i = 0; i < mesh.vertices.length; i++) {
+        expect(Number.isFinite(mesh.vertices[i]), `${name} vertex float ${i} finite`).toBe(true);
+      }
+      for (let i = 0; i < mesh.indices.length; i++) {
+        expect(mesh.indices[i]).toBeGreaterThanOrEqual(0);
+        expect(mesh.indices[i]).toBeLessThan(vCount);
+      }
+    }
+
+    // Exactly 28 posters & graffiti murals (6 indices each = 168 indices)
+    expect(data.posters.count).toBe(28 * 6);
+
+    // Every dynamic animation group (subway, streetcar, vinyl, 8 cats + 8 tails, 3 CRTs, Block 32 shell) is packed
+    const seenGroups = new Set<number>();
+    for (let i = 10; i < data.dynamic.vertices.length; i += 11) {
+      seenGroups.add(Math.round(data.dynamic.vertices[i]));
+    }
+    expect(seenGroups.has(DYN_SUBWAY)).toBe(true);
+    expect(seenGroups.has(DYN_TROLLEY)).toBe(true);
+    expect(seenGroups.has(DYN_VINYL)).toBe(true);
+    expect(seenGroups.has(DYN_GLITCH_SHELL)).toBe(true);
+    for (let c = 0; c < 8; c++) {
+      expect(seenGroups.has(DYN_CAT_BODY_BASE + c)).toBe(true);
+      expect(seenGroups.has(DYN_CAT_TAIL_BASE + c)).toBe(true);
+    }
+    for (let a = 0; a < 3; a++) {
+      expect(seenGroups.has(DYN_CRT_BASE + a)).toBe(true);
+    }
+
+    // Center N-S portal avenue stays unobstructed at street level (Y = 0)
+    const collider = createStationCollider(data.solids.boxes, data.solids.cylinders);
+    for (let z = ENTRANCE_Z; z >= EXIT_Z; z -= 1.0) {
+      const [nx, nz] = collider.move([0, 0, z], [0, 0, z - 0.4], 0.4, 1.7);
+      expect(Math.abs(nx)).toBeLessThan(0.01);
+      expect(nz).toBeCloseTo(z - 0.4, 3);
+    }
+  });
 });
+
 

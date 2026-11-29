@@ -1,10 +1,11 @@
 import * as THREE from 'three/webgpu';
 import { defineRoom } from '@portalverse/core/portal/defineRoom';
-import { seededRandom } from '@portalverse/core/rooms/kit';
+import { createFloatingLabel } from '@portalverse/core/engine/signage';
 import { detectIPhoneMode } from './iphoneMode';
 import { createArcadeModal, type ArcadeModalController } from './arcadeGames';
 import { createLofiAudio, type LofiAudioController } from './lofiAudio';
 import {
+  ARCADE_CABINETS,
   MIDNIGHT_F2_Y,
   MIDNIGHT_F3_Y,
   MIDNIGHT_ROOF_Y,
@@ -14,14 +15,8 @@ import {
   stepSubwayTrain,
   type ArcadeCabinetSpec,
 } from './midnightLayout';
-import {
-  buildMidnightWorld,
-  createMidnightResourceBag,
-  disposeMidnightAssets,
-  findNearestArcadeCabinet,
-  loadMidnightAssets,
-} from './midnightWorld';
-import { createStaticSkyMaterial, createWetStreetMaterial } from './shaders';
+import { getMidnightWeftSceneData } from './weftMesh';
+import type { MidnightWeftState } from './weftRenderer';
 import {
   BOUNDARY_RESPAWN_POS,
   TROLLEY_TRACK_Z,
@@ -30,33 +25,18 @@ import {
 } from './terrain';
 import { computeDissolveFactors, createTrolleyState, stepTrolley } from './worldState';
 
-/** Tiny 128x64 procedural midnight indigo + warm amber neon IBL (zero PNG fetch, <32 KB VRAM). */
-function createMidnightEnvTexture(): THREE.CanvasTexture {
-  const canvas = document.createElement('canvas');
-  canvas.width = 128;
-  canvas.height = 64;
-  const ctx = canvas.getContext('2d');
-  if (ctx) {
-    const grad = ctx.createLinearGradient(0, 0, 0, 64);
-    grad.addColorStop(0.0, '#070b18');
-    grad.addColorStop(0.45, '#131d36');
-    grad.addColorStop(0.65, '#3b1e2e');
-    grad.addColorStop(1.0, '#090b12');
-    ctx.fillStyle = grad;
-    ctx.fillRect(0, 0, 128, 64);
-    // Warm sodium & cyan neon bounce spots
-    ctx.fillStyle = 'rgba(251, 191, 36, 0.55)';
-    ctx.fillRect(16, 26, 22, 10);
-    ctx.fillStyle = 'rgba(34, 211, 238, 0.45)';
-    ctx.fillRect(78, 22, 24, 12);
-    ctx.fillStyle = 'rgba(244, 63, 94, 0.35)';
-    ctx.fillRect(48, 30, 16, 8);
+function findNearestArcadeCabinet(px: number, py: number, pz: number): ArcadeCabinetSpec | null {
+  let best: ArcadeCabinetSpec | null = null;
+  let bestD = 3.2;
+  for (const cab of ARCADE_CABINETS) {
+    if (Math.abs(py - cab.y) > 2.2) continue;
+    const d = Math.hypot(px - cab.x, pz - cab.z);
+    if (d < bestD) {
+      bestD = d;
+      best = cab;
+    }
   }
-  const tex = new THREE.CanvasTexture(canvas);
-  tex.mapping = THREE.EquirectangularReflectionMapping;
-  tex.colorSpace = THREE.SRGBColorSpace;
-  tex.needsUpdate = true;
-  return tex;
+  return best;
 }
 
 function getElevationLabel(y: number): string {
@@ -98,7 +78,6 @@ function createMinimalLofiHud(onToggleMute: () => void): MinimalLofiHud {
     userSelect: 'none',
   });
 
-  // Compact top-right Lo-Fi midnight status & mute pill
   const topBar = document.createElement('div');
   Object.assign(topBar.style, {
     position: 'absolute',
@@ -136,7 +115,6 @@ function createMinimalLofiHud(onToggleMute: () => void): MinimalLofiHud {
   muteBtn.addEventListener('click', onToggleMute);
   topBar.append(levelSpan, trainSpan, muteBtn);
 
-  // Bottom-center clickable contextual prompt (only shown next to an Arcade Cabinet or Boarding Streetcar)
   const promptBtn = document.createElement('button');
   Object.assign(promptBtn.style, {
     position: 'absolute',
@@ -159,7 +137,6 @@ function createMinimalLofiHud(onToggleMute: () => void): MinimalLofiHud {
   let promptAction: (() => void) | null = null;
   promptBtn.addEventListener('click', () => promptAction?.());
 
-  // Quiet ephemeral toast (for Block 32 polygon reset / streetcar boarding)
   const toastEl = document.createElement('div');
   Object.assign(toastEl.style, {
     position: 'absolute',
@@ -179,7 +156,6 @@ function createMinimalLofiHud(onToggleMute: () => void): MinimalLofiHud {
     maxWidth: '88vw',
   });
 
-  // Subtle Block 32 polygon-glitch edge vignette
   const glitchEl = document.createElement('div');
   Object.assign(glitchEl.style, {
     position: 'absolute',
@@ -253,124 +229,39 @@ function createMinimalLofiHud(onToggleMute: () => void): MinimalLofiHud {
 }
 
 /**
- * SECTOR 9 LONELY MIDNIGHT TOKYO (`doug-cassette-station`)
- * A serene, ultra-performant midnight rain & lo-fi exploration maze (60 FPS on 8 GB MacBooks):
- * - Zero NPCs, zero Easter eggs, minimalist clean geometry (~55–65 draw calls!)
+ * SECTOR 9 LONELY MIDNIGHT TOKYO — 100% NATIVE WEFT WEBGPU (`doug-cassette-station`)
+ * Drawn directly on Portalverse's shared WebGPU device via `WeftLayer` (`@portalverse/core/rooms/weft`):
+ * - ZERO Three.js scene meshes, ZERO GLB fetches, 1 single render pass, ONLY 6 GPU draw calls!
  * - 4 interconnected walkable elevations: Tokyo Underground Subway (-4.2 m with moving 3-car Metro train,
- *   Yoru Bar, Cassette 88 Vinyl Shop & vending alcove) <-> Street Alleyways & Walk-Through Doorways (0 m,
- *   moving Electro-Streetcar) <-> 2F Sky-Overpass Loop (+4.4 m) <-> 3F Fire-Escape Catwalk Maze (+8.8 m)
- *   <-> 4F Lo-Fi Midnight Rooftop Bar (+13.2 m)
- * - 8 hidden midnight cats perched across alleys, subway gates, bars, catwalks & rooftop turntable
- * - 3 fully playable old retro CRT arcade cabinets (`NEON SNAKE '84`, `STATIC BREAKOUT`, `MIDNIGHT PONG`)
- * - 28 UV-mapped Tokyo lo-fi posters & spray-paint street graffiti murals sharing 1 single texture atlas
- * - Neon dead-channel static sky, steady midnight rain, Block 32 polygon-glitch reset & lo-fi audio
+ *   Yoru Bar, Cassette 88 Vinyl Shop & vending alcove) <-> Walk-Through Rain Alleys (0 m, moving streetcar)
+ *   <-> 2F Sky-Overpass Loop (+4.4 m) <-> 3F Catwalk Maze (+8.8 m) <-> 4F Lo-Fi Rooftop Bar (+13.2 m)
+ * - 8 hidden midnight cats with GPU-swishing tails, 3 playable old retro CRT arcade cabinets,
+ *   28 Tokyo lo-fi posters & spray-paint street graffiti murals, Neon Static Sky & 100% GPU midnight rain!
  */
 export default defineRoom('doug-cassette-station', {
   async mount(ctx) {
     const perf = detectIPhoneMode();
-    const res = createMidnightResourceBag();
-    const rand = seededRandom(20490214);
 
-    const root = new THREE.Group();
-    root.name = 'sector-9-midnight-tokyo';
-    ctx.scene.add(root);
+    // Two lightweight Three.js lights ONLY to light the player avatar & portals to match the Weft scene
+    const hemi = new THREE.HemisphereLight('#7896c8', '#1b141a', 0.75);
+    const moon = new THREE.DirectionalLight('#a8c8ff', 0.9);
+    moon.position.set(-14, 30, 10);
+    ctx.scene.add(hemi, moon);
+    ctx.onDispose(() => {
+      hemi.removeFromParent();
+      moon.removeFromParent();
+      hemi.dispose();
+      moon.dispose();
+    });
 
-    // Load & compact only 4 lightweight GLBs (skyline pagodas, prisms, torii gates & streetcar)
-    const assets = await loadMidnightAssets();
-    await ctx.breathe();
-
-    // Lightweight 128x64 procedural midnight neon IBL
-    const envTex = res.tex(createMidnightEnvTexture());
-    ctx.scene.environment = envTex;
-
-    const midnightFogColor = new THREE.Color('#070a14');
-    const subwayFogColor = new THREE.Color('#0b101b');
-    const fog = new THREE.FogExp2('#070a14', 0.0155 + perf.fogDensityBoost);
-    ctx.scene.fog = fog;
-    ctx.scene.background = midnightFogColor;
-
-    // Clean 2-light global midnight rig (1-2 local PointLights are toggled by elevation in midnightWorld)
-    const hemi = new THREE.HemisphereLight('#6f8bb8', '#151218', 0.44);
-    const moonKey = new THREE.DirectionalLight('#9ec5ff', 0.48);
-    moonKey.position.set(-14, 30, 10);
-    root.add(hemi, moonKey);
-
-    // Neon Dead-Channel Static Sky Dome (locked to lonely midnight rain mood!)
-    const sky = createStaticSkyMaterial();
-    res.mat(sky.material);
-    sky.uDaylight.value = 0.08;
-    sky.uRain.value = 0.86;
-    sky.uStaticReveal.value = 0.64;
-    const skyDome = new THREE.Mesh(res.geo(new THREE.SphereGeometry(138, 20, 12)), sky.material);
-    skyDome.name = 'midnight-static-sky';
-    skyDome.matrixAutoUpdate = false;
-    skyDome.updateMatrix();
-    root.add(skyDome);
-
-    await ctx.breathe();
-
-    // Rain-slicked midnight Tokyo crosswalk & wet neon reflection street shader
-    const street = createWetStreetMaterial();
-    res.mat(street.material);
-    street.uDaylight.value = 0.08;
-    street.uRain.value = 0.9;
-
-    const world = await buildMidnightWorld(root, res, assets, street.material, perf.isIPhone);
-
-    // Double-sided wireframe polygon shell for Block 32 boundary dematerialization
-    const dematInnerMat = res.mat(new THREE.MeshBasicMaterial({
-      color: '#22d3ee',
-      wireframe: true,
-      transparent: true,
-      opacity: 0,
-      side: THREE.DoubleSide,
-      blending: THREE.AdditiveBlending,
-      depthWrite: false,
-    }));
-    const dematOuterMat = res.mat(new THREE.MeshBasicMaterial({
-      color: '#f43f5e',
-      wireframe: true,
-      transparent: true,
-      opacity: 0,
-      side: THREE.DoubleSide,
-      blending: THREE.AdditiveBlending,
-      depthWrite: false,
-    }));
-    const dematShell = new THREE.Group();
-    const dematInner = new THREE.Mesh(res.geo(new THREE.IcosahedronGeometry(1.75, 1)), dematInnerMat);
-    const dematOuter = new THREE.Mesh(res.geo(new THREE.OctahedronGeometry(2.35, 1)), dematOuterMat);
-    dematShell.add(dematInner, dematOuter);
-    dematShell.visible = false;
-    root.add(dematShell);
-
-    // Steady midnight rainfall (1 single InstancedMesh, hidden underground & in preview mode!)
-    const RAIN_COUNT = perf.isIPhone ? 120 : 260;
-    const rainMat = res.mat(new THREE.MeshBasicMaterial({
-      color: '#93c5fd',
-      transparent: true,
-      opacity: 0.24,
-      depthWrite: false,
-    }));
-    const rainMesh = new THREE.InstancedMesh(
-      res.geo(new THREE.BoxGeometry(0.012, 0.78, 0.012)),
-      rainMat,
-      RAIN_COUNT,
-    );
-    rainMesh.frustumCulled = false;
-    const rainDrops = Array.from({ length: RAIN_COUNT }, () => ({
-      x: (rand() - 0.5) * 46,
-      y: rand() * 20,
-      z: (rand() - 0.5) * 58,
-      speed: 12.0 + rand() * 5.0,
-    }));
-    root.add(rainMesh);
+    // Build shared collision solids once (pure TypeScript, <2 ms, zero Three.js geometry)
+    const { solids } = getMidnightWeftSceneData();
 
     const trolleyState = createTrolleyState(6.0);
     const subwayState = createSubwayState(2.5);
     let prevTrolleyX = trolleyState.x;
     let ridingTrolley = false;
     let dematFlash = 0;
-    let frameTick = 0;
     let lastFootX = 0;
     let lastFootZ = 0;
 
@@ -385,7 +276,7 @@ export default defineRoom('doug-cassette-station', {
     const isNearTrolleyCabin = (px: number, py: number, pz: number) =>
       Math.abs(py) < 1.6 && Math.abs(px - trolleyState.x) < 4.2 && Math.abs(pz - TROLLEY_TRACK_Z) < 1.5;
 
-    ctx.setCollider(createStationCollider(world.solids.boxes, world.solids.cylinders, {
+    ctx.setCollider(createStationCollider(solids.boxes, solids.cylinders, {
       onBoundaryTeleport: () => {
         dematFlash = 1.0;
         ridingTrolley = false;
@@ -409,6 +300,54 @@ export default defineRoom('doug-cassette-station', {
         return null;
       },
     }));
+
+    const gpu = ctx.gpu;
+    if (!gpu) {
+      // Non-WebGPU fallback: minimalist midnight floor & label so the portal loop remains walkable
+      ctx.scene.background = new THREE.Color('#070a14');
+      const ground = new THREE.Mesh(
+        new THREE.PlaneGeometry(90, 90).rotateX(-Math.PI / 2),
+        new THREE.MeshStandardMaterial({ color: '#111827' }),
+      );
+      const label = createFloatingLabel({
+        title: 'LONELY MIDNIGHT TOKYO',
+        subtitle: 'This Weft WebGPU room needs WebGPU',
+        accentColor: '#22d3ee',
+      });
+      label.sprite.position.set(0, 3, -6);
+      ctx.scene.add(ground, label.sprite);
+      ctx.onDispose(() => {
+        ground.geometry.dispose();
+        (ground.material as THREE.Material).dispose();
+        label.dispose();
+      });
+      return;
+    }
+
+    const { midnightWeftRenderer } = await import('./weftRenderer');
+    const weft = midnightWeftRenderer(gpu);
+
+    const weftState: MidnightWeftState = {
+      elapsed: 0,
+      playerPos: [0, 0, 32],
+      inSubway: false,
+      trolleyX: trolleyState.x,
+      trolleyVisible: false,
+      trolleySolidOp: 1,
+      trolleyWireOp: 0,
+      subwayX: subwayState.x,
+      subwayVisible: false,
+      subwayDoorOpen: 0,
+      rippleOrigin: [999, 999],
+      rippleAge: 10,
+      demat01: 0,
+      dematFlash: 0,
+      fogDensity: 0.0155 + perf.fogDensityBoost,
+    };
+    if (!weft.scene || ctx.mode === 'active') weft.scene = weftState;
+    ctx.onDispose(() => {
+      if (weft.scene === weftState) weft.scene = null;
+    });
 
     const openCabinet = (cab: ArcadeCabinetSpec) => {
       activeAudio?.unlock();
@@ -440,14 +379,12 @@ export default defineRoom('doug-cassette-station', {
     };
 
     ctx.onActivate(() => {
+      weft.scene = weftState;
       activeAudio = createLofiAudio();
       activeArcade = createArcadeModal(freq => activeAudio?.playArcadeBleep(freq));
       activeHud = createMinimalLofiHud(() => {
         activeAudio?.unlock();
-        if (activeAudio) {
-          const isMuted = activeAudio.toggleMute();
-          activeHud?.setMuteState(isMuted);
-        }
+        if (activeAudio) activeHud?.setMuteState(activeAudio.toggleMute());
       });
 
       const onKeyDown = (e: KeyboardEvent) => {
@@ -476,42 +413,32 @@ export default defineRoom('doug-cassette-station', {
       };
     });
 
-    const dummy = new THREE.Object3D();
-
     ctx.onUpdate((dt, elapsed) => {
       const safeDt = Math.min(dt, 0.1);
       const playerPos = ctx.player ? ctx.player.position : null;
-      const isPreview = !playerPos;
-      frameTick++;
 
-      // Throttle 4x while sitting in the background room window (near-0% GPU/CPU!)
-      if (isPreview && frameTick % 4 !== 0) {
-        rainMesh.visible = false;
-        return;
-      }
+      weftState.elapsed = elapsed;
 
-      const simDt = isPreview ? Math.min(safeDt * 4, 0.1) : safeDt;
-
-      // Step Tokyo Underground Subway Train (East -> West along Z = -18.2, Y = -4.2)
-      stepSubwayTrain(subwayState, simDt);
+      // Step Tokyo Underground Subway Train & Street-Level Electro-Streetcar
+      stepSubwayTrain(subwayState, safeDt);
       if (subwayState.arrivedEvent && playerPos && playerPos.y < 1.5) {
         activeAudio?.playSubwayChime();
       }
+      weftState.subwayX = subwayState.x;
+      weftState.subwayVisible = subwayState.phase !== 'TUNNEL_WAIT';
+      weftState.subwayDoorOpen = subwayState.doorOpen;
 
-      // Step Street-Level Electro-Streetcar (East -> West along Z = -3.2, Y = 0)
       prevTrolleyX = trolleyState.x;
-      stepTrolley(trolleyState, simDt);
-      world.trolleyGroup.position.set(trolleyState.x, 0, TROLLEY_TRACK_Z);
-      world.applyTrolleyDissolve(
+      stepTrolley(trolleyState, safeDt);
+      const dissolve =
         trolleyState.phase === 'OFFSCREEN'
           ? { solidOpacity: 0, wireOpacity: 0, visible: false }
-          : computeDissolveFactors(trolleyState.x),
-      );
-      if (trolleyState.phase !== 'OFFSCREEN') {
-        street.uVehiclePos.value.set(trolleyState.x, 0, TROLLEY_TRACK_Z);
-      } else {
-        street.uVehiclePos.value.set(999, 0, 999);
-      }
+          : computeDissolveFactors(trolleyState.x);
+      weftState.trolleyX = trolleyState.x;
+      weftState.trolleyVisible = dissolve.visible;
+      weftState.trolleySolidOp = dissolve.solidOpacity;
+      weftState.trolleyWireOp = dissolve.wireOpacity;
+
       if (trolleyState.arrivedEvent && playerPos && playerPos.y > -1.0) {
         activeAudio?.playTrolleyBell();
       }
@@ -521,65 +448,27 @@ export default defineRoom('doug-cassette-station', {
       }
       if (trolleyState.phase === 'OFFSCREEN') ridingTrolley = false;
 
-      // Update elevation-gated PointLights, Subway train, vinyl turntable, 8 hidden cats & CRT flicker
-      const pY = playerPos ? playerPos.y : 0;
-      const inSubway = pY < MIDNIGHT_SUB_Y + 2.8;
-      world.setLightingElevation(pY, isPreview);
-      world.update(simDt, elapsed, subwayState, isPreview);
-
-      // Subtle atmospheric shift underground vs open rain alleys
-      fog.color.copy(inSubway ? subwayFogColor : midnightFogColor);
-      fog.density = (inSubway ? 0.011 : 0.0155) + perf.fogDensityBoost;
-      activeAudio?.setMix(0.88, inSubway);
-
-      // Steady midnight rain (hidden when underground or in preview mode!)
-      rainMesh.visible = !isPreview && !inSubway;
-      if (rainMesh.visible) {
-        rainMesh.count = RAIN_COUNT;
-        const rainTopY = Math.max(18.5, pY + 12);
-        const rainFloorY = Math.max(0.05, pY - 6);
-        for (let i = 0; i < RAIN_COUNT; i++) {
-          const r = rainDrops[i];
-          r.y -= r.speed * safeDt;
-          if (r.y < rainFloorY) {
-            r.y = rainTopY + rand() * 2.0;
-            r.x = (playerPos ? playerPos.x : 0) + (rand() - 0.5) * 38;
-            r.z = (playerPos ? playerPos.z : 0) + (rand() - 0.5) * 44;
-          }
-          dummy.position.set(r.x, r.y, r.z);
-          dummy.rotation.set(0, 0, -0.05);
-          dummy.scale.set(1, 1, 1);
-          dummy.updateMatrix();
-          rainMesh.setMatrixAt(i, dummy.matrix);
-        }
-        rainMesh.instanceMatrix.needsUpdate = true;
-      }
-
-      // Footstep puddle ripples, Block 32 polygon-glitch reset & minimal contextual HUD
       if (playerPos) {
-        street.uPlayerPos.value.copy(playerPos);
-        street.uRippleAge.value = Math.min(10, street.uRippleAge.value + safeDt);
+        const inSubway = playerPos.y < MIDNIGHT_SUB_Y + 2.8;
+        weftState.playerPos = [playerPos.x, playerPos.y, playerPos.z];
+        weftState.inSubway = inSubway;
+        activeAudio?.setMix(0.88, inSubway);
+
+        // Footstep wet puddle splash ripple
+        weftState.rippleAge = Math.min(10, weftState.rippleAge + safeDt);
         if (Math.abs(playerPos.y) < 0.4 && Math.hypot(playerPos.x - lastFootX, playerPos.z - lastFootZ) > 1.35) {
           lastFootX = playerPos.x;
           lastFootZ = playerPos.z;
-          street.uRippleOrigin.value.set(playerPos.x, playerPos.z);
-          street.uRippleAge.value = 0;
+          weftState.rippleOrigin = [playerPos.x, playerPos.z];
+          weftState.rippleAge = 0;
         }
 
+        // Block 32 polygon-glitch edge factor
         if (dematFlash > 0) dematFlash = Math.max(0, dematFlash - safeDt * 1.35);
         const bound = computePlayerBoundaryFactor(playerPos.x, playerPos.z);
-        const effDemat = Math.max(bound.dematerialize01, dematFlash);
-        const shellOp = Math.min(0.9, effDemat * 0.85);
-        dematShell.visible = shellOp > 0.03;
-        if (dematShell.visible) {
-          const j = Math.sin(elapsed * 42) * 0.07 * effDemat;
-          dematShell.position.set(playerPos.x + j, playerPos.y + 1.25, playerPos.z - j);
-          dematInner.rotation.set(elapsed * 1.6, elapsed * 2.2, 0);
-          dematOuter.rotation.set(-elapsed * 1.1, -elapsed * 1.7, 0);
-          dematInnerMat.opacity = shellOp;
-          dematOuterMat.opacity = shellOp * 0.7;
-        }
-        activeHud?.setGlitchOverlay(effDemat, dematFlash);
+        weftState.demat01 = bound.dematerialize01;
+        weftState.dematFlash = dematFlash;
+        activeHud?.setGlitchOverlay(bound.dematerialize01, dematFlash);
         activeHud?.setElevationAndTrains(playerPos.y, subwayState.phase, trolleyState.phase);
 
         if (activeArcade?.isOpen()) {
@@ -603,11 +492,9 @@ export default defineRoom('doug-cassette-station', {
       activeArcade?.dispose();
       activeAudio?.dispose();
       activeHud?.dispose();
-      disposeMidnightAssets(assets);
-      res.dispose();
-      ctx.scene.environment = null;
-      ctx.scene.fog = null;
-      root.removeFromParent();
     });
+
+    await weft.ready;
+    ctx.addGpuLayer(weft.layer);
   },
 });
