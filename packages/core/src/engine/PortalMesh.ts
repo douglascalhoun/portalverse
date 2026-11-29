@@ -1,10 +1,12 @@
 import * as THREE from 'three/webgpu';
+import { createOrganicPortal } from './OrganicPortal';
 import type { PortalDefinition, PortalVisualHandle } from '../types';
 import { PORTAL_CENTER_Y, PORTAL_RADIUS } from '../portal/roomLayout';
 import { createEnergyRingMaterial, createPortalVortexMaterial } from '../shaders/portalShaders';
 
 export interface ArchwayPortalOptions {
   passage?: boolean;
+  visualStyle?: 'organic';
   /** Engine-owned entrance/exit gate. Route gates are always one-way. */
   routeGate?: boolean;
 }
@@ -23,6 +25,7 @@ export function createArchwayPortal(
   portal: PortalDefinition,
   options: ArchwayPortalOptions = {},
 ): PortalVisualHandle {
+  if ((options.visualStyle ?? portal.visualStyle) === 'organic') return createOrganicPortal(portal, options);
   const group = new THREE.Group();
   group.position.set(portal.position[0], portal.position[1], portal.position[2]);
   group.rotation.y = portal.yaw ?? 0;

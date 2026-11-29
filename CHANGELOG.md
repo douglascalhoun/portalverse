@@ -2,6 +2,18 @@
 
 Notable changes and design decisions in **Portalverse**, newest first. Each section names the commit(s) it shipped in and the *why* behind each decision so contributors and their agents stay in sync across sessions.
 
+## Warp rooms — organic, frameless portals — Unreleased (2026-11-28)
+
+### Changed
+
+- All four doorways in each warp room now use a softly morphing, slightly lumpy circular opening with a thin neutral rim. Removed the large colored rings, orbiting halos, side supports, sill and colored point light from these doorways.
+- The opening's planar geometry itself changes, so destination windows, snapshot silhouettes and ray hits share its boundary. Crossing checks use the same animated radial profile. The bottom stays at floor level; positions, destinations and one-way behavior remain unchanged.
+
+### Design & engineering decisions
+
+- JP reviewed the organic outline and said “I really like this.” Preserve this version as the liked WIP checkpoint for further refinement.
+- JP requested a refined, organic, almost metaball-like circle instead of architectural portal frames. A few slow radial harmonics keep the silhouette round and gently alive without moving its plane or distorting the destination view. This is opt-in for the warp rooms; other rooms retain their existing portals. The generic geometry also avoids the preview renderer's convex-circle-only direct-render shortcut.
+
 ## Warp rooms — saved Quiet glow WIP preset — Unreleased (2026-11-28)
 
 ### Changed

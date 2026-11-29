@@ -34,7 +34,7 @@ export async function mountWarpRoom(ctx: WorldContext, accent: string, number: n
     ctx.customizeRouteGate?.(end, gate => {
       const sign = end === 'entrance' ? 1 : -1;
       const handle = createArchwayPortal({ ...gate, position: [0, 0, sign * WARP_GATE_RADIUS] },
-        { passage: true, routeGate: true });
+        { passage: true, routeGate: true, visualStyle: 'organic' });
       // Teleports land inside; previews and walking crossings use the exact gate plane.
       handle.arrivalSpawn = { position: [0, 0, sign * (WARP_GATE_RADIUS - 0.5)],
         yaw: end === 'entrance' ? 0 : Math.PI, pitch: 0 };

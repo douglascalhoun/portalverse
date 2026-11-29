@@ -182,7 +182,8 @@
           "targetWorldId": "jp-jungle-path",
           "targetSpawnId": "exit",
           "colorA": "#0b8442",
-          "oneWay": true
+          "oneWay": true,
+          "visualStyle": "organic"
         },
         {
           "id": "east",
@@ -193,7 +194,8 @@
           "targetWorldId": "jp-apartment",
           "targetSpawnId": "entrance",
           "colorA": "#f4a259",
-          "oneWay": true
+          "oneWay": true,
+          "visualStyle": "organic"
         }
       ]
     },
@@ -373,7 +375,8 @@
           "targetWorldId": "eric-palace-lagoon",
           "targetSpawnId": "exit",
           "colorA": "#f2b866",
-          "oneWay": true
+          "oneWay": true,
+          "visualStyle": "organic"
         },
         {
           "id": "east",
@@ -384,7 +387,8 @@
           "targetWorldId": "laser-lab",
           "targetSpawnId": "entrance",
           "colorA": "#ff2a85",
-          "oneWay": true
+          "oneWay": true,
+          "visualStyle": "organic"
         }
       ]
     },
@@ -513,7 +517,8 @@
           "targetWorldId": "honey-hood",
           "targetSpawnId": "exit",
           "colorA": "#fbbf24",
-          "oneWay": true
+          "oneWay": true,
+          "visualStyle": "organic"
         },
         {
           "id": "east",
@@ -524,7 +529,8 @@
           "targetWorldId": "doug-cassette-station",
           "targetSpawnId": "entrance",
           "colorA": "#22d3ee",
-          "oneWay": true
+          "oneWay": true,
+          "visualStyle": "organic"
         }
       ]
     }

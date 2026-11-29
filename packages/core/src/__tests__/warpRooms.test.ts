@@ -104,6 +104,12 @@ describe('warp junction network', () => {
         mount: ctx => mountWarpRoom(ctx, manifest.accentColor, index + 1),
       }, {} as THREE.WebGPURenderer);
       try {
+        expect(room.portals).toHaveLength(4);
+        for (const portal of room.portals) {
+          expect(portal.group.name).toBe('Organic portal');
+          expect(portal.group.children).toHaveLength(2);
+          expect(portal.containsOpeningPoint).toBeTypeOf('function');
+        }
         const entrance = room.portals.find(p => p.portal.id === 'entrance')!.portal;
         const exit = room.portals.find(p => p.portal.id === 'exit')!.portal;
         expect(entrance.position).toEqual([0, 0, WARP_GATE_RADIUS]);

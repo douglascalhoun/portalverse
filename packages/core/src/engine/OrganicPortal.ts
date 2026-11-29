@@ -1,0 +1,103 @@
+import * as THREE from 'three/webgpu';
+import type { PortalDefinition, PortalVisualHandle } from '../types';
+import { PORTAL_CENTER_Y, PORTAL_RADIUS } from '../portal/roomLayout';
+
+const SEGMENTS = 160;
+const RADIUS = PORTAL_RADIUS - .08;
+const BOUND = PORTAL_RADIUS + .3;
+
+/** A gently breathing, star-shaped opening. The bottom stays level with the floor. */
+export function organicPortalRadius(angle: number, elapsed: number, phase = 0): number {
+  const t = elapsed * .22;
+  const bulge = .11 * Math.sin(2 * angle + t + phase)
+    + .075 * Math.sin(3 * angle - t * .73 + phase * 1.7)
+    + .035 * Math.sin(5 * angle + t * .47 - phase);
+  const floorAnchor = Math.max(0, -Math.sin(angle)) ** 10;
+  return (RADIUS + bulge) * (1 - floorAnchor) + PORTAL_CENTER_Y * floorAnchor;
+}
+
+/** CPU geometry keeps live windows, snapshots and ray hits on the same moving edge. */
+export function createOrganicPortal(portal: PortalDefinition, options: { passage?: boolean; routeGate?: boolean } = {}): PortalVisualHandle {
+  const group = new THREE.Group();
+  group.name = 'Organic portal';
+  group.position.fromArray(portal.position);
+  group.rotation.y = portal.yaw ?? 0;
+  let hash = 0;
+  for (const char of portal.id) hash = (hash * 31 + char.charCodeAt(0)) >>> 0;
+  const phase = hash % 1000 / 1000 * Math.PI * 2;
+  let elapsed = 0;
+  const geometry = new THREE.BufferGeometry();
+  const positions = new Float32Array((SEGMENTS + 2) * 3);
+  const uvs = new Float32Array((SEGMENTS + 2) * 2);
+  uvs[0] = uvs[1] = .5;
+  const indices: number[] = [];
+  for (let i = 0; i < SEGMENTS; i++) indices.push(0, i + 1, i + 2);
+  geometry.setIndex(indices);
+  geometry.setAttribute('position', new THREE.BufferAttribute(positions, 3).setUsage(THREE.DynamicDrawUsage));
+  geometry.setAttribute('uv', new THREE.BufferAttribute(uvs, 2).setUsage(THREE.DynamicDrawUsage));
+  const rimGeometry = new THREE.BufferGeometry();
+  const rimPositions = new Float32Array((SEGMENTS + 1) * 6);
+  const rimIndices: number[] = [];
+  for (let i = 0; i < SEGMENTS; i++) {
+    const a = i * 2;
+    rimIndices.push(a, a + 1, a + 3, a, a + 3, a + 2);
+  }
+  rimGeometry.setIndex(rimIndices);
+  rimGeometry.setAttribute('position', new THREE.BufferAttribute(rimPositions, 3).setUsage(THREE.DynamicDrawUsage));
+  const oneWay = options.routeGate === true || portal.oneWay === true;
+  const side = oneWay ? THREE.FrontSide : THREE.DoubleSide;
+  // Quiet loading surface; the engine replaces it with the live destination material.
+  const material = new THREE.MeshBasicMaterial({ color: '#101b2c', side });
+  const aperture = new THREE.Mesh(geometry, material);
+  aperture.name = 'Organic portal opening';
+  aperture.position.y = PORTAL_CENTER_Y;
+  aperture.userData.portalId = portal.id;
+  aperture.userData.oneWay = oneWay;
+  if (options.routeGate) aperture.userData.routeGate = true;
+  const rimMaterial = new THREE.MeshBasicMaterial({ color: '#b5c8dc', transparent: true, opacity: .52, depthWrite: false, side });
+  const rim = new THREE.Mesh(rimGeometry, rimMaterial);
+  rim.name = 'Organic portal fine rim';
+  rim.position.y = PORTAL_CENTER_Y;
+  // Not a selectable surface or a physical obstacle.
+  rim.raycast = () => {};
+  group.add(aperture, rim);
+  const reshape = (seconds: number) => {
+    elapsed = Number.isFinite(seconds) ? seconds : elapsed;
+    for (let i = 0; i <= SEGMENTS; i++) {
+      const angle = i / SEGMENTS * Math.PI * 2;
+      const radius = organicPortalRadius(angle, elapsed, phase);
+      const x = Math.cos(angle), y = Math.sin(angle), j = (i + 1) * 3;
+      positions[j] = x * radius; positions[j + 1] = y * radius;
+      uvs[(i + 1) * 2] = .5 + x * radius / (BOUND * 2);
+      uvs[(i + 1) * 2 + 1] = .5 + y * radius / (BOUND * 2);
+      for (let edge = 0; edge < 2; edge++) {
+        const k = i * 6 + edge * 3;
+        rimPositions[k] = x * (radius + (edge ? .014 : -.008));
+        rimPositions[k + 1] = y * (radius + (edge ? .014 : -.008));
+        rimPositions[k + 2] = .002;
+      }
+    }
+    geometry.attributes.position.needsUpdate = geometry.attributes.uv.needsUpdate = true;
+    rimGeometry.attributes.position.needsUpdate = true;
+    geometry.computeBoundingBox(); geometry.computeBoundingSphere();
+    rimGeometry.computeBoundingSphere();
+  };
+  reshape(0);
+  // Crossing uses the same angular boundary as the rendered fan, with a small inset.
+  const containsOpeningPoint = (x: number, y: number, inset = .1) =>
+    Math.hypot(x, y) < organicPortalRadius(Math.atan2(y, x), elapsed, phase) - inset;
+  let disposed = false;
+  return {
+    portal, group, aperture, passage: options.passage ?? true,
+    triggerCenter: new THREE.Vector3(portal.position[0], portal.position[1] + PORTAL_CENTER_Y, portal.position[2]),
+    triggerRadius: portal.triggerRadius ?? PORTAL_RADIUS,
+    containsOpeningPoint,
+    update: (_dt, seconds) => { if (!disposed) reshape(seconds); },
+    setProximity: proximity => { rimMaterial.opacity = .52 + THREE.MathUtils.clamp(proximity, 0, 1) * .13; },
+    dispose() {
+      if (disposed) return;
+      disposed = true;
+      geometry.dispose(); material.dispose(); rimGeometry.dispose(); rimMaterial.dispose();
+    },
+  };
+}

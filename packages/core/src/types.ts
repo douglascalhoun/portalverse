@@ -14,6 +14,8 @@ export interface SpawnPoint {
 }
 
 export interface PortalDefinition {
+  /** Optional opening treatment; defaults to the framed circular archway. */
+  visualStyle?: 'organic';
   id: string;
   label: string;
   subtitle?: string;
@@ -312,6 +314,8 @@ export interface PortalVisualHandle {
   triggerYRange?: [number, number];
   /** Optional custom opening radius (m) for larger portals; defaults to PORTAL_RADIUS. */
   openingRadius?: number;
+  /** Custom boundary in aperture-centred XY coordinates, used for crossing checks. */
+  containsOpeningPoint?: (x: number, y: number, inset?: number) => boolean;
   /** Optional local Y center of the opening; defaults to PORTAL_CENTER_Y (or 0 when useFullOrientation is true). */
   portalCenterY?: number;
   /** Use the aperture's full 3D orientation (e.g. an overhead dome/ceiling portal) for framing and crossing. */
