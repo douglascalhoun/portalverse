@@ -736,14 +736,22 @@ export default defineRoom('doug-cassette-station', {
         tl.red.emissiveIntensity = greenPhase ? 0.12 : 2.1;
       }
 
-      // 3. Street Life (Sims AI Residents, Shopkeepers, Commuters, Scooters) + Interiors + Static Spire + Cyber-Taxis + Underhive!
-      streetLife.update(safeDt, elapsed, cycle, trolleyState);
-      interiors.update(safeDt, elapsed);
-      skySpire.update(safeDt, elapsed);
-      princeAndTraffic.update(safeDt, elapsed, cycle, trolleyState, greenPhase);
-      cityDetails.update(safeDt, elapsed);
-      cityDistricts.update(safeDt, elapsed);
-      underhive.update(safeDt, elapsed);
+      // 3. Street Life, Interiors, Static Spire, Cyber-Taxis & Underhive (throttled in preview & underground!)
+      const pY = ctx.player ? ctx.player.position.y : 0;
+      const inUnderground = pY < -2.2;
+      const isPreview = !ctx.player;
+      if (!isPreview || rainFrameTick % 4 === 0) {
+        const effDt = isPreview ? Math.min(safeDt * 4, 0.1) : safeDt;
+        if (!inUnderground || rainFrameTick % 2 === 0) {
+          streetLife.update(effDt, elapsed, cycle, trolleyState);
+          interiors.update(effDt, elapsed);
+          princeAndTraffic.update(effDt, elapsed, cycle, trolleyState, greenPhase);
+          cityDetails.update(effDt, elapsed);
+          cityDistricts.update(effDt, elapsed);
+        }
+        skySpire.update(effDt, elapsed, pY);
+        underhive.update(effDt, elapsed);
+      }
 
       // Update live wet-asphalt moving vehicle headlight reflection pool!
       const vehPool = princeAndTraffic.getNearestVehiclePool();
@@ -756,15 +764,13 @@ export default defineRoom('doug-cassette-station', {
       }
 
       // 4. Elevation-gated Dynamic PointLights (max 2–3 active lights per pixel instead of 11!)
-      const pY = ctx.player ? ctx.player.position.y : 0;
-      const inUnderground = pY < -2.2;
-      const streetLightsOn = pY > -3.0 && pY < 24.0;
+      const streetLightsOn = !isPreview && pY > -3.0 && pY < 24.0;
       for (const l of city.streetLights) l.visible = streetLightsOn;
-      for (const l of skySpire.roofLights) l.visible = pY > 22.0;
-      underhive.setLightingElevation(pY);
+      for (const l of skySpire.roofLights) l.visible = !isPreview && pY > 22.0;
+      underhive.setLightingElevation(isPreview ? 0 : pY);
 
-      // 4B. Falling Raindrops (hidden underground; uses InstancedMesh.count to skip inactive drops on CPU + GPU!)
-      rainMesh.visible = !inUnderground && cycle.rainIntensity > 0.04;
+      // 4B. Falling Raindrops (hidden in preview/underground; uses InstancedMesh.count to skip inactive drops!)
+      rainMesh.visible = !isPreview && !inUnderground && cycle.rainIntensity > 0.04;
       rainFrameTick++;
       const rainStride = ecoSaver ? 2 : 1;
       if (rainMesh.visible && rainFrameTick % rainStride === 0) {

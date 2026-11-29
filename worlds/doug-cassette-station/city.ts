@@ -37,6 +37,7 @@ import {
   buildInstancedGltfGroup,
   compactArticulatedGltfScene,
   compactStaticGltfScene,
+  mergeStaticMeshesInGroup,
   type InstanceTransform,
 } from './perfBatch';
 
@@ -443,7 +444,7 @@ export async function buildNeoTokyoCorner(
   };
 
   // 1. Wet Perpendicular Intersection & Raised Corner Sidewalks (with real physical stairwell shaft cutouts!)
-  const segs = Math.max(perf.floorSegments, perf.isIPhone ? 84 : 120);
+  const segs = Math.max(perf.floorSegments, 64);
   const floorGeo = res.geo(new THREE.PlaneGeometry(118, 118, segs, segs));
   floorGeo.rotateX(-Math.PI / 2);
   const fPos = floorGeo.getAttribute('position') as THREE.BufferAttribute;
@@ -470,6 +471,8 @@ export async function buildNeoTokyoCorner(
   floorGeo.computeVertexNormals();
   const floorMesh = new THREE.Mesh(floorGeo, streetMat);
   floorMesh.name = 'neo-tokyo-intersection';
+  floorMesh.matrixAutoUpdate = false;
+  floorMesh.updateMatrix();
   root.add(floorMesh);
 
   // Moody Local Blade Runner PointLights (capped at 3 max so MacBook/mobile PBR shaders stay 60 FPS!)
@@ -1032,6 +1035,8 @@ export async function buildNeoTokyoCorner(
   doorRight.add(drGlass, drTrim);
 
   trolleySolid.add(doorLeft, doorRight);
+  mergeStaticMeshesInGroup(trolleySolid, res, { skipObjects: new Set<THREE.Object3D>([doorLeft, doorRight]) });
+  mergeStaticMeshesInGroup(trolleyWire, res);
   trolleyGroup.add(trolleySolid, trolleyWire);
 
   // Sweeping soft-faded volumetric headlight beams projecting westward (-X) across the wet crosswalk!

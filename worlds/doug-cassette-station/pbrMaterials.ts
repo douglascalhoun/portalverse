@@ -56,7 +56,7 @@ export function createCityPbrMaterials(
   perf: IPhonePerformanceProfile = DESKTOP_ROOM_PROFILE,
 ): CityPbrMaterialPack {
   const loader = new THREE.TextureLoader();
-  const aniso = perf.isIPhone ? 2 : 4;
+  const aniso = perf.isIPhone ? 1 : 2;
 
   const concreteMap = loadTiledTexture(loader, res, concreteAlbedoUrl, 2.5, 2.5, true, aniso);
   const concreteNormal = loadTiledTexture(loader, res, concreteNormalUrl, 2.5, 2.5, false, aniso);

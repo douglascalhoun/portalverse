@@ -192,12 +192,10 @@ export async function buildLittlePrinceAndTraffic(
       blending: THREE.AdditiveBlending,
       depthWrite: false,
     }));
-    const wireRoot = assets.taxiSpinner.scene.clone(true);
-    wireRoot.scale.setScalar(0.88);
-    wireRoot.traverse(child => {
-      const mesh = child as THREE.Mesh;
-      if (mesh.isMesh) mesh.material = wireMat;
-    });
+    const wireRoot = new THREE.Group();
+    const wireCage = new THREE.Mesh(res.geo(new THREE.BoxGeometry(3.8, 1.05, 1.72, 2, 1, 2)), wireMat);
+    wireCage.position.set(0, 0.68, 0);
+    wireRoot.add(wireCage);
     wireRoot.visible = false;
     g.add(wireRoot);
 
@@ -212,7 +210,7 @@ export async function buildLittlePrinceAndTraffic(
       side: THREE.DoubleSide,
     }));
     for (const lz of [-0.46, 0.46]) {
-      const cone = new THREE.Mesh(res.geo(new THREE.ConeGeometry(0.62, 4.2, 14, 1, true).rotateZ(Math.PI / 2)), beamMat);
+      const cone = new THREE.Mesh(res.geo(new THREE.ConeGeometry(0.62, 4.2, 10, 1, true).rotateZ(Math.PI / 2)), beamMat);
       cone.position.set(3.85, 0.46, lz);
       g.add(cone);
     }
@@ -246,7 +244,7 @@ export async function buildLittlePrinceAndTraffic(
     searchlight: THREE.Mesh;
   }
   const aerialSpinners: AerialSpinner[] = [];
-  const aerialCount = perf.isIPhone ? 2 : 4;
+  const aerialCount = perf.isIPhone ? 1 : 2;
   const searchConeMat = res.mat(new THREE.MeshBasicMaterial({
     color: '#bae6fd',
     map: coneFadeTex,

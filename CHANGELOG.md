@@ -2,6 +2,21 @@
 
 Notable changes and design decisions in **Portalverse**, newest first. Each section names the commit(s) it shipped in and the *why* behind each decision so contributors and their agents stay in sync across sessions.
 
+## Sector 9 Rain Corner (`doug-cassette-station`) — 8 GB MacBook 30+ FPS Pass: Blender LOD Decimation, Full Spire/Interior Batching, Shader Trim & Preview Throttling (2026-11-28)
+
+### Changed
+- **Blender 4.0 Multi-User LOD Decimation ([`optimize_glb_lod.py`](worlds/doug-cassette-station/tools/optimize_glb_lod.py)):**
+  - Decimated all heavy sculpted GLBs while preserving material slots, uncompressed GLB compliance (`extensionsRequired: []`), and exact animation pivots (`Head`, `Torso`, `ArmL`, `ArmR`, `LegL`, `LegR`, `Propeller`): total GLB footprint dropped nearly in half to **`648 KiB` across all 12 models**, cutting instanced scene triangles by **~4×–5×** (`white_dragon_noodle_bar` `21,916 → 4,934 tris`, `neo_tokyo_tower` `16,680 → 6,330`, `cyber_human` `11,504 → 3,210`, `hive_tenement_block` `6,480 → 2,818`, `cyber_taxi_spinner` `5,396 → 1,838`, `b612_rose_shrine` `6,760 → 2,151`, `underhive_pipe_gantry` `4,368 → 1,754`, `cyber_utility_cluster` `2,768 → 996`).
+- **Complete Remaining Static Batching & Dissolve Cage Diet (`skySpire.ts`, `interiors.ts`, `city.ts`, `characters.ts`, `littlePrinceAndTraffic.ts`):**
+  - Batched all 7 stories of the Static Spire (`~300 → ~18 draw calls`), all 8 outer walk-in micro-shops (`~150 → ~10`), all 1F/2F/3F walk-in interiors & street clutter (`~250 → ~15`), and the Electro-Punk Trolley hull/wireframe (`~65 → ~7`) via `mergeStaticMeshesInGroup`.
+  - Replaced 15-mesh per-limb wireframe character clones and 9-mesh taxi wireframe clones with 1 lightweight polygon dissolve cage per entity, and trimmed floor subdivisions (`120×120 → 64×64`, 3.5× fewer ground vertices).
+- **Retina Shader, 8 GB Unified-Memory VRAM Diet & Preview-Mode Throttling (`shaders.ts`, `iphoneMode.ts`, `pbrMaterials.ts`, `index.ts`):**
+  - Streamlined static-sky and wet-street TSL shaders (dropping redundant noise/oil octaves for ~30–35% faster Retina fragment shading).
+  - Lowered desktop sign texture scale (`1.0 → 0.65`), IBL env map (`512×256 → 256×128`), PBR anisotropy (`4 → 2`), rain drops (`760 → 440`), aerial spinners (`4 → 2`), and street strollers (`10 → 7`) to drastically cut unified-memory VRAM pressure across Portalverse's 5-room window.
+  - Added preview-mode throttling (`4×` slower background tick, rain/PointLights off while player is in an adjacent room) and underground/elevation-gated Spire updates.
+
+### Design & engineering decisions
+- **Why 8 GB MacBooks still lagged after the first draw-call pass:** Even with instancing, un-decimated beveled GLBs pushed ~1.35M triangles/frame, Static Spire + Interiors + Trolley still emitted ~800 un-batched draw calls, and ~55 full-resolution CanvasTextures + 120×120 ground geometry competed with 4 adjacent mounted rooms for 8 GB unified memory. Combining LOD decimation, complete static batching, lighter TSL math, and preview-mode sleep brings total triangles down ~5× and total draw calls down to ~200 while keeping the full boundary-to-boundary city intact.
 ## The Singing Dunes: a vast erg you can walk, bend and hear, and ruins to explore (2026-11-28)
 
 ### Added

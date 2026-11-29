@@ -18,14 +18,14 @@ import type { CityPbrMaterialPack } from './pbrMaterials';
 import type { IPhonePerformanceProfile } from './iphoneMode';
 import { buildCharacterModel, type CharacterPalette, type CharacterRig, type TalkableNpc } from './characters';
 import { createOrganicTailGeo } from './models';
-import { buildInstancedGltfGroup, type InstanceTransform } from './perfBatch';
+import { buildInstancedGltfGroup, mergeStaticMeshesInGroup, type InstanceTransform } from './perfBatch';
 
 export interface SkySpireHandle {
   npcs: TalkableNpc[];
   roofLights: THREE.PointLight[];
   triggerCasinoSpin: () => string;
   triggerRooftopChill: () => void;
-  update: (dt: number, elapsed: number) => void;
+  update: (dt: number, elapsed: number, playerY?: number) => void;
 }
 
 function makeBiomeSign(
@@ -142,6 +142,10 @@ export async function buildOuterCityAndStaticSpire(
     { x: 20.5, z: 9.8, w: 6.4, h: 6.6, d: 5.4, title: '部品 DRONE PARTS', sub: 'WALK IN • GYRO LAB', c1: '#22d3ee', c2: '#f472b6', face: 'N', kind: 'drone' },
   ];
 
+  const extraShopsGroup = new THREE.Group();
+  extraShopsGroup.name = 'sector-9-outer-micro-shops';
+  root.add(extraShopsGroup);
+
   for (const sh of extraShops) {
     const sy = stationHeight(sh.x, sh.z);
     const hw = sh.w * 0.5;
@@ -152,33 +156,33 @@ export async function buildOuterCityAndStaticSpire(
     const floorMat = res.mat(new THREE.MeshStandardMaterial({ color: '#141a2a', roughness: 0.55 }));
 
     // Walk-in ground room shell: floor, ceiling/upper story block, 3 solid back/side walls & split doorway front!
-    addBox(root, sh.w - 0.1, 0.08, sh.d - 0.1, sh.x, sy + 0.04, sh.z, floorMat);
-    addBox(root, sh.w, upperH, sh.d, sh.x, sy + wallH + upperH * 0.5, sh.z, concreteMat);
+    addBox(extraShopsGroup, sh.w - 0.1, 0.08, sh.d - 0.1, sh.x, sy + 0.04, sh.z, floorMat);
+    addBox(extraShopsGroup, sh.w, upperH, sh.d, sh.x, sy + wallH + upperH * 0.5, sh.z, concreteMat);
     // Warm glowing interior ceiling light strip
-    addBox(root, sh.w * 0.55, 0.07, 0.24, sh.x, sy + wallH - 0.14, sh.z, shopGlow);
+    addBox(extraShopsGroup, sh.w * 0.55, 0.07, 0.24, sh.x, sy + wallH - 0.14, sh.z, shopGlow);
 
     const doorSide: 'north' | 'south' | 'east' | 'west' =
       sh.face === 'N' ? 'north' : sh.face === 'S' ? 'south' : sh.face === 'E' ? 'east' : 'west';
 
-    if (sh.face !== 'N') addBox(root, sh.w, wallH, 0.24, sh.x, sy + wallH * 0.5, sh.z - hd + 0.12, concreteMat);
-    if (sh.face !== 'S') addBox(root, sh.w, wallH, 0.24, sh.x, sy + wallH * 0.5, sh.z + hd - 0.12, concreteMat);
-    if (sh.face !== 'W') addBox(root, 0.24, wallH, sh.d, sh.x - hw + 0.12, sy + wallH * 0.5, sh.z, concreteMat);
-    if (sh.face !== 'E') addBox(root, 0.24, wallH, sh.d, sh.x + hw - 0.12, sy + wallH * 0.5, sh.z, concreteMat);
+    if (sh.face !== 'N') addBox(extraShopsGroup, sh.w, wallH, 0.24, sh.x, sy + wallH * 0.5, sh.z - hd + 0.12, concreteMat);
+    if (sh.face !== 'S') addBox(extraShopsGroup, sh.w, wallH, 0.24, sh.x, sy + wallH * 0.5, sh.z + hd - 0.12, concreteMat);
+    if (sh.face !== 'W') addBox(extraShopsGroup, 0.24, wallH, sh.d, sh.x - hw + 0.12, sy + wallH * 0.5, sh.z, concreteMat);
+    if (sh.face !== 'E') addBox(extraShopsGroup, 0.24, wallH, sh.d, sh.x + hw - 0.12, sy + wallH * 0.5, sh.z, concreteMat);
 
     // Split front wall around wide 2.5m glowing open doorway!
     const doorW = 2.5;
     if (sh.face === 'E' || sh.face === 'W') {
       const fx = sh.face === 'E' ? sh.x + hw - 0.12 : sh.x - hw + 0.12;
       const wing = Math.max(0.4, (sh.d - doorW) * 0.5);
-      addBox(root, 0.24, wallH, wing, fx, sy + wallH * 0.5, sh.z - hd + wing * 0.5, concreteMat);
-      addBox(root, 0.24, wallH, wing, fx, sy + wallH * 0.5, sh.z + hd - wing * 0.5, concreteMat);
-      addBox(root, 0.28, 0.08, doorW, fx, sy + 2.85, sh.z, shopGlow);
+      addBox(extraShopsGroup, 0.24, wallH, wing, fx, sy + wallH * 0.5, sh.z - hd + wing * 0.5, concreteMat);
+      addBox(extraShopsGroup, 0.24, wallH, wing, fx, sy + wallH * 0.5, sh.z + hd - wing * 0.5, concreteMat);
+      addBox(extraShopsGroup, 0.28, 0.08, doorW, fx, sy + 2.85, sh.z, shopGlow);
     } else {
       const fz = sh.face === 'S' ? sh.z + hd - 0.12 : sh.z - hd + 0.12;
       const wing = Math.max(0.4, (sh.w - doorW) * 0.5);
-      addBox(root, wing, wallH, 0.24, sh.x - hw + wing * 0.5, sy + wallH * 0.5, fz, concreteMat);
-      addBox(root, wing, wallH, 0.24, sh.x + hw - wing * 0.5, sy + wallH * 0.5, fz, concreteMat);
-      addBox(root, doorW, 0.08, 0.28, sh.x, sy + 2.85, fz, shopGlow);
+      addBox(extraShopsGroup, wing, wallH, 0.24, sh.x - hw + wing * 0.5, sy + wallH * 0.5, fz, concreteMat);
+      addBox(extraShopsGroup, wing, wallH, 0.24, sh.x + hw - wing * 0.5, sy + wallH * 0.5, fz, concreteMat);
+      addBox(extraShopsGroup, doorW, 0.08, 0.28, sh.x, sy + 2.85, fz, shopGlow);
     }
 
     // Distinct Interior Micro-Environment Props inside EACH shop!
@@ -186,45 +190,45 @@ export async function buildOuterCityAndStaticSpire(
     const bz = sh.face === 'S' ? sh.z - hd + 1.0 : sh.face === 'N' ? sh.z + hd - 1.0 : sh.z;
     if (sh.kind === 'laundry') {
       for (let d = -1; d <= 1; d++) {
-        addBox(root, 0.9, 1.15, 1.05, bx, sy + 0.58, sh.z + d * 1.35, chromeMat);
-        const drum = new THREE.Mesh(res.geo(new THREE.TorusGeometry(0.32, 0.06, 8, 14).rotateY(Math.PI / 2)), cyanGlow);
+        addBox(extraShopsGroup, 0.9, 1.15, 1.05, bx, sy + 0.58, sh.z + d * 1.35, chromeMat);
+        const drum = new THREE.Mesh(res.geo(new THREE.TorusGeometry(0.32, 0.06, 6, 12).rotateY(Math.PI / 2)), cyanGlow);
         drum.position.set(bx + 0.48, sy + 0.64, sh.z + d * 1.35);
-        root.add(drum);
+        extraShopsGroup.add(drum);
       }
     } else if (sh.kind === 'umbrella') {
-      addBox(root, 0.9, 0.88, 2.8, bx, sy + 0.44, sh.z, cedarMat);
+      addBox(extraShopsGroup, 0.9, 0.88, 2.8, bx, sy + 0.44, sh.z, cedarMat);
       for (let u = -1; u <= 1; u++) {
-        const canopy = new THREE.Mesh(res.geo(new THREE.ConeGeometry(0.52, 0.22, 10, 1, true)), u === 0 ? pinkGlow : cyanGlow);
+        const canopy = new THREE.Mesh(res.geo(new THREE.ConeGeometry(0.52, 0.22, 8, 1, true)), u === 0 ? pinkGlow : cyanGlow);
         canopy.position.set(sh.x, sy + 2.55, sh.z + u * 1.3);
-        root.add(canopy);
+        extraShopsGroup.add(canopy);
       }
     } else if (sh.kind === 'tattoo') {
-      addBox(root, 1.4, 0.55, 0.85, sh.x - 0.4, sy + 0.32, sh.z, darkSteelMat);
-      addBox(root, 0.16, 1.8, 3.2, bx - 0.2, sy + 1.7, sh.z, pinkGlow);
+      addBox(extraShopsGroup, 1.4, 0.55, 0.85, sh.x - 0.4, sy + 0.32, sh.z, darkSteelMat);
+      addBox(extraShopsGroup, 0.16, 1.8, 3.2, bx - 0.2, sy + 1.7, sh.z, pinkGlow);
     } else if (sh.kind === 'pod') {
       for (let p = -1; p <= 1; p++) {
-        addBox(root, 1.2, 0.95, 1.35, bx, sy + 0.55, sh.z + p * 1.55, darkSteelMat);
-        addBox(root, 1.2, 0.95, 1.35, bx, sy + 1.75, sh.z + p * 1.55, darkSteelMat);
-        addBox(root, 0.08, 0.5, 0.9, bx - 0.62, sy + 1.75, sh.z + p * 1.55, goldGlow);
+        addBox(extraShopsGroup, 1.2, 0.95, 1.35, bx, sy + 0.55, sh.z + p * 1.55, darkSteelMat);
+        addBox(extraShopsGroup, 1.2, 0.95, 1.35, bx, sy + 1.75, sh.z + p * 1.55, darkSteelMat);
+        addBox(extraShopsGroup, 0.08, 0.5, 0.9, bx - 0.62, sy + 1.75, sh.z + p * 1.55, goldGlow);
       }
     } else if (sh.kind === 'izakaya') {
-      addBox(root, 3.8, 0.95, 0.85, sh.x, sy + 0.48, bz + 0.4, cedarMat);
-      addBox(root, 2.4, 0.12, 0.4, sh.x, sy + 1.0, bz + 0.4, goldGlow);
+      addBox(extraShopsGroup, 3.8, 0.95, 0.85, sh.x, sy + 0.48, bz + 0.4, cedarMat);
+      addBox(extraShopsGroup, 2.4, 0.12, 0.4, sh.x, sy + 1.0, bz + 0.4, goldGlow);
     } else if (sh.kind === 'vinyl') {
-      addBox(root, 3.6, 0.9, 0.9, sh.x, sy + 0.45, bz + 0.4, cedarMat);
-      const disc = new THREE.Mesh(res.geo(new THREE.CylinderGeometry(0.42, 0.42, 0.06, 16)), violetGlow);
+      addBox(extraShopsGroup, 3.6, 0.9, 0.9, sh.x, sy + 0.45, bz + 0.4, cedarMat);
+      const disc = new THREE.Mesh(res.geo(new THREE.CylinderGeometry(0.42, 0.42, 0.06, 12)), violetGlow);
       disc.position.set(sh.x, sy + 0.94, bz + 0.4);
-      root.add(disc);
+      extraShopsGroup.add(disc);
     } else if (sh.kind === 'bonsai') {
-      addBox(root, 3.4, 0.82, 1.0, sh.x, sy + 0.41, bz - 0.4, concreteMat);
+      addBox(extraShopsGroup, 3.4, 0.82, 1.0, sh.x, sy + 0.41, bz - 0.4, concreteMat);
       const tree = new THREE.Mesh(res.geo(new THREE.IcosahedronGeometry(0.55, 1)), emeraldGlow);
       tree.position.set(sh.x, sy + 1.38, bz - 0.4);
-      root.add(tree);
+      extraShopsGroup.add(tree);
     } else {
-      addBox(root, 3.4, 0.88, 0.95, sh.x, sy + 0.44, bz - 0.4, darkSteelMat);
-      const chassis = new THREE.Mesh(res.geo(new THREE.TorusGeometry(0.45, 0.07, 8, 16).rotateX(Math.PI / 2)), cyanGlow);
+      addBox(extraShopsGroup, 3.4, 0.88, 0.95, sh.x, sy + 0.44, bz - 0.4, darkSteelMat);
+      const chassis = new THREE.Mesh(res.geo(new THREE.TorusGeometry(0.45, 0.07, 6, 12).rotateX(Math.PI / 2)), cyanGlow);
       chassis.position.set(sh.x, sy + 1.45, bz - 0.4);
-      root.add(chassis);
+      extraShopsGroup.add(chassis);
     }
 
     // Glowing Street Signboard above doorway
@@ -245,7 +249,7 @@ export async function buildOuterCityAndStaticSpire(
       signMesh.position.set(sh.x, sy + 4.2, sh.z - hd - 0.08);
       signMesh.rotation.y = Math.PI;
     }
-    root.add(signMesh);
+    extraShopsGroup.add(signMesh);
 
     // Solid perimeter walls with open doorway on Ground Floor + solid upper-story block!
     addRoomWallColliders(solids.boxes, {
@@ -267,6 +271,7 @@ export async function buildOuterCityAndStaticSpire(
       maxY: sy + sh.h,
     });
   }
+  mergeStaticMeshesInGroup(extraShopsGroup, res);
 
   // 2. Outer Polygon-Fading Skyline filling the entire zone perimeter!
   // Solid buildings fade progressively into translucent glowing cyan/magenta wireframe polygons at the edges!
@@ -1232,6 +1237,29 @@ export async function buildOuterCityAndStaticSpire(
   bugMesh.frustumCulled = false;
   spire.add(bugMesh);
 
+  // Batch all ~300 static 7-story Static Spire floors, walls, stairs, balconies & props by material (~18 draw calls!)
+  const animatedSpireObjs = new Set<THREE.Object3D>([
+    jackpotWheel,
+    rouletteSpinner,
+    ...slotReels,
+    ...teaKois.map(k => k.mesh),
+    ...teaCatTails,
+    giantGearA,
+    giantGearB,
+    teslaOrb,
+    ...pigeons.map(p => p.group),
+    ...microDrones.map(d => d.mesh),
+    vinylDisc,
+    vinylLabel,
+    fireCore,
+    dTail,
+    crownHalo,
+    bugMesh,
+    ...spireSims.map(s => s.rig.group),
+    ...spireSims.map(s => s.plumbob),
+  ]);
+  mergeStaticMeshesInGroup(spire, res, { skipObjects: animatedSpireObjs });
+
   let casinoBoost = 0;
   let chillGlow = 0;
   const dummy = new THREE.Object3D();
@@ -1253,10 +1281,13 @@ export async function buildOuterCityAndStaticSpire(
     triggerRooftopChill() {
       chillGlow = 5.0;
     },
-    update(dt: number, elapsed: number) {
+    update(dt: number, elapsed: number, playerY = 0) {
       const safeDt = Math.min(dt, 0.1);
       if (casinoBoost > 0) casinoBoost = Math.max(0, casinoBoost - safeDt);
       if (chillGlow > 0) chillGlow = Math.max(0, chillGlow - safeDt);
+
+      // Skip all Spire animation CPU work while player is deep underground
+      if (playerY < -2.0) return;
 
       // 1F Casino animations
       jackpotWheel.rotation.x = elapsed * (0.9 + casinoBoost * 2.4);

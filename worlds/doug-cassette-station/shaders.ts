@@ -85,14 +85,13 @@ export function createStaticSkyMaterial(): StaticSkyHandle {
     const starGold = vec3(1.0, 0.88, 0.42).mul(starPin).mul(uStaticReveal.mul(1.65).mul(float(1.0).sub(uDaylight.mul(0.45))));
     const staticWithStars = staticSky.add(starGold);
 
-    // Low drifting rain clouds & wispy smog veils
+    // Low drifting rain clouds & wispy smog veils (2 fast harmonic layers for high Retina FPS!)
     const drift1 = skyUV.add(vec2(time.mul(0.025), time.mul(0.012)));
     const drift2 = skyUV.mul(1.85).add(vec2(time.mul(-0.018), time.mul(0.02)));
     const wisp1 = sin(drift1.x.mul(1.8).add(sin(drift1.y.mul(1.5)).mul(1.1)))
       .mul(cos(drift1.y.mul(1.6).sub(drift1.x.mul(0.6))));
-    const wisp2 = sin(drift2.x.mul(2.5).sub(drift2.y.mul(2.1)).add(0.9)).mul(0.48);
-    const wisp3 = cos(drift2.x.mul(5.0).add(drift2.y.mul(4.1))).mul(0.24);
-    const cloudField = wisp1.add(wisp2).add(wisp3);
+    const wisp2 = sin(drift2.x.mul(2.5).sub(drift2.y.mul(2.1)).add(0.9)).mul(0.52);
+    const cloudField = wisp1.add(wisp2);
 
     const cloudThreshold = mix(float(-0.05), float(-0.52), uRain);
     const cloudMask = smoothstep(cloudThreshold, cloudThreshold.add(0.95), cloudField)
@@ -135,8 +134,8 @@ export interface WetStreetHandle {
  * - East–West wet asphalt boulevard (Z in [-5.8, +5.8]) with sunken oxidized-cyan trolley rails (Z = -3.2)
  *   and weathered amber center lane markings running PERPENDICULAR to the player's Z path!
  * - Worn rain-darkened Zebra Crosswalk carrying the player's North–South pedestrian avenue.
- * - Dynamic sweeping sodium/teal rain-streak reflections, iridescent oil-slick puddle fringes,
- *   live moving Cyber-Taxi / Trolley headlight ground pool (`uVehiclePos`), and raindrop rings!
+ * - Dynamic sweeping sodium/teal rain-streak reflections, live moving Cyber-Taxi / Trolley
+ *   headlight ground pool (`uVehiclePos`), and raindrop rings!
  */
 export function createWetStreetMaterial(): WetStreetHandle {
   const uPlayerPos = uniform(new THREE.Vector3(0, -100, 0));
@@ -168,12 +167,10 @@ export function createWetStreetMaterial(): WetStreetHandle {
     const tileId = floor(p.mul(0.92));
     const tileHash = fract(sin(dot(tileId, vec2(12.9898, 78.233))).mul(43758.5453));
 
-    // Fine wet asphalt micro-grit + subtle tire-wear tracks along the East-West boulevard
-    const grit = fract(sin(dot(floor(p.mul(44.0)), vec2(41.1, 289.7))).mul(43758.5453)).mul(0.024);
     const tireWear = float(1.0).sub(smoothstep(float(0.25), float(0.85), abs(abs(wp.z.sub(2.0)).sub(1.45)))).mul(onCrossRoad).mul(0.015);
 
     const dayLift = mix(float(0.88), float(1.24), uDaylight);
-    const roadBase = vec3(0.016, 0.019, 0.028).add(vec3(grit, grit, grit.mul(1.1))).sub(vec3(tireWear, tireWear, tireWear)).mul(dayLift);
+    const roadBase = vec3(0.022, 0.025, 0.034).sub(vec3(tireWear, tireWear, tireWear)).mul(dayLift);
     const pedBase = vec3(0.036, 0.04, 0.052)
       .add(vec3(tileHash.mul(0.026), tileHash.mul(0.026), tileHash.mul(0.03)))
       .mul(float(0.68).add(mortar.mul(0.32)))
@@ -208,8 +205,7 @@ export function createWetStreetMaterial(): WetStreetHandle {
 
     // Organic rain puddles pooled across the intersection & sidewalks
     const puddleWave = sin(p.x.mul(0.34).add(sin(p.y.mul(0.28)).mul(1.15)))
-      .mul(cos(p.y.mul(0.31).sub(p.x.mul(0.19))))
-      .add(sin(p.x.mul(0.78).add(p.y.mul(0.64))).mul(0.28));
+      .mul(cos(p.y.mul(0.31).sub(p.x.mul(0.19))));
     const wetness = mix(float(0.54), float(1.0), uRain);
     const puddleMask = smoothstep(float(-0.08), float(0.42), puddleWave).mul(wetness);
 
@@ -217,7 +213,7 @@ export function createWetStreetMaterial(): WetStreetHandle {
     const fresnel = pow(float(1.0).sub(clamp(viewDir.y, 0.0, 1.0)), 2.0);
 
     // Anisotropic wet-asphalt neon reflection shimmer (GTA VI wet-night street streak look!)
-    const streakNoise = sin(p.x.mul(3.4).add(sin(p.y.mul(1.8).add(time.mul(0.8))).mul(1.4))).mul(0.18).add(0.82);
+    const streakNoise = sin(p.x.mul(3.4).add(p.y.mul(1.6).add(time.mul(0.8)))).mul(0.16).add(0.84);
 
     // Localized neon reflections matching the 4 street-corner shops + Golden B-612 Fox / Rose glow!
     const noodleGlow = vec3(1.0, 0.36, 0.18).mul(float(1.0).sub(smoothstep(float(2.0), float(16.0), length(p.sub(vec2(-8.2, -9.5))))));
@@ -234,14 +230,9 @@ export function createWetStreetMaterial(): WetStreetHandle {
       .add(foxGoldGlow.mul(0.55))
       .mul(streakNoise);
 
-    // Subtle iridescent oil-slick sheen along wet asphalt puddle borders
+    // Fast cool-amber wet asphalt puddle sheen
     const puddleEdge = puddleMask.mul(float(1.0).sub(puddleMask)).mul(4.0).mul(onCrossRoad);
-    const oilPhase = p.x.mul(1.9).add(p.y.mul(2.3)).add(puddleWave.mul(4.0));
-    const oilIridescence = vec3(
-      sin(oilPhase).mul(0.5).add(0.5),
-      sin(oilPhase.add(2.09)).mul(0.5).add(0.5),
-      sin(oilPhase.add(4.18)).mul(0.5).add(0.5),
-    ).mul(puddleEdge).mul(fresnel).mul(0.22);
+    const oilIridescence = vec3(0.24, 0.52, 0.66).mul(puddleEdge).mul(fresnel).mul(0.22);
 
     // Live moving Cyber-Taxi / Trolley headlight splash on the wet boulevard!
     const vehDist = length(p.sub(uVehiclePos.xz));
