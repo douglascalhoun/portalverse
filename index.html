@@ -1,0 +1,871 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta
+      name="viewport"
+      content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover"
+    />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+    <meta name="theme-color" content="#040914" />
+    <title>Portalverse — Co-op WebGPU Metaverse</title>
+    <style>
+      html, body { margin: 0; width: 100%; height: 100%; height: 100dvh; overflow: hidden; background: #040914; }
+      #viewport { position: fixed; inset: 0; z-index: 1; }
+      #viewport canvas { display: block; width: 100%; height: 100%; }
+    </style>
+    <script type="module" crossorigin src="/portalverse/assets/index-Dt0hVnYn.js"></script>
+    <link rel="stylesheet" crossorigin href="/portalverse/assets/index-hJnuW77h.css">
+  </head>
+  <body>
+    <div id="viewport"></div>
+
+    <!-- Yuna-style Round Loading Gate (preload + click to enter) -->
+    <div id="loading-gate" class="loading-gate" aria-busy="true" aria-label="Loading Portalverse">
+      <div class="gate-panel gate-panel-top"></div>
+      <div class="gate-panel gate-panel-bottom"></div>
+      <button
+        type="button"
+        id="loading-medallion"
+        class="gate-medallion"
+        disabled
+        aria-label="Loading Portalverse"
+      >
+        <span class="gate-medallion-base"></span>
+        <span class="gate-medallion-fill"></span>
+        <svg class="gate-progress-svg" viewBox="0 0 220 220" aria-hidden="true">
+          <defs>
+            <linearGradient id="gate-ring-grad" x1="0%" y1="0%" x2="100%" y2="100%">
+              <stop offset="0%" stop-color="#38bdf8" />
+              <stop offset="55%" stop-color="#818cf8" />
+              <stop offset="100%" stop-color="#f472b6" />
+            </linearGradient>
+          </defs>
+          <circle class="gate-ring-track" cx="110" cy="110" r="102" />
+          <circle class="gate-ring-arc" id="loading-ring-arc" cx="110" cy="110" r="102" />
+        </svg>
+        <span class="gate-emblem" aria-hidden="true">
+          <svg class="gate-portal-icon gate-portal-dim" viewBox="0 0 120 120">
+            <circle cx="60" cy="60" r="46" fill="none" stroke="currentColor" stroke-width="1.5" stroke-dasharray="5 5" />
+            <circle cx="60" cy="60" r="35" fill="none" stroke="currentColor" stroke-width="2.5" />
+            <circle cx="60" cy="60" r="22" fill="none" stroke="currentColor" stroke-width="1.2" opacity="0.65" />
+          </svg>
+          <svg class="gate-portal-icon gate-portal-lit" viewBox="0 0 120 120">
+            <circle cx="60" cy="60" r="46" fill="none" stroke="url(#gate-ring-grad)" stroke-width="1.8" stroke-dasharray="5 5" />
+            <circle cx="60" cy="60" r="35" fill="none" stroke="url(#gate-ring-grad)" stroke-width="3" />
+            <circle cx="60" cy="60" r="22" fill="none" stroke="#e0f2fe" stroke-width="1.4" opacity="0.85" />
+          </svg>
+        </span>
+        <span class="gate-title">PORTALVERSE</span>
+        <span class="gate-enter-label">
+          <span class="gate-status-text" id="loading-status-text">0%</span>
+          <span class="gate-enter-text" aria-hidden="true">ENTER</span>
+        </span>
+        <span class="gate-phase-text" id="loading-phase-text">INITIALIZING WEBGPU</span>
+      </button>
+
+      <div class="gate-footer" id="gate-footer">
+        <div class="gate-choice-row" id="gate-choice-row">
+          <button type="button" class="gate-choice-btn gate-choice-tutorial" id="btn-gate-tutorial" disabled>
+            <span class="gate-choice-badge" id="gate-tutorial-badge">30s</span>
+            Interactive Tutorial
+          </button>
+          <button type="button" class="gate-choice-btn gate-choice-enter" id="btn-gate-enter" disabled>
+            Jump Right In
+          </button>
+          <button type="button" class="gate-choice-btn gate-choice-meta" id="btn-gate-meta" disabled>
+            &#10023; Cosmic Meta View
+          </button>
+        </div>
+        <div class="gate-controls-preview gate-controls-desktop">
+          <span><kbd>WASD</kbd> Move</span>
+          <span><kbd>Mouse</kbd> Look (FPS)</span>
+          <span><kbd>Shift</kbd> Sprint / Boost</span>
+          <span><kbd>Space ×2</kbd> Fly</span>
+          <span><kbd>Q</kbd> Up · <kbd>E</kbd> Down / Land</span>
+          <span><kbd>V</kbd> 1st / 3rd</span>
+          <span><kbd>O</kbd> Meta View</span>
+          <span><kbd>C</kbd> Characters</span>
+          <span><kbd>T</kbd> Chat · <kbd>B</kbd> Voice</span>
+          <span><kbd>Esc</kbd> Cursor</span>
+        </div>
+        <div class="gate-controls-preview gate-controls-mobile">
+          <span>Left Stick: Move &amp; Sprint</span>
+          <span>Drag Screen: Look</span>
+          <span>Tap Fly / Jump / Boost</span>
+          <span>Tap Meta: Cosmic Snowglobes</span>
+        </div>
+      </div>
+    </div>
+
+    <!-- FPS Center Reticle (visible while pointer-locked) -->
+    <div id="fps-reticle" class="fps-reticle hidden" aria-hidden="true"></div>
+
+    <!-- Warp Transition Overlay -->
+    <div id="warp-overlay" aria-hidden="true">
+      <div class="warp-ring"></div>
+      <div id="warp-label" class="warp-label">Entering World...</div>
+    </div>
+
+    <!-- Fell out of a room -->
+    <div id="fall-overlay" class="fall-overlay" role="dialog" aria-modal="true" aria-labelledby="fall-title" aria-describedby="fall-hint" aria-hidden="true">
+      <div class="fall-panel">
+        <h2 id="fall-title" class="fall-title">YOU DIED</h2>
+        <div class="fall-actions">
+          <button type="button" class="fall-respawn" id="btn-respawn" tabindex="-1">Respawn</button>
+          <p class="fall-hint" id="fall-hint">or press <kbd>Enter</kbd></p>
+        </div>
+      </div>
+    </div>
+
+    <!-- HUD -->
+    <div id="hud">
+      <header class="hud-top">
+        <div class="hud-top-left">
+          <div class="world-badge glass">
+            <span class="world-dot" id="world-accent-dot"></span>
+            <div>
+              <div class="world-title" id="hud-world-name">Coral Reef Walk</div>
+              <div class="world-sub" id="hud-world-author">Owner: jpwhitaker · WebGPU</div>
+            </div>
+            <span class="net-pill" id="hud-net-status" data-state="connecting">Connecting</span>
+          </div>
+          <button class="btn glass btn-cosmos btn-meta-launch" id="btn-cosmos" title="Open Cosmic Snowglobe Meta View from anywhere (O)">
+            <span class="btn-cosmos-star" aria-hidden="true">&#10023;</span>
+            <span>Meta View</span>
+            <kbd class="meta-btn-kbd">O</kbd>
+          </button>
+        </div>
+
+        <div class="hud-actions">
+          <button class="btn glass btn-music muted" id="btn-music" title="Enable music (N)" aria-pressed="false">
+            <span class="music-bars" aria-hidden="true"><i></i><i></i><i></i></span>
+            <span id="music-label">Muted</span>
+          </button>
+          <div class="voice-control-wrap" id="voice-control-wrap">
+            <button
+              type="button"
+              class="btn glass btn-voice"
+              id="btn-voice"
+              title="Join WebRTC Voice Chat (B)"
+              aria-pressed="false"
+            >
+              <svg class="voice-mic-icon" viewBox="0 0 16 16" aria-hidden="true">
+                <path
+                  fill="currentColor"
+                  d="M8 1a2.5 2.5 0 0 0-2.5 2.5v4a2.5 2.5 0 0 0 5 0v-4A2.5 2.5 0 0 0 8 1Zm-4 6.5a.75.75 0 0 0-1.5 0 5.5 5.5 0 0 0 4.75 5.45V14.5H5.5a.75.75 0 0 0 0 1.5h5a.75.75 0 0 0 0-1.5H8.75v-1.55A5.5 5.5 0 0 0 13.5 7.5a.75.75 0 0 0-1.5 0 4 4 0 0 1-8 0Z"
+                />
+              </svg>
+              <span id="voice-label">Voice</span>
+              <span class="voice-meter-track" aria-hidden="true"><span id="voice-meter-fill"></span></span>
+            </button>
+            <button
+              type="button"
+              class="btn glass btn-voice-menu"
+              id="btn-voice-menu"
+              title="Voice chat settings"
+              aria-label="Voice chat settings"
+              aria-expanded="false"
+            >
+              &#9662;
+            </button>
+            <div class="voice-popover glass hidden" id="voice-popover" role="dialog" aria-label="Voice chat settings">
+              <div class="voice-popover-header">
+                <span class="voice-popover-title">WebRTC Voice</span>
+                <span class="voice-popover-status" id="voice-status-text">Voice ready</span>
+              </div>
+              <button type="button" class="btn btn-primary voice-full-btn" id="btn-voice-join-leave">
+                Join Voice Chat
+              </button>
+              <div class="voice-btn-row">
+                <button type="button" class="btn btn-sm" id="btn-voice-mute" disabled>Mute Mic</button>
+                <button type="button" class="btn btn-sm" id="btn-voice-deafen">Deafen All</button>
+              </div>
+              <label class="voice-check-row">
+                <input type="checkbox" id="voice-spatial-toggle" checked />
+                <span>3D Spatial Voice (distance &amp; direction)</span>
+              </label>
+              <label class="voice-check-row">
+                <input type="checkbox" id="voice-ptt-toggle" />
+                <span>Push-to-Talk (Hold <kbd>B</kbd>)</span>
+              </label>
+              <label class="voice-device-label">
+                Microphone
+                <select id="voice-device-select">
+                  <option value="">Default Microphone</option>
+                </select>
+              </label>
+              <div class="voice-test-meter" aria-hidden="true">
+                <div id="voice-test-meter-fill"></div>
+              </div>
+            </div>
+          </div>
+          <button class="btn glass" id="btn-share-link" title="Copy direct shareable link to this room">Share Link</button>
+          <button class="btn glass btn-journal" id="btn-journal" title="Seam Clue Journal (J)">
+            <span aria-hidden="true">&#10022;</span>
+            <span>Journal</span>
+            <span class="journal-count-pill" id="journal-count">0/14</span>
+          </button>
+          <button class="btn glass" id="btn-worlds" title="Rooms & Direct Links (M)">Rooms</button>
+          <button class="btn glass" id="btn-characters" title="Choose Playable Character (C)">Characters</button>
+          <button class="btn btn-primary glass" id="btn-link-portal" title="Spawn Portal (P)">+ Link Portal</button>
+          <button class="btn glass" id="btn-profile" title="Avatar Settings">Avatar</button>
+          <button class="btn glass" id="btn-controls" title="Controls & Tutorial (H)">Controls</button>
+          <a
+            class="btn glass btn-github"
+            href="https://github.com/ericrius1/portalverse"
+            target="_blank"
+            rel="noopener noreferrer"
+            title="View Portalverse on GitHub & add your own room"
+            aria-label="Portalverse on GitHub"
+          >
+            <svg class="github-icon" viewBox="0 0 16 16" aria-hidden="true">
+              <path
+                fill="currentColor"
+                d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27s1.36.09 2 .27c1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.01 8.01 0 0 0 16 8c0-4.42-3.58-8-8-8Z"
+              />
+            </svg>
+            <span>GitHub</span>
+          </a>
+        </div>
+      </header>
+
+      <!-- Interactive Tutorial HUD Card (top-left, optional) -->
+      <section class="tutorial-card glass hidden" id="tutorial-card" aria-live="polite">
+        <div class="tutorial-header">
+          <span class="tutorial-eyebrow">Interactive Tutorial</span>
+          <div class="tutorial-header-right">
+            <span class="tutorial-step-badge" id="tutorial-step-badge">Step 1 / 5</span>
+            <button type="button" class="tutorial-link-btn" id="btn-tutorial-skip">Skip</button>
+          </div>
+        </div>
+        <div class="tutorial-progress-track">
+          <div class="tutorial-progress-fill" id="tutorial-progress-fill"></div>
+        </div>
+        <h3 class="tutorial-title" id="tutorial-title">Look Around (FPS)</h3>
+        <p class="tutorial-desc" id="tutorial-desc"></p>
+        <div class="tutorial-footer">
+          <span class="tutorial-status" id="tutorial-status">Click anywhere to lock mouse</span>
+          <button type="button" class="btn btn-sm" id="btn-tutorial-next">Next</button>
+        </div>
+      </section>
+
+      <!-- Subtle pointer-lock context banner when cursor is unlocked -->
+      <div id="pointer-lock-banner" class="pointer-lock-banner glass hidden">
+        Click scene to look around (FPS) · <kbd>O</kbd> Meta View · <kbd>Esc</kbd> cursor &amp; menus · <kbd>?</kbd> Controls
+      </div>
+
+      <aside class="presence-panel glass" id="presence-panel">
+        <div class="panel-heading">
+          <span>Explorers</span>
+          <span class="count-badge" id="player-count">1</span>
+        </div>
+        <ul class="player-list" id="player-list"></ul>
+      </aside>
+
+      <button type="button" id="portal-prompt" class="portal-prompt glass hidden">
+        <span class="prompt-key">E</span>
+        <span id="portal-prompt-text">Step through portal</span>
+      </button>
+
+      <!-- Keeper NPC Proximity Talk Prompt -->
+      <button type="button" id="npc-prompt" class="npc-prompt glass hidden">
+        <span class="prompt-key" id="npc-prompt-key">R</span>
+        <span class="npc-prompt-dot" id="npc-prompt-dot"></span>
+        <span class="npc-prompt-meta">
+          <span class="npc-prompt-name" id="npc-prompt-name">Talk to Keeper</span>
+          <span class="npc-prompt-role" id="npc-prompt-role">Keeper</span>
+        </span>
+        <span class="npc-prompt-new hidden" id="npc-prompt-new" title="Undiscovered Seam thread">&#10022;</span>
+      </button>
+
+      <!-- KOTOR / Zelda-Style Branching Keeper Dialogue Overlay -->
+      <div id="dialogue-overlay" class="dialogue-overlay hidden" role="dialog" aria-modal="true" aria-labelledby="dialogue-name" aria-hidden="true">
+        <div id="dialogue-panel" class="dialogue-panel">
+          <div class="dialogue-portrait-col">
+            <div id="dialogue-portrait-wrap" class="dialogue-portrait-wrap">
+              <img id="dialogue-portrait-img" class="dialogue-portrait-img" src="" alt="" />
+              <span id="dialogue-expr-pill" class="dialogue-expr-pill">Warm</span>
+            </div>
+          </div>
+          <div class="dialogue-main-col">
+            <div class="dialogue-header">
+              <div class="dialogue-speaker">
+                <span id="dialogue-badge" class="dialogue-badge hidden"></span>
+                <div>
+                  <h2 id="dialogue-name" class="dialogue-name">Keeper</h2>
+                  <div id="dialogue-role" class="dialogue-role">Title</div>
+                </div>
+              </div>
+              <div class="dialogue-header-actions">
+                <button type="button" class="dialogue-action-btn" id="btn-dialogue-wear-bubble">
+                  <span aria-hidden="true">&#10024;</span>
+                  <span>Wear Bubble</span>
+                </button>
+                <button type="button" class="icon-btn dialogue-close-btn" id="btn-dialogue-close" aria-label="End conversation">&times;</button>
+              </div>
+            </div>
+
+            <div class="dialogue-speech-box">
+              <p id="dialogue-text" class="dialogue-text"></p>
+              <span id="dialogue-skip-hint" class="dialogue-skip-hint hidden">Click or press <kbd>Space</kbd></span>
+            </div>
+
+            <div id="dialogue-clue-banner" class="dialogue-clue-banner hidden">
+              <div class="dialogue-clue-copy">
+                <span class="dialogue-clue-eyebrow">&#10022; Seam Thread Noted</span>
+                <strong id="dialogue-clue-title"></strong>
+              </div>
+              <button type="button" class="btn btn-sm" id="btn-dialogue-journal">Open Journal</button>
+            </div>
+
+            <div id="dialogue-choices" class="dialogue-choices" role="group" aria-label="Dialogue responses"></div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Mobile Multi-Touch Controls (iPhone / Android / Tablets) -->
+      <div id="mobile-controls" class="mobile-controls hidden" aria-label="Touch controls">
+        <div id="mobile-look-zone" class="mobile-look-zone" aria-hidden="true"></div>
+
+        <div id="mobile-stick-zone" class="mobile-stick-zone" aria-label="Move joystick">
+          <div id="mobile-stick-base" class="mobile-stick-base">
+            <div id="mobile-stick-knob" class="mobile-stick-knob"></div>
+          </div>
+        </div>
+
+        <div class="mobile-actions" aria-label="Action buttons">
+          <div class="mobile-quick-row">
+            <button type="button" class="mobile-pill-btn mobile-pill-meta" id="btn-mobile-meta">&#10023; Meta</button>
+            <button type="button" class="mobile-pill-btn" id="btn-mobile-chat">Chat</button>
+            <button type="button" class="mobile-pill-btn" id="btn-mobile-voice" aria-pressed="false">Mic</button>
+            <button type="button" class="mobile-pill-btn" id="btn-mobile-view" aria-pressed="false">3rd View</button>
+            <button type="button" class="mobile-pill-btn" id="btn-mobile-char">Char</button>
+          </div>
+          <div class="mobile-thumb-arc">
+            <button type="button" class="mobile-action-btn mobile-btn-boost" id="btn-mobile-boost">Sprint</button>
+            <button type="button" class="mobile-action-btn mobile-btn-fly" id="btn-mobile-fly">Fly</button>
+            <button type="button" class="mobile-action-btn mobile-btn-jump" id="btn-mobile-jump">Jump</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- WebRTC Speech Bubble Text Chat Dock -->
+      <section class="chat-dock glass" id="chat-dock" aria-label="Text chat">
+        <div class="chat-header">
+          <button
+            type="button"
+            class="chat-toggle-btn"
+            id="btn-chat-toggle"
+            aria-expanded="true"
+            title="Collapse chat"
+          >
+            <svg class="chat-icon" viewBox="0 0 16 16" aria-hidden="true">
+              <path
+                fill="currentColor"
+                d="M2.5 2A2.5 2.5 0 0 0 0 4.5v5A2.5 2.5 0 0 0 2.5 12H4v2.25a.5.5 0 0 0 .83.37L7.8 12h5.7A2.5 2.5 0 0 0 16 9.5v-5A2.5 2.5 0 0 0 13.5 2h-11Z"
+              />
+            </svg>
+            <span>Chat</span>
+            <span class="chat-unread-badge hidden" id="chat-unread-badge">0</span>
+          </button>
+          <span class="chat-p2p-badge" id="chat-p2p-badge" data-state="idle">WebRTC Ready</span>
+          <button
+            type="button"
+            class="chat-style-btn"
+            id="btn-bubble-style"
+            title="Customize your speech bubble (U)"
+          >
+            <span aria-hidden="true">&#10024;</span>
+            <span>Bubble</span>
+          </button>
+        </div>
+        <div class="chat-body">
+          <div class="chat-feed" id="chat-feed" aria-live="polite"></div>
+          <div class="chat-typing hidden" id="chat-typing"></div>
+          <form class="chat-form" id="form-chat" autocomplete="off">
+            <input
+              type="text"
+              id="chat-input"
+              maxlength="240"
+              placeholder="Press T to chat…"
+              aria-label="Send a chat message"
+            />
+            <button type="submit" class="btn btn-primary btn-sm" id="btn-chat-send">Send</button>
+          </form>
+        </div>
+      </section>
+
+      <div id="toast-stack" class="toast-stack"></div>
+
+      <footer class="hud-bottom">
+        <div class="controls-bar glass">
+          <span><kbd>WASD</kbd> Move</span>
+          <span><kbd>Mouse</kbd> <span id="mouse-lock-label">Click to Lock</span></span>
+          <span><kbd>Shift</kbd> Sprint / Boost</span>
+          <span><kbd>Space ×2</kbd> <span id="flight-status-label">Fly</span></span>
+          <span><kbd>Q</kbd>/<kbd>E</kbd> Rise / Land</span>
+          <span><kbd>V</kbd> <span id="camera-view-label">View: FPS</span></span>
+          <span><kbd>C</kbd> Characters</span>
+          <span><kbd>R</kbd> Talk</span>
+          <span><kbd>J</kbd> Journal</span>
+          <span><kbd>T</kbd> Chat</span>
+          <span><kbd>B</kbd> Voice</span>
+          <span><kbd>U</kbd> Bubble</span>
+          <span><kbd>G</kbd> <span id="physics-mode-label">Physics: Classic</span></span>
+          <span><kbd>P</kbd> Link</span>
+          <span><kbd>O</kbd> Cosmos</span>
+          <span><kbd>M</kbd> Rooms</span>
+          <span><kbd>N</kbd> Music</span>
+          <span><kbd>?</kbd> Help</span>
+          <label class="debug-toggle" title="Debug: show each portal's warp zone">
+            <input type="checkbox" id="debug-warp-zones" /> Warp zones
+          </label>
+        </div>
+      </footer>
+    </div>
+
+    <!-- Cosmic Snowglobe Meta View HUD Overlay -->
+    <div id="meta-view-overlay" class="meta-view-overlay hidden" aria-hidden="true">
+      <header class="meta-top-bar">
+        <div class="meta-badge glass">
+          <span class="meta-badge-star" aria-hidden="true">&#10023;</span>
+          <div>
+            <div class="meta-title">Cosmic Meta View</div>
+            <div class="meta-sub" id="meta-view-counts">World Snowglobes · Celestial Constellations</div>
+          </div>
+        </div>
+        <div class="meta-actions">
+          <button type="button" class="btn glass btn-meta-shake" id="btn-meta-shake" title="Swirl snow inside globes (Space)">
+            ❄ Shake All
+          </button>
+          <button type="button" class="btn glass active" id="btn-meta-art" aria-pressed="true" title="Toggle celestial atlas illustrations">
+            Atlas Art
+          </button>
+          <button type="button" class="btn glass active" id="btn-meta-overview" title="Frame full cosmos & all snowglobes">
+            Overview
+          </button>
+          <button type="button" class="btn btn-primary glass" id="btn-meta-close" title="Return to active room (Esc or O)">
+            Return
+          </button>
+        </div>
+      </header>
+
+      <div id="meta-hover-pill" class="meta-hover-pill glass hidden" aria-live="polite"></div>
+
+      <aside id="meta-inspector" class="meta-inspector glass hidden" aria-live="polite"></aside>
+
+      <section class="meta-sky-dock glass" aria-label="Celestial sky and snowglobe navigator">
+        <div class="meta-dock-head">
+          <div class="meta-dock-mode" role="group" aria-label="Browse mode">
+            <button type="button" class="meta-mode-btn active" id="btn-meta-dock-skies" aria-pressed="true">
+              &#10023; Constellations
+            </button>
+            <button type="button" class="meta-mode-btn" id="btn-meta-dock-worlds" aria-pressed="false">
+              ❄ Snowglobes
+            </button>
+          </div>
+          <div class="meta-constellation-tabs" id="meta-constellation-tabs"></div>
+        </div>
+        <div class="meta-pill-strip" id="meta-pill-strip"></div>
+        <div class="meta-hint-line">
+          Drag to orbit · Scroll / Pinch to zoom · Click a snowglobe or constellation · Double-click a globe to enter · <kbd>Space</kbd> shake · <kbd>Esc</kbd> return
+        </div>
+      </section>
+    </div>
+
+    <!-- Link Portal Modal -->
+    <div id="modal-portal" class="modal-backdrop hidden" role="dialog" aria-modal="true">
+      <div class="modal glass">
+        <div class="modal-header">
+          <h2>Link a New Portal</h2>
+          <button class="icon-btn" data-close-modal>&times;</button>
+        </div>
+        <p class="modal-desc">
+          Spawn a live portal right in front of you—pointing to a world in this repo or any remote federated Portalverse URL.
+        </p>
+        <form id="form-portal" class="modal-form">
+          <label>
+            Portal Label
+            <input type="text" id="portal-label" placeholder="e.g. Cloud Observatory" maxlength="40" required />
+          </label>
+          <label>
+            Destination Type
+            <select id="portal-mode">
+              <option value="local">Local World (in this repo)</option>
+              <option value="remote">Remote Federated URL (external world)</option>
+            </select>
+          </label>
+          <div id="portal-local-fields">
+            <label>
+              Target World
+              <select id="portal-target-world"></select>
+            </label>
+            <label>
+              Spawn Point ID
+              <input type="text" id="portal-target-spawn" value="default" placeholder="default" />
+            </label>
+          </div>
+          <div id="portal-remote-fields" class="hidden">
+            <label>
+              Remote World URL (http/https)
+              <input type="url" id="portal-remote-url" placeholder="https://friends-world.example.com" />
+            </label>
+          </div>
+          <div class="row-2">
+            <label>
+              Primary Color
+              <input type="color" id="portal-color-a" value="#38bdf8" />
+            </label>
+            <label>
+              Secondary Color
+              <input type="color" id="portal-color-b" value="#c084fc" />
+            </label>
+          </div>
+          <div class="modal-footer">
+            <button type="button" class="btn" data-close-modal>Cancel</button>
+            <button type="submit" class="btn btn-primary">Spawn Portal</button>
+          </div>
+        </form>
+      </div>
+    </div>
+
+    <!-- Rooms & Direct Share Links Modal -->
+    <div id="modal-worlds" class="modal-backdrop hidden" role="dialog" aria-modal="true">
+      <div class="modal glass">
+        <div class="modal-header">
+          <h2>Rooms &amp; Shareable Links</h2>
+          <button class="icon-btn" data-close-modal>&times;</button>
+        </div>
+        <p class="modal-desc">
+          Jump straight into any room in the promenade loop, inspect them in 3D cosmic space, or copy a direct shareable link.
+        </p>
+        <button type="button" class="btn btn-cosmos worlds-meta-banner" id="btn-worlds-open-cosmos">
+          <span aria-hidden="true">&#10023;</span>
+          <span>Open 3D Cosmic Snowglobe Meta View</span>
+          <kbd class="meta-btn-kbd">O</kbd>
+        </button>
+        <div id="world-directory-list" class="world-cards"></div>
+        <div class="modal-footer modal-footer-between">
+          <span class="modal-hint">Open source — clone &amp; build your own room</span>
+          <a
+            class="btn btn-sm btn-github"
+            href="https://github.com/ericrius1/portalverse"
+            target="_blank"
+            rel="noopener noreferrer"
+          >
+            <svg class="github-icon" viewBox="0 0 16 16" aria-hidden="true">
+              <path
+                fill="currentColor"
+                d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27s1.36.09 2 .27c1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.01 8.01 0 0 0 16 8c0-4.42-3.58-8-8-8Z"
+              />
+            </svg>
+            <span>GitHub</span>
+          </a>
+        </div>
+      </div>
+    </div>
+
+    <!-- Character Select Modal -->
+    <div id="modal-characters" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="character-modal-title">
+      <div class="modal modal-characters glass">
+        <div class="modal-header">
+          <div>
+            <h2 id="character-modal-title">Choose Your Character</h2>
+            <p class="character-modal-sub" id="character-roster-count">5 playable · more coming soon</p>
+          </div>
+          <button class="icon-btn" data-close-modal aria-label="Close character select">&times;</button>
+        </div>
+
+        <div class="character-select-layout">
+          <div class="character-stage-col">
+            <div class="character-stage-frame">
+              <canvas id="character-preview-canvas" aria-label="Interactive 3D character preview"></canvas>
+              <span id="character-load-status" class="character-load-status" role="status"></span>
+              <span class="character-stage-hint">Drag to rotate 360°</span>
+            </div>
+            <div class="character-pose-bar" role="group" aria-label="Preview animation">
+              <button type="button" class="character-pose-btn active" data-preview-pose="idle" aria-pressed="true">Idle</button>
+              <button type="button" class="character-pose-btn" data-preview-pose="walk" aria-pressed="false">Walk</button>
+              <button type="button" class="character-pose-btn" data-preview-pose="run" aria-pressed="false">Run</button>
+              <button type="button" class="character-pose-btn" data-preview-pose="jump" aria-pressed="false">Jump</button>
+              <button type="button" class="character-pose-btn" data-preview-pose="fly" aria-pressed="false">Fly</button>
+              <button type="button" class="character-pose-btn" data-preview-pose="boost" aria-pressed="false">Boost</button>
+            </div>
+          </div>
+
+          <div class="character-info-col">
+            <div id="character-roster" class="character-roster" role="listbox" aria-label="Playable characters"></div>
+
+            <div class="character-detail-box">
+              <div class="character-detail-header">
+                <h3 id="character-detail-name">Adventurer</h3>
+                <span class="character-detail-title" id="character-detail-title">Trail Explorer</span>
+              </div>
+              <p class="character-detail-desc" id="character-detail-desc"></p>
+              <div class="character-traits" id="character-detail-traits"></div>
+              <div id="character-controls-info" class="character-controls-info" hidden>
+                <strong>Adventure controls · 3rd person</strong>
+                <p>Starts with Platformer physics. Press <kbd>G</kbd> to switch physics anytime.</p>
+                <p>WASD or the movement stick moves relative to your view. Your character turns toward the direction of travel.</p>
+                <p>Use mouse look, drag the view, or use touch look to orbit—even while standing still. Circle around to see your character’s face.</p>
+                <p>Flight follows your travel direction too. First person keeps the usual look-and-strafe controls.</p>
+              </div>
+              <div id="character-skin-controls" class="character-skin-controls" hidden>
+                <div class="character-skin-heading"><label for="character-skin-tone">Skin tone</label><span id="character-skin-swatch" aria-hidden="true"></span></div>
+                <input id="character-skin-tone" type="range" min="0" max="100" step="1" value="52" />
+                <label for="character-undertone">Undertone</label>
+                <input id="character-undertone" type="range" min="-100" max="100" step="1" value="20" />
+                <div class="character-undertone-labels" aria-hidden="true"><span>Rosy</span><span>Golden</span></div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div class="modal-footer modal-footer-between">
+          <label class="character-view-toggle">
+            <input type="checkbox" id="character-third-person-toggle" checked />
+            <span>Switch to 3rd-person view<span class="character-view-kbd"> (<kbd>V</kbd> anytime)</span></span>
+          </label>
+          <div class="character-footer-actions">
+            <button type="button" class="btn" data-close-modal>Cancel</button>
+            <button type="button" class="btn btn-primary" id="btn-equip-character">Play as Adventurer</button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Avatar Profile Modal -->
+    <div id="modal-profile" class="modal-backdrop hidden" role="dialog" aria-modal="true">
+      <div class="modal glass">
+        <div class="modal-header">
+          <h2>Explorer Identity</h2>
+          <button class="icon-btn" data-close-modal>&times;</button>
+        </div>
+        <form id="form-profile" class="modal-form">
+          <label>
+            Display Name
+            <input type="text" id="profile-name" maxlength="24" required />
+          </label>
+          <label>
+            Avatar Aura Color
+            <input type="color" id="profile-color" value="#38bdf8" />
+          </label>
+          <div class="profile-bubble-shortcut">
+            <div>
+              <div class="profile-bubble-shortcut-title">Speech Bubble Style</div>
+              <div class="profile-bubble-shortcut-sub" id="profile-bubble-summary">Portal Glass · Glow</div>
+            </div>
+            <button type="button" class="btn btn-sm" id="btn-profile-bubble-style">Customize…</button>
+          </div>
+          <div class="modal-footer">
+            <button type="button" class="btn" data-close-modal>Cancel</button>
+            <button type="submit" class="btn btn-primary">Save</button>
+          </div>
+        </form>
+      </div>
+    </div>
+
+    <!-- Speech Bubble Studio / Customizer Modal -->
+    <div id="modal-bubble-style" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="bubble-modal-title">
+      <div class="modal modal-bubble-style glass">
+        <div class="modal-header">
+          <div>
+            <h2 id="bubble-modal-title">Speech Bubble Studio</h2>
+            <p class="character-modal-sub">Customize how your 3D floating &amp; chat speech bubbles look to everyone</p>
+          </div>
+          <button class="icon-btn" data-close-modal aria-label="Close speech bubble customizer">&times;</button>
+        </div>
+
+        <div class="bubble-studio-layout">
+          <div class="bubble-preview-col">
+            <div class="bubble-preview-stage">
+              <canvas id="bubble-preview-canvas" width="720" height="320" aria-label="Live speech bubble preview"></canvas>
+            </div>
+            <div class="bubble-preview-modes" role="group" aria-label="Preview mode">
+              <button type="button" class="character-pose-btn active" data-bubble-preview-mode="text" aria-pressed="true">Text Bubble</button>
+              <button type="button" class="character-pose-btn" data-bubble-preview-mode="voice" aria-pressed="false">Voice Wave</button>
+              <button type="button" class="character-pose-btn" data-bubble-preview-mode="typing" aria-pressed="false">Typing •••</button>
+            </div>
+            <label class="bubble-sample-label">
+              Preview Message
+              <input
+                type="text"
+                id="bubble-sample-input"
+                maxlength="120"
+                value="Meet me by the portal!"
+                placeholder="Type to preview your speech bubble…"
+              />
+            </label>
+
+            <div class="bubble-section">
+              <div class="bubble-section-head">
+                <span>Colors &amp; Quick Themes</span>
+                <button type="button" class="btn btn-sm" id="btn-bubble-match-avatar">Match Avatar</button>
+              </div>
+              <div class="bubble-palette-row" id="bubble-palette-row"></div>
+              <div class="bubble-color-pickers">
+                <label>
+                  Fill
+                  <input type="color" id="bubble-bg-color" value="#0a1328" />
+                </label>
+                <label>
+                  Border / Glow
+                  <input type="color" id="bubble-accent-color" value="#38bdf8" />
+                </label>
+                <label>
+                  Text
+                  <input type="color" id="bubble-text-color" value="#f8fafc" />
+                </label>
+              </div>
+            </div>
+          </div>
+
+          <div class="bubble-controls-col">
+            <div class="bubble-section">
+              <div class="bubble-section-head"><span>Bubble Style Presets</span></div>
+              <div class="bubble-preset-grid" id="bubble-preset-grid"></div>
+            </div>
+
+            <div class="bubble-section">
+              <div class="bubble-section-head"><span>Tail Shape</span></div>
+              <div class="bubble-pill-group" id="bubble-tail-group"></div>
+            </div>
+
+            <div class="bubble-section">
+              <div class="bubble-section-head"><span>Typography</span></div>
+              <div class="bubble-pill-group" id="bubble-font-group"></div>
+            </div>
+
+            <div class="bubble-section">
+              <div class="bubble-section-head"><span>Aura Effect</span></div>
+              <div class="bubble-pill-group" id="bubble-effect-group"></div>
+            </div>
+
+            <div class="bubble-section">
+              <div class="bubble-section-head"><span>Flair Icon</span></div>
+              <div class="bubble-badge-group" id="bubble-badge-group"></div>
+            </div>
+          </div>
+        </div>
+
+        <div class="modal-footer modal-footer-between">
+          <span class="modal-hint">Synced over WebRTC &amp; visible in 3D (press <kbd>V</kbd> for 3rd-person view)</span>
+          <div class="character-footer-actions">
+            <button type="button" class="btn" data-close-modal>Cancel</button>
+            <button type="button" class="btn btn-primary" id="btn-save-bubble-style">Save Speech Bubble</button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Controls & How to Play Modal -->
+    <div id="modal-controls" class="modal-backdrop hidden" role="dialog" aria-modal="true">
+      <div class="modal modal-wide glass">
+        <div class="modal-header">
+          <h2>Controls &amp; How to Play</h2>
+          <button class="icon-btn" data-close-modal>&times;</button>
+        </div>
+        <p class="modal-desc">
+          Portalverse uses first-person (FPS) mouse-look by default. Click the 3D view to lock your cursor, and press <kbd>Esc</kbd> anytime to free your cursor for buttons or menus.
+        </p>
+        <div class="controls-guide-grid">
+          <div class="controls-guide-group">
+            <h4>Movement &amp; Flight</h4>
+            <ul class="controls-guide-list">
+              <li><span><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> / Arrows</span><span>Walk or steer in flight</span></li>
+              <li><span><kbd>Mouse</kbd></span><span>Look around (Pointer Lock)</span></li>
+              <li><span><kbd>Space</kbd></span><span>Jump (hold for higher jump)</span></li>
+              <li><span><kbd>Space ×2</kbd></span><span>Jump again in mid-air to fly</span></li>
+              <li><span><kbd>Q</kbd> (or <kbd>Space</kbd>)</span><span>Rise up while flying</span></li>
+              <li><span>Hold <kbd>E</kbd></span><span>Descend &amp; land on the ground</span></li>
+              <li><span><kbd>Shift</kbd></span><span>Sprint on foot / Boost in flight</span></li>
+              <li><span><kbd>V</kbd></span><span>Switch 1st-person / 3rd-person</span></li>
+              <li><span><kbd>G</kbd></span><span>Toggle Classic / Platformer physics</span></li>
+              <li><span><kbd>Esc</kbd></span><span>Unlock cursor / close menus</span></li>
+            </ul>
+          </div>
+          <div class="controls-guide-group">
+            <h4>Portals &amp; Co-op</h4>
+            <ul class="controls-guide-list">
+              <li><span>Walk through or <kbd>E</kbd></span><span>Enter any glowing portal</span></li>
+              <li><span><kbd>R</kbd> (or <kbd>E</kbd> near NPC)</span><span>Talk to a room's Keeper</span></li>
+              <li><span><kbd>1</kbd>–<kbd>4</kbd></span><span>Pick dialogue choices</span></li>
+              <li><span><kbd>J</kbd></span><span>Open the Seam Clue Journal</span></li>
+              <li><span><kbd>C</kbd></span><span>Choose playable character</span></li>
+              <li><span><kbd>T</kbd> / <kbd>Enter</kbd></span><span>Open WebRTC text chat</span></li>
+              <li><span><kbd>B</kbd></span><span>Toggle Voice Mic (or hold in Push-to-Talk)</span></li>
+              <li><span><kbd>U</kbd></span><span>Customize your speech bubble</span></li>
+              <li><span><kbd>O</kbd></span><span>Cosmic Snowglobe Meta View</span></li>
+              <li><span><kbd>M</kbd></span><span>Browse all rooms &amp; share links</span></li>
+              <li><span><kbd>P</kbd></span><span>Spawn a live local or remote portal</span></li>
+              <li><span><kbd>?</kbd></span><span>Open this controls guide</span></li>
+              <li><span>Explorers panel</span><span>Click a friend's name to join them</span></li>
+              <li><span>Avatar button</span><span>Change your display name &amp; color</span></li>
+            </ul>
+          </div>
+        </div>
+        <div class="perf-settings-box">
+          <h4>Performance &amp; Mobile Profile</h4>
+          <div class="perf-settings-row">
+            <label>
+              Optimization Profile
+              <select id="perf-profile-select">
+                <option value="auto">Auto (Detect Device)</option>
+                <option value="desktop">Desktop (High)</option>
+                <option value="iphone">iPhone / iPad</option>
+                <option value="android">Android</option>
+                <option value="mobile-lite">Mobile Lite (Battery)</option>
+              </select>
+            </label>
+            <label>
+              Touch Controls
+              <select id="touch-controls-select">
+                <option value="auto">Auto (Touch Devices)</option>
+                <option value="on">Always On</option>
+                <option value="off">Off</option>
+              </select>
+            </label>
+          </div>
+          <p class="perf-settings-summary" id="perf-profile-summary"></p>
+        </div>
+
+        <div class="modal-footer">
+          <button type="button" class="btn" id="btn-replay-tutorial">Start Interactive Tutorial</button>
+          <button type="button" class="btn btn-primary" data-close-modal>Resume Exploring</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Seam Clue Journal Modal -->
+    <div id="modal-journal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="journal-modal-title">
+      <div class="modal modal-journal glass">
+        <div class="modal-header">
+          <div>
+            <h2 id="journal-modal-title">Seam Journal</h2>
+            <p class="character-modal-sub" id="journal-progress-text">0 / 14 Seam Threads · 0 / 14 Keepers Met</p>
+          </div>
+          <button class="icon-btn" data-close-modal aria-label="Close journal">&times;</button>
+        </div>
+
+        <div class="journal-progress-track">
+          <div class="journal-progress-fill" id="journal-progress-fill"></div>
+        </div>
+
+        <p class="modal-desc journal-intro">
+          Every room in the promenade keeps its own witness. Speak with them—and return with what you learned elsewhere—to trace the quiet pattern running between worlds.
+        </p>
+
+        <div id="journal-shuttle-card" class="journal-shuttle-card"></div>
+        <div id="journal-grid" class="journal-grid"></div>
+
+        <div class="modal-footer modal-footer-between">
+          <button type="button" class="btn btn-sm" id="btn-journal-reset">Reset Notes</button>
+          <button type="button" class="btn btn-primary" data-close-modal>Resume Exploring</button>
+        </div>
+      </div>
+    </div>
+
+  </body>
+</html>

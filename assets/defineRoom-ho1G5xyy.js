@@ -1,0 +1,1 @@
+import{cl as r}from"./index-Dt0hVnYn.js";function s(n,t){const o=r.worlds.find(a=>a.id===n);if(o?.kind!=="local"||!o.spawns.default)throw new Error(`Room "${n}" needs a local registry entry with a default spawn`);return{manifest:o,mount:t.mount}}export{s as d};

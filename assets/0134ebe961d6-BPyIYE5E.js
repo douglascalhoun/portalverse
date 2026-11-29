@@ -1,0 +1,1 @@
+const e="fn _weft_ibias(p: vec4f, ii: u32) -> vec4f { if (WEFT_INST_BIAS <= 0.0) { return p; } let h = (ii * 0x9e3779b1u) >> 27u; let z = p.z * (1.0 + f32(h) * WEFT_INST_BIAS); return vec4f(p.x, p.y, select(z, min(z, p.w), p.w > 0.0 && p.z <= p.w), p.w); }";export{e as _};
