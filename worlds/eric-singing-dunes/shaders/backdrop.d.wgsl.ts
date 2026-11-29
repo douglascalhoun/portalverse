@@ -46,11 +46,14 @@ export interface Globals {
   vp: Vec4;
   waves: ArrayLike<number> | Vec4[];
   eye: Vec4;
+  sand0: Vec4;
+  sand1: Vec4;
+  sandNow: Vec4;
 }
 export interface FullscreenOut {
   pos: Vec4;
   uv: Vec2;
 }
 
-declare const shader: Shader<{ Frame: Frame; Globals: Globals; FullscreenOut: FullscreenOut }, 'frame' | 'G' | 'bendTex' | 'samp_linear' | 'samp_repeat' | 'samp_nearest' | 'samp_shadow'>;
+declare const shader: Shader<{ Frame: Frame; Globals: Globals; FullscreenOut: FullscreenOut }, 'frame' | 'G' | 'bendTex' | 'sand0Tex' | 'sand1Tex' | 'samp_linear' | 'samp_repeat' | 'samp_nearest' | 'samp_shadow'>;
 export default shader;

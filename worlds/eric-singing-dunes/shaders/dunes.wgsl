@@ -9,7 +9,7 @@ const TAN_REPOSE = 0.60086062;          // tan(31°)
 const WIND_DIR = vec2f(0.34013608, 0.94037623); // normalize(0.34, 0.94): the prevailing wind blows toward this
 const WIND2_DIR = vec2f(0.97772893, 0.20987172); // the second wind, 58° round from the first
 const PLAYA_IN = 62.0;
-const PLAYA_OUT = 250.0;
+const PLAYA_OUT = 165.0;
 
 // ---------------------------------------------------------------- hashing and noise (as dunes.ts)
 fn pcg(x: u32) -> u32 {
@@ -123,7 +123,7 @@ fn duneSample(p: vec2f, lod: f32) -> vec4f {
     let u = dot(p, WIND_DIR);
     let v = -p.x * WIND_DIR.y + p.y * WIND_DIR.x;
     let A = sstep(0.2, 0.8, vnoise(vec2f(u / 640.0 + 3.1, v / 310.0 + 7.7)));
-    let H1 = 19.0 * A * supply;
+    let H1 = 22.0 * A * supply;
     let warp = 0.62 * gnoise(vec2f(v / 470.0 + 1.3, u / 1100.0 + 0.4)) + 0.2 * gnoise(vec2f(v / 140.0 + 4.2, u / 330.0 + 2.6));
     let ph = u / LAM1 + warp - 0.42 * (1.0 - A);
     let d1 = duneProfile(fract(ph), H1, LAM1, k);
@@ -140,15 +140,15 @@ fn duneSample(p: vec2f, lod: f32) -> vec4f {
     h = smax(h1, h2, 1.2);
     crest = max(d1.y * fade1, d2.y * fade2 * 0.6);
   }
-  let supplyD = sstep(80.0, 900.0, r);
+  let supplyD = sstep(60.0, 620.0, r);
   if (supplyD > 0.0) {
     let q = p + 240.0 * vec2f(gnoise(p / 1700.0 + vec2f(2.0, 9.0)), gnoise(p / 1700.0 + vec2f(7.0, 1.0)));
     let n1 = gnoise(q / 1150.0);
     let r1 = 1.0 - sqrt(n1 * n1 + 0.004);
     let n2 = gnoise(q / 470.0 + vec2f(5.3, 1.1));
     let r2 = 1.0 - sqrt(n2 * n2 + 0.004);
-    let mD = 0.3 + 0.7 * sstep(0.2, 0.8, vnoise(p / 2600.0 + vec2f(1.0, 3.0)));
-    h += supplyD * mD * (58.0 * r1 * r1 + 20.0 * r2 * r2 * r1);
+    let mD = 0.45 + 0.55 * sstep(0.2, 0.8, vnoise(p / 2600.0 + vec2f(1.0, 3.0)));
+    h += supplyD * mD * (74.0 * r1 * r1 + 26.0 * r2 * r2 * r1);
   }
   var rock = 0.0;
   let far = sstep(2300.0, 3300.0, length(p));

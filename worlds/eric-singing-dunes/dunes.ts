@@ -5,12 +5,12 @@
  * The land, from the middle out:
  *   - a playa (a dry lakebed, flat at y = 0) round the two portals, its edge ragged, the dunes shrinking toward it as
  *     their sand runs out;
- *   - transverse dunes (λ 128 m, up to 19 m): a long concave stoss climbing upwind to a sharp brink, then a straight
+ *   - transverse dunes (λ 128 m, up to 22 m): a long concave stoss climbing upwind to a sharp brink, then a straight
  *     slip face at the angle of repose (31°) down to the next trough. Their crests run across the wind, sinuous where
  *     a slow warp bends them, broken into crescents where their height fades, and the small ones run ahead downwind
  *     (a dune's speed goes as one over its height), so the broken crests' horns trail downwind as barchans' do;
  *   - a weaker oblique set (λ 58 m) from a second wind, smooth-maxed in: where both stand, star-like junctions;
- *   - draa (mega-dunes): a ridged network a kilometre across, 5 to 60 m high, the dunes riding over them;
+ *   - draa (mega-dunes): a ridged network a kilometre across, 5 to 90 m high, the dunes riding over them;
  *   - far off (past 2.3 km), sandstone buttes: flat tops on sheer walls, sand banked against them.
  *
  * Every term fades with `lod` (the spacing the surface is sampled at, m): a coarse ring of the terrain mesh gets the
@@ -31,7 +31,7 @@ export const WIND2_DIR: [number, number] = (() => {
 })();
 /** the playa: flat for sure inside this (m, on its ellipse), dunes at full height past the outer edge */
 export const PLAYA_IN = 62;
-export const PLAYA_OUT = 250;
+export const PLAYA_OUT = 165;
 /** the spacing the CPU samples at: the terrain mesh's finest ring (renderer.ts S0) */
 export const LOD_NEAR = 0.25;
 
@@ -125,7 +125,7 @@ export function duneSample(x: number, z: number, lod = LOD_NEAR): DuneSample {
     const [wx, wz] = WIND_DIR;
     const u = x * wx + z * wz, v = -x * wz + z * wx;
     const A = smoothstep(0.2, 0.8, vnoise(u / 640 + 3.1, v / 310 + 7.7));
-    const H1 = 19 * A * supply;
+    const H1 = 22 * A * supply;
     const warp = 0.62 * gnoise(v / 470 + 1.3, u / 1100 + 0.4) + 0.2 * gnoise(v / 140 + 4.2, u / 330 + 2.6);
     const ph = u / LAM1 + warp - 0.42 * (1 - A);
     const d1 = duneProfile(fract(ph), H1, LAM1, k);
@@ -144,15 +144,15 @@ export function duneSample(x: number, z: number, lod = LOD_NEAR): DuneSample {
     crest = Math.max(d1[1] * fade1, d2[1] * fade2 * 0.6);
   }
   // the draa: a ridged network a kilometre across, the dunes riding over it
-  const supplyD = smoothstep(80, 900, r);
+  const supplyD = smoothstep(60, 620, r);
   if (supplyD > 0) {
     const qx = x + 240 * gnoise(x / 1700 + 2, z / 1700 + 9), qz = z + 240 * gnoise(x / 1700 + 7, z / 1700 + 1);
     const n1 = gnoise(qx / 1150, qz / 1150);
     const r1 = 1 - Math.sqrt(n1 * n1 + 0.004);
     const n2 = gnoise(qx / 470 + 5.3, qz / 470 + 1.1);
     const r2 = 1 - Math.sqrt(n2 * n2 + 0.004);
-    const mD = 0.3 + 0.7 * smoothstep(0.2, 0.8, vnoise(x / 2600 + 1, z / 2600 + 3));
-    h += supplyD * mD * (58 * r1 * r1 + 20 * r2 * r2 * r1);
+    const mD = 0.45 + 0.55 * smoothstep(0.2, 0.8, vnoise(x / 2600 + 1, z / 2600 + 3));
+    h += supplyD * mD * (74 * r1 * r1 + 26 * r2 * r2 * r1);
   }
   // the buttes, far off
   let rock = 0;

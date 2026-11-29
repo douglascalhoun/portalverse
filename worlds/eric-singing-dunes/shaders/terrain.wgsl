@@ -12,6 +12,7 @@
 //   - the playa's cracked clay, the buttes' sandstone in strata;
 //   - streaks of blowing sand snaking downwind when the wind lifts it, and the air between (sky.wgsl aerial).
 #include "./common"
+#include "./sandread"
 
 struct TOut {
   @builtin(position) pos: vec4f,
@@ -80,7 +81,7 @@ fn ripples(xz: vec2f, foot: f32) -> vec3f {
   let f = fract(ph);
   // a gentle stoss over three quarters of the wave, a steep lee: the profile's slope along the wind
   let k = 0.75;
-  let a = 0.0075 * (0.75 + 0.5 * vnoise(xz / 3.0 + vec2f(9.0, 2.0)));
+  let a = 0.0062 * (0.6 + 0.7 * vnoise(xz / 3.0 + vec2f(9.0, 2.0)));
   var dr = select(-1.0 / (1.0 - k), 1.0 / k, f < k);
   // (the crests and troughs rounded off)
   let c = min(abs(f - k), min(f, 1.0 - f)) * 14.0;
@@ -121,9 +122,9 @@ fn glitter(p: vec3f, n: vec3f, V: vec3f, L: vec3f, foot: f32) -> f32 {
     let c = vec3i(floor(p / cs)) + vec3i(lv * 7919, 0, 0);
     let r = rnd4(hash3u(c));
     let a = r.x * 6.2831853;
-    let m = normalize(n + (t1 * cos(a) + t2 * sin(a)) * r.y * 0.8);
+    let m = normalize(n + (t1 * cos(a) + t2 * sin(a)) * sqrt(r.y) * 0.95);
     let d = dot(m, Hh);
-    let glint = smoothstep(0.9982, 0.99975, d) * step(r.z, 0.45);
+    let glint = smoothstep(0.9975, 0.9996, d) * step(r.z, 0.3);
     // (a glint smaller than its pixel lights only its share of it)
     g += glint * min(1.0, 1.0 / max(k * k, 1e-4)) * (1.0 - sstep(1.5, 3.0, k)) * (0.5 + r.w);
   }
@@ -132,7 +133,7 @@ fn glitter(p: vec3f, n: vec3f, V: vec3f, L: vec3f, foot: f32) -> f32 {
 
 // the playa's clay, dried into polygons: (distance to the nearest crack in m, the cell's own shade)
 fn cracks(xz: vec2f) -> vec2f {
-  let q = xz / 1.4;
+  let q = xz / 0.75;
   let fi = floor(q);
   let i = vec2i(fi);
   let f = q - fi;
@@ -148,7 +149,7 @@ fn cracks(xz: vec2f) -> vec2f {
       if (d < d1) { d2 = d1; d1 = d; shade = r.z; } else if (d < d2) { d2 = d; }
     }
   }
-  return vec2f((sqrt(d2) - sqrt(d1)) * 1.4 * 0.5, shade);
+  return vec2f((sqrt(d2) - sqrt(d1)) * 0.75 * 0.5, shade);
 }
 
 fn orenNayar(n: vec3f, L: vec3f, V: vec3f, sigma: f32) -> f32 {
@@ -257,19 +258,23 @@ fn aimRing(xz: vec2f) -> vec3f {
   var albedo = vec3f(0.0);
   // the sand: warm, drifting slowly in tone (redder on the high draa, paler in the troughs)
   let tint = vnoise(p.xz / 900.0 + vec2f(2.0, 5.0));
-  let sand = mix(vec3f(0.62, 0.39, 0.22), vec3f(0.69, 0.49, 0.31), tint) * (0.93 + 0.1 * sat(p.y / 70.0));
+  let sand = mix(vec3f(0.66, 0.37, 0.17), vec3f(0.72, 0.47, 0.25), tint) * (0.93 + 0.1 * sat(p.y / 70.0));
   albedo = sand;
   var rough = 0.42;
-  // the playa: pale clay dried into polygons
+  // the playa: a flat of firm sand, and where the old lake's floor shows through, a crust of clay dried into
+  // polygons (in patches, the lowest middle most)
   if (playa > 0.0) {
-    let ck = cracks(p.xz);
-    let line = 1.0 - sstep(0.0, max(0.025, foot * 0.8), ck.x);
-    let crackFade = 1.0 - sstep(0.03, 0.12, foot);
-    let clay = mix(vec3f(0.66, 0.6, 0.53), vec3f(0.74, 0.68, 0.6), ck.y) * (1.0 - line * 0.55 * crackFade);
-    // (the cracks' edges curl up a little: a lip catching the low sun)
-    let lip = sstep(0.0, 0.06, ck.x) * (1.0 - sstep(0.06, 0.16, ck.x)) * crackFade;
-    albedo = mix(albedo, clay * (1.0 + lip * 0.12), sstep(0.35, 0.85, playa));
-    rough = mix(rough, 0.7, playa);
+    let crust = sstep(0.6, 0.76, vnoise(p.xz / 19.0 + vec2f(3.0, 8.0)) * 0.75 + vnoise(p.xz / 5.0) * 0.15 + playa * 0.12) * sstep(0.4, 0.9, playa);
+    if (crust > 0.0) {
+      let ck = cracks(p.xz);
+      let crackFade = 1.0 - sstep(0.02, 0.09, foot);
+      let line = (1.0 - sstep(0.0, max(0.012, foot * 0.7), ck.x)) * crackFade;
+      // (the cracks' edges curl up a little: a lip catching the low sun)
+      let lip = sstep(0.0, 0.04, ck.x) * (1.0 - sstep(0.04, 0.1, ck.x)) * crackFade;
+      let clay = mix(vec3f(0.5, 0.4, 0.31), vec3f(0.56, 0.45, 0.35), ck.y) * (1.0 - line * 0.5) * (1.0 + lip * 0.1);
+      albedo = mix(albedo, clay, crust);
+    }
+    rough = mix(rough, 0.6, playa);
   }
   // the buttes: sandstone in strata, the bands wandering a little
   if (rock > 0.0) {
@@ -279,6 +284,10 @@ fn aimRing(xz: vec2f) -> vec3f {
   }
   // the bent sand: packed it's a little darker and smoother
   albedo *= 1.0 - 0.1 * sat(b0.y) * sstep(0.02, 0.2, abs(b0.x));
+  // footprints, grooves and what was drawn (../sand/)
+  let mk = sandMarks(p, V, dist, foot);
+  grad += mk.xy;
+  albedo *= 1.0 - 0.1 * mk.z - 0.16 * mk.w;
   var n = normalize(vec3f(-grad.x, 1.0, -grad.y));
 
   // ---- blowing sand: streaks snaking downwind over the surface when the gusts lift it
@@ -289,9 +298,11 @@ fn aimRing(xz: vec2f) -> vec3f {
   if (blow > 0.0 && dist < 600.0) {
     let uu = dot(p.xz, wdir);
     let vv = -p.x * wdir.y + p.z * wdir.x;
-    let tt = G.windT.z * G.wind.z * gust * 0.9;
-    let sn = vnoise(vec2f((uu - tt) / 4.5, vv / 0.45)) * vnoise(vec2f((uu - tt * 1.3) / 1.3, vv / 0.2 + 5.0));
-    streak = sstep(0.18, 0.55, sn) * sat(blow * 1.6) * (1.0 - sstep(200.0, 600.0, dist)) * sandShare;
+    let tt = G.windT.z * G.wind.z * gust * 1.1;
+    let fil = vnoise(vec2f((uu - tt) / 7.0, vv / 0.12)) * vnoise(vec2f((uu - tt * 1.25) / 2.2, vv / 0.07 + 5.0));
+    let sheet = vnoise(vec2f((uu - tt * 0.8) / 18.0, vv / 6.0 + 2.0));
+    let aa = 1.0 - sstep(0.04, 0.3, foot);
+    streak = sstep(0.2, 0.5, fil) * aa * sstep(0.35, 0.7, sheet) * sat(blow * 1.4) * (1.0 - sstep(0.35, 0.55, slope)) * sandShare;
   }
 
   // ---- the light
@@ -306,15 +317,15 @@ fn aimRing(xz: vec2f) -> vec3f {
   let occl = 0.82 + 0.18 * sat(1.0 - crest) * sat(0.5 + h0 / 30.0);
   var col = albedo * (E * diffuse * sh * back * rippleShade / 3.14159265 + skyAmbient(n) * occl);
   // the sheen: wind-polished sand catches the sun at grazing angles, broad on the macro faces
-  col += E * ggxSpec(nMacro, V, L, 0.38, 0.045) * sh * 0.55 * sandShare;
+  col += E * ggxSpec(nMacro, V, L, 0.5, 0.04) * sh * 0.4 * sandShare;
   // the rim: a crest standing against the sun, lit through its edge
   let rim = pow(1.0 - sat(dot(nMacro, V)), 5.0) * pow(sat(-dot(V.xz, normalize(L.xz + vec2f(1e-5)))), 2.0);
   col += E * albedo * rim * 0.45 * (0.4 + 0.6 * sh);
   // the glints
   if (G.quality.y > 0.5 && sh > 0.0 && dist < 60.0) {
-    col += E * glitter(p, n, V, L, foot) * 30.0 * sh * sandShare * (1.0 - streak * 0.7);
+    col += E * glitter(p, n, V, L, foot) * 14.0 * sh * sandShare * (1.0 - streak * 0.7);
   }
-  col = mix(col, (E * 0.12 + skyAmbient(vec3f(0.0, 1.0, 0.0)) * 0.9) * sand * 1.25, streak * 0.55);
+  col = mix(col, (E * 0.16 * sh + skyAmbient(vec3f(0.0, 1.0, 0.0))) * sand * 1.2, streak * 0.35);
   col += aimRing(p.xz);
   col = aerial(col, p);
   return vec4f(col, 1.0);

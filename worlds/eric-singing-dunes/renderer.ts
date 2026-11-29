@@ -21,6 +21,7 @@ import resolveShader from './shaders/resolve.wgsl';
 import { type BendField, CELL, TILE } from './bend';
 import { duneHeight } from './dunes';
 import { gustAt, saltation, windAt, windClock, type Wind } from './wind';
+import { Sand } from './sand/sand';
 
 export type V3 = [number, number, number];
 
@@ -37,8 +38,8 @@ export interface DuneScene {
 
 /** the sun: low in the west of the afternoon, ahead and to the left as you arrive (toward it) */
 export const SUN_DIR: V3 = (() => { const v: V3 = [-0.45, 0.25, -0.86]; const l = Math.hypot(...v); return [v[0] / l, v[1] / l, v[2] / l]; })();
-const SUN_COLOR: V3 = [1.0 * 5.4, 0.8 * 5.4, 0.6 * 5.4];
-const SKY_FILL: V3 = [0.3, 0.42, 0.72];
+const SUN_COLOR: V3 = [1.0 * 3.5, 0.81 * 3.5, 0.6 * 3.5];
+const SKY_FILL: V3 = [0.17, 0.25, 0.44];
 /** how far the terrain mesh reaches (m) */
 const REACH = 16000;
 const MAX_RINGS = 14;
@@ -76,6 +77,9 @@ class DuneRenderer {
   private readonly slotVer: Uint32Array;
   private readonly zeros = new Float32Array(TILE * TILE * 2);
   readonly ready: Promise<unknown>;
+  /** footprints and what's drawn in the sand (sand/): one per device, kept across mounts */
+  readonly sand: Sand;
+  private work: RunEntry[] = [];
 
   constructor(gpu: GpuContext) {
     const lite = activePerformanceProfile().id !== 'desktop';
@@ -83,6 +87,7 @@ class DuneRenderer {
     this.layer = new WeftLayer(gpu, { near: 0.05, frame: (view) => this.frame(view) });
     const kit = (this.kit = this.layer.kit);
     this.G = kit.uniforms(terrainShader.structs.Globals, 'dunes.globals');
+    this.sand = new Sand(kit, lite);
 
     const n = this.q.bendN;
     this.bendTex = kit.texture({ label: 'dunes.bend', format: 'rg32float', size: [n, n], usage: ['sample', 'copy-dst'] });
@@ -101,7 +106,7 @@ class DuneRenderer {
       viewport: this.layer.viewport,
       phases: ['opaque', 'air', 'sky'],
     });
-    const bind = { G: this.G, bendTex: this.bendTex };
+    const bind = { G: this.G, bendTex: this.bendTex, sand0Tex: this.sand.tex[0], sand1Tex: this.sand.tex[1] };
     scene.draw(terrainShader, {
       label: 'dunes.terrain', vertex: 'vsTerrain', fragment: 'fsTerrain', bind: bind as never,
       count: () => this.ringQuads * this.ringQuads * 6, instances: () => this.rings - this.firstRing, firstInstance: () => this.firstRing,
@@ -116,7 +121,7 @@ class DuneRenderer {
       this.resolvePass = resolve;
       passes.push(resolve);
     }
-    this.ready = kit.ready(passes);
+    this.ready = kit.ready([...passes, ...this.sand.field.computes]);
   }
 
   /** the multisampled targets, the size of the layer's own (resolving writes the whole of it) */
@@ -160,10 +165,13 @@ class DuneRenderer {
     const f = S?.feet ?? [view.cameraPosition[0], 0, view.cameraPosition[2]];
     this.blowHere = saltation(this.wind.speed * gustAt(f[0], f[2], this.wind));
     this.syncBend(S?.bend ?? null, f[0], f[2]);
+    this.sand.update(f[0], f[2], Math.min(view.dt, 0.1), this.blowHere);
+    this.work = this.sand.passes();
   }
 
   private frame(view: GpuLayerView): readonly RunEntry[] {
-    if (view.time !== this.lastTime) {
+    const first = view.time !== this.lastTime;
+    if (first) {
       this.lastTime = view.time;
       this.frameWork(view);
     }
@@ -179,7 +187,7 @@ class DuneRenderer {
     const rings = Math.min(MAX_RINGS, Math.ceil(Math.log2(REACH / ((N / 2) * S0))) + 1);
     const [ex, ey, ez] = view.cameraPosition;
     const alt = Math.max(0, ey - duneHeight(ex, ez, 4));
-    const first = Math.max(0, Math.min(rings - 4, Math.floor(Math.log2(Math.max(1, alt / ((N / 2) * S0 * 0.5))))));
+    const firstRing = Math.max(0, Math.min(rings - 4, Math.floor(Math.log2(Math.max(1, alt / ((N / 2) * S0 * 0.5))))));
     const centers: number[][] = [];
     let prev: [number, number] = [0, 0];
     for (let k = 0; k < MAX_RINGS; k++) {
@@ -191,19 +199,20 @@ class DuneRenderer {
     }
     this.ringQuads = N;
     this.rings = rings;
-    this.firstRing = first;
+    this.firstRing = firstRing;
 
     const w = this.wind;
     const aim = active ? S?.aim : null;
     const waves = (S?.waves ?? []).slice(0, 4);
     const [vx, vy, vw, vh] = view.viewport;
+    const sv = this.sand.views();
     this.G.set({
       sunDir: [SUN_DIR[0], SUN_DIR[1], SUN_DIR[2], 0.0065],
       sunColor: [SUN_COLOR[0], SUN_COLOR[1], SUN_COLOR[2], 1],
       skyFill: [SKY_FILL[0], SKY_FILL[1], SKY_FILL[2], 1.4e-4],
       wind: [w.dir[0], w.dir[1], w.speed, w.travel],
       windT: [w.time, this.blowHere, view.time, 0],
-      clip: [S0, N, rings, first],
+      clip: [S0, N, rings, firstRing],
       centers,
       quality: [active ? this.q.shadowSteps : this.q.previewShadowSteps, this.q.glitter ? 1 : 0, S?.bend.size ? 1 : 0, active ? 1 : 0],
       aim: aim ? [aim.p[0], aim.p[1], aim.p[2], aim.r] : [0, 0, 0, 0],
@@ -212,8 +221,10 @@ class DuneRenderer {
       vp: [vx, vy, vw, vh],
       waves: [0, 1, 2, 3].map((i) => (waves[i] ? [waves[i].x, waves[i].z, waves[i].r, waves[i].h] : [0, 0, 0, 0])),
       eye: [ex, ey, ez, S?.feet ? S.feet[1] : 0],
+      sand0: sv[0], sand1: sv[1], sandNow: sv[2],
     });
-    return this.resolvePass ? [this.scenePass, this.resolvePass] : [this.scenePass];
+    const work = first ? this.work : [];
+    return this.resolvePass ? [...work, this.scenePass, this.resolvePass] : [...work, this.scenePass];
   }
 }
 

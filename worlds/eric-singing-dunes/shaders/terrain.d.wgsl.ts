@@ -46,6 +46,9 @@ export interface Globals {
   vp: Vec4;
   waves: ArrayLike<number> | Vec4[];
   eye: Vec4;
+  sand0: Vec4;
+  sand1: Vec4;
+  sandNow: Vec4;
 }
 export interface TOut {
   pos: Vec4;
@@ -53,5 +56,5 @@ export interface TOut {
   lod: number;
 }
 
-declare const shader: Shader<{ Frame: Frame; Globals: Globals; TOut: TOut }, 'frame' | 'G' | 'bendTex' | 'samp_linear' | 'samp_repeat' | 'samp_nearest' | 'samp_shadow'>;
+declare const shader: Shader<{ Frame: Frame; Globals: Globals; TOut: TOut }, 'frame' | 'G' | 'bendTex' | 'sand0Tex' | 'sand1Tex' | 'samp_linear' | 'samp_repeat' | 'samp_nearest' | 'samp_shadow'>;
 export default shader;

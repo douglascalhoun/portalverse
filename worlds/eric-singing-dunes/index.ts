@@ -4,6 +4,9 @@ import { createFloatingLabel } from '@portalverse/core/engine/signage';
 import { duneHeight } from './dunes';
 import { BendField } from './bend';
 import { SUN_DIR, type DuneScene, type V3 } from './renderer';
+import { gustAt } from './wind';
+import type { Bending, Footsteps } from './bending';
+import type { BendHud } from './hud';
 
 /**
  * THE SINGING DUNES (`ericrius1`): an erg to the horizon, drawn with weft from functions alone (no assets): a playa
@@ -65,14 +68,66 @@ export default defineRoom('eric-singing-dunes', {
     if (!dunes.scene || ctx.mode === 'active') dunes.scene = scene;
     ctx.onDispose(() => { if (dunes.scene === scene) dunes.scene = null; });
 
+    // ---- active only: the hands on the sand, the footprints, the panel
+    let bending: Bending | null = null;
+    let steps: Footsteps | null = null;
+    let hud: BendHud | null = null;
+    const fwd = new THREE.Vector3();
+
     ctx.onUpdate((dt) => {
       const player = ctx.player;
+      const step = Math.min(dt, 0.05);
       scene.feet = player ? [player.position.x, player.position.y, player.position.z] as V3 : null;
-      bend.step(Math.min(dt, 0.05), dunes.blowHere, dunes.wind.dir);
+      if (player && bending && scene.feet) {
+        bending.update(step, player.camera, scene.feet);
+        steps?.update(dt, scene.feet, player.grounded, false);
+        const a = bending.aim;
+        scene.aim = a && bending.aimState !== 'none' ? { p: a, r: bending.formId === 'draw' ? Math.max(0.05, bending.size * 0.12) : bending.size * (bending.formId === 'dune' ? 1.6 : 1), form: bending.form, held: bending.held.shape || bending.held.dig ? 1 : 0, heldFor: bending.heldFor } : null;
+        scene.waves = bending.waves;
+        if (hud) {
+          player.camera.getWorldDirection(fwd);
+          const fl = Math.hypot(fwd.x, fwd.z) || 1;
+          const fx = fwd.x / fl, fz = fwd.z / fl;
+          const [wx, wz] = dunes.wind.dir;
+          const speed = dunes.wind.speed * gustAt(scene.feet[0], scene.feet[2], dunes.wind);
+          hud.update({
+            form: bending.form, pattern: bending.pattern, size: bending.size, sizeRange: [0.4, 4],
+            shaping: bending.held.shape, digging: bending.held.dig, aim: bending.aimState,
+            touch: document.body.classList.contains('touch-ui-active'),
+            locked: bending.locked,
+            wind: { speed, dirDeg: (Math.atan2(wx * -fz + wz * fx, wx * fx + wz * fz) * 180) / Math.PI, blow: dunes.blowHere },
+          });
+        }
+      }
+      bend.step(step, dunes.blowHere, dunes.wind.dir);
     });
     ctx.onActivate(() => {
       dunes.scene = scene;
-      return () => { scene.aim = null; };
+      let gone = false;
+      void Promise.all([import('./bending'), import('./hud')]).then(([b, h]) => {
+        if (gone) return;
+        bending = new b.Bending(bend, dunes.sand, ctx.renderer.domElement);
+        steps = new b.Footsteps(dunes.sand);
+        const B = bending;
+        hud = new h.BendHud({
+          form: (i) => B.setForm(i),
+          size: (r) => B.setSize(r),
+          shape: (down) => { B.touch.shape = down; },
+          dig: (down) => { B.touch.dig = down; },
+          crumble: () => B.crumble(),
+        });
+        if (import.meta.env.DEV) (window as unknown as { duneRoom: unknown }).duneRoom = { bending: B, steps, bend, sand: dunes.sand, hud };
+      });
+      return () => {
+        gone = true;
+        bending?.dispose();
+        bending = null;
+        steps = null;
+        hud?.dispose();
+        hud = null;
+        scene.aim = null;
+        scene.waves = [];
+      };
     });
 
     await dunes.ready;
