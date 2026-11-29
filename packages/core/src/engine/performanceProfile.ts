@@ -93,6 +93,20 @@ export const PERFORMANCE_PROFILES: Readonly<Record<PerformanceProfileId, Perform
   },
 };
 
+let activeProfile: PerformanceProfile = PERFORMANCE_PROFILES.desktop;
+
+/**
+ * The profile the engine runs with now (the player's choice, or the one detected for the device). Rooms read it to
+ * pick their own detail, e.g. fewer grass blades on a phone; WorldEngine keeps it current.
+ */
+export function activePerformanceProfile(): PerformanceProfile {
+  return activeProfile;
+}
+
+export function setActivePerformanceProfile(profile: PerformanceProfile): void {
+  activeProfile = profile;
+}
+
 export interface DeviceSignals {
   userAgent?: string;
   platform?: string;

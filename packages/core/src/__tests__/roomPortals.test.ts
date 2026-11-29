@@ -34,6 +34,7 @@ describe('room modules', () => {
       expect(room.portalAnchor('exit')).toEqual({ position: plane, yaw: Math.PI - .02, pitch: 0 });
     } finally { room.dispose(); }
   });
+  // (it imports every room in the loop, one per contributor and more each week: give it room past vitest's 5 s)
   it('loads every local catalog entry and matches every room folder to its manifest', async () => {
     const modules = import.meta.glob<{ default: WorldModule }>('../../../../worlds/*/index.ts');
     const loaders = Object.fromEntries(Object.entries(modules).map(([path, load]) => [path.split('/').at(-2)!, load]));
@@ -49,7 +50,7 @@ describe('room modules', () => {
         : { position: threshold('entrance', 0.5).position, yaw: 0 };
       expect(room.manifest.spawns.default).toMatchObject(arrival);
     }
-  });
+  }, 30_000);
 
   it('places direct links inside their gate and keeps the crossing at the portal plane', async () => {
     const manifest = (catalog as unknown as RegistryFile).worlds.find(room => room.id === 'jp-abyss')!;

@@ -1,7 +1,8 @@
-import { Camera, Ref, mat4Mul, type Kit, type RunEntry, type StorageBuffer, type UniformBuffer, type View } from '@ericrius1/weft';
-import { WeftLayer } from '@portalverse/core/rooms/weft';
+import { Camera, Ref, SerialCompiler, isWebKit, mat4Mul, type Kit, type RunEntry, type StorageBuffer, type UniformBuffer, type View } from '@ericrius1/weft';
+import { WeftLayer, weftKit } from '@portalverse/core/rooms/weft';
 import { breathe } from '@portalverse/core/rooms/kit';
 import { ProjectionRig } from '@portalverse/core/rooms/projection/rig';
+import { activePerformanceProfile } from '@portalverse/core/engine/performanceProfile';
 import type { GpuContext, GpuLayerView } from '@portalverse/core/types';
 import palaceShader from './shaders/palace.wgsl';
 import groundShader from './shaders/ground.wgsl';
@@ -15,7 +16,8 @@ import { createPathway } from './path';
 import { createGrove } from './trees';
 import { createLife } from './life';
 import type { FrameState, RoomEnv, RoomFeature } from './env';
-import type { PalaceMeshData } from './palaceMesh.worker';
+import type { PalaceMeshData } from './palaceBin';
+import { palaceMesh } from './preload';
 
 /**
  * The Palace Lagoon drawn with weft: one renderer per GPU device, made once and shared by every mount of the room (the
@@ -31,11 +33,16 @@ import type { PalaceMeshData } from './palaceMesh.worker';
  */
 
 const SHADOW_SIZE = 2048;
+/**
+ * A phone's lighter room (the engine's profile is a mobile one when the renderer's made): half the grass blades over the
+ * same reach (a little wider each), a 1024² key-light shadow baked again only once the light has turned a tenth of a
+ * degree (not every frame of a walk), and the projectors' images and depth maps at half size, one depth map a frame.
+ */
+const LITE = { shadowSize: 1024, shadowRebake: 2e-3, grassNear: [224, 0.17, 0.022], grassFar: [176, 0.5, 0.055], rig: { imageSize: 256, depthSize: 512, depthPerFrame: 1 } } as const;
+const FULL = { shadowSize: SHADOW_SIZE, shadowRebake: 1e-5, grassNear: [320, 0.12, 0.016], grassFar: [256, 0.34, 0.04], rig: { imageSize: 512, depthSize: 1024, depthPerFrame: 2 } } as const;
 const REVEAL_SECONDS = 1.6;
 /** 1 MiB slices with a breath between them: the upload never holds a frame up. */
 const UPLOAD_SLICE = 1 << 20;
-/** the key light's shadow is baked again whenever it turns at all (smooth every-frame shadows while walking, zero cost while still) */
-const SHADOW_REBAKE = 1e-5;
 const PHASES = ['opaque', 'water', 'sky', 'glow'];
 const ADD = { color: { srcFactor: 'one', dstFactor: 'one', operation: 'add' }, alpha: { srcFactor: 'zero', dstFactor: 'one', operation: 'add' } } as const;
 
@@ -70,6 +77,9 @@ class LagoonRenderer {
   private showSeen = 1;
   /** the Palace's mesh has come in, or won't: the key light's shadow can be baked */
   private meshSettled = false;
+  /** the key light's shadow is baked again whenever it turns by this (rad): at all on a desktop (smooth every-frame
+   *  shadows while walking, zero cost while still), a tenth of a degree on a phone */
+  private readonly shadowRebake: number;
 
   /** True once the Palace of Fine Arts geometry is uploaded on the GPU. */
   get hasPalace(): boolean {
@@ -78,6 +88,8 @@ class LagoonRenderer {
 
   constructor(gpu: GpuContext) {
     this.layer = new WeftLayer(gpu, { near: 0.1, frame: view => this.frame(view) });
+    const q = activePerformanceProfile().isMobile ? LITE : FULL;
+    this.shadowRebake = q.shadowRebake;
     const kit = (this.kit = this.layer.kit);
     const g = (this.globals = kit.uniforms(palaceShader.structs.Globals, 'lagoon.globals'));
     g.set({
@@ -89,11 +101,11 @@ class LagoonRenderer {
     g.set(skyGlobals(timeOfDay(0)) as never);
 
     // ---- the key light's shadow: an orthographic view from it over the Palace, the grounds and the lagoon
-    const shadowTex = kit.texture({ label: 'lagoon.shadow', format: 'depth32float', size: [SHADOW_SIZE, SHADOW_SIZE], usage: ['render', 'sample'] });
+    const shadowTex = kit.texture({ label: 'lagoon.shadow', format: 'depth32float', size: [q.shadowSize, q.shadowSize], usage: ['render', 'sample'] });
     this.sunCam.ortho = { halfWidth: 155, halfHeight: 155 };
     this.sunCam.near = 1;
     this.sunCam.far = 1600;
-    this.sunView = kit.view(this.sunCam, [SHADOW_SIZE, SHADOW_SIZE], 'lagoon.sun');
+    this.sunView = kit.view(this.sunCam, [q.shadowSize, q.shadowSize], 'lagoon.sun');
     this.aimShadow(timeOfDay(0).keyDir);
 
     // ---- the Palace's mesh, which arrives later: placeholders until then
@@ -109,7 +121,7 @@ class LagoonRenderer {
     this.shadowPass = shadowPass;
 
     // ---- the drones' projectors: their shadows are the Palace's
-    const rig = (this.rig = new ProjectionRig(kit, { capacity: SHOW_DRONES, imageSize: 512, depthSize: 1024, depthPerFrame: 2, label: 'lagoon.show' }));
+    const rig = (this.rig = new ProjectionRig(kit, { capacity: SHOW_DRONES, ...q.rig, label: 'lagoon.show' }));
     rig.occluders(pass => {
       pass.draw(palaceShader, { label: 'lagoon.palace.projector', vertex: 'vsShadow', fragment: null, indices, bind: { pv }, count: palaceCount, cull: 'none', enabled: palaceOn });
     });
@@ -147,8 +159,9 @@ class LagoonRenderer {
       pass.draw(lanternShader, { label: `lagoon.lanterns.${tag}`, bind: world, count: 396, instances: 18, cull: 'none', phase: 'opaque', depthLayer: 'detail' });
       if (pass === scene) {
         // two rings of grass: fine close by, sparser out to about 50 m
-        pass.draw(grassShader, { label: 'lagoon.grass.near', bind: world, count: 7, instances: 320 * 320, topology: 'triangle-strip', cull: 'none', phase: 'opaque', constants: { CELL: 0.12, SIDE: 320, HOLE: 0, WIDTH: 0.016, HEIGHT: 0.5, FADES: 0 } });
-        pass.draw(grassShader, { label: 'lagoon.grass.far', bind: world, count: 7, instances: 256 * 256, topology: 'triangle-strip', cull: 'none', phase: 'opaque', constants: { CELL: 0.34, SIDE: 256, HOLE: 320 * 0.12 * 0.5 - 0.2, WIDTH: 0.04, HEIGHT: 0.55, FADES: 1 } });
+        const [nearSide, nearCell, nearWidth] = q.grassNear, [farSide, farCell, farWidth] = q.grassFar;
+        pass.draw(grassShader, { label: 'lagoon.grass.near', bind: world, count: 7, instances: nearSide * nearSide, topology: 'triangle-strip', cull: 'none', phase: 'opaque', constants: { CELL: nearCell, SIDE: nearSide, HOLE: 0, WIDTH: nearWidth, HEIGHT: 0.5, FADES: 0 } });
+        pass.draw(grassShader, { label: 'lagoon.grass.far', bind: world, count: 7, instances: farSide * farSide, topology: 'triangle-strip', cull: 'none', phase: 'opaque', constants: { CELL: farCell, SIDE: farSide, HOLE: nearSide * nearCell * 0.5 - 0.2, WIDTH: farWidth, HEIGHT: 0.55, FADES: 1 } });
         pass.draw(waterShader, { label: 'lagoon.water', bind: { G: g, shadowMap: shadowTex, refl: reflColor }, count: 6, cull: 'none', phase: 'water' });
         rig.drones(pass, { phase: 'opaque' }, { phase: 'glow' });
         pass.draw(lanternShader, { label: 'lagoon.lanterns.halo', vertex: 'vsHalo', fragment: 'fsHalo', bind: world, count: 6, instances: 18, cull: 'none', depthWrite: false, blend: ADD, phase: 'glow' });
@@ -183,7 +196,7 @@ class LagoonRenderer {
     if (this.count > 0) return Promise.resolve(true);
     if (this.meshPromise) return this.meshPromise;
     const pending = (async () => {
-      const mesh = await loadPalaceMesh();
+      const mesh = await palaceMesh.take();
       if (mesh) {
         await this.upload(mesh);
         // (the projectors' depth maps drawn before the Palace was up saw nothing: draw them again)
@@ -281,7 +294,7 @@ class LagoonRenderer {
         const kc = frameState.tod.keyColor;
         const keyLit = kc[0] + kc[1] + kc[2] > 1e-4;
         const turned = Math.acos(Math.min(1, Math.max(-1, k[0] * b[0] + k[1] * b[1] + k[2] * b[2])));
-        if (this.bakeWanted || (keyLit && turned > SHADOW_REBAKE)) {
+        if (this.bakeWanted || (keyLit && turned > this.shadowRebake)) {
           this.aimShadow(k);
           work.push(this.shadowPass);
           this.bakeWanted = false;
@@ -305,33 +318,20 @@ const smooth01 = (x: number): number => {
   return t * t * (3 - 2 * t);
 };
 
-/** Earth's Palace mesh, fetched and packed off the main thread with automatic retries on transient errors. */
-async function loadPalaceMesh(): Promise<PalaceMeshData | null> {
-  const fetchOnce = () => new Promise<PalaceMeshData | null>(resolve => {
-    const worker = new Worker(new URL('./palaceMesh.worker.ts', import.meta.url), { type: 'module' });
-    const done = (mesh: PalaceMeshData | null) => { worker.terminate(); resolve(mesh); };
-    worker.onmessage = (event: MessageEvent<{ mesh?: PalaceMeshData; error?: string }>) => {
-      if (event.data.error) console.warn('[palace-lagoon] Palace mesh not loaded:', event.data.error);
-      done(event.data.mesh ?? null);
-    };
-    worker.onerror = event => { console.warn('[palace-lagoon] mesh worker failed', event.message); done(null); };
-    worker.postMessage({ url: PALACE.url });
-  });
-  for (let attempt = 0; attempt < 3; attempt++) {
-    const mesh = await fetchOnce();
-    if (mesh) return mesh;
-    if (attempt < 2) await new Promise(resolve => setTimeout(resolve, 600 * (attempt + 1)));
-  }
-  return null;
-}
-
 const renderers = new WeakMap<GPUDevice, LagoonRenderer>();
 
 /** The room's renderer on this device, made on first use. */
 export function lagoonRenderer(gpu: GpuContext): LagoonRenderer {
   let r = renderers.get(gpu.device);
   if (!r) {
+    // WebKit (every iPhone browser) compiles pipelines one at a time, and asked for many at once it freezes the page
+    // (weft's guide: hundreds froze an iPhone for ~10 s), the room the player is still in included. The room's ~40 one
+    // a frame instead, as Ember Havens does, until they're all in.
+    const kit = weftKit(gpu);
+    const serial = isWebKit() && !kit.compiler ? new SerialCompiler(kit) : null;
+    if (serial) kit.compiler = serial;
     r = new LagoonRenderer(gpu);
+    if (serial) void r.ensureReady().catch(() => {}).finally(() => { if (kit.compiler === serial) kit.compiler = null; });
     renderers.set(gpu.device, r);
     if (import.meta.env.DEV) (window as unknown as { lagoon: LagoonRenderer }).lagoon = r;
   }

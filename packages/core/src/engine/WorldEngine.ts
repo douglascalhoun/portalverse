@@ -25,7 +25,7 @@ import { AvatarController } from './AvatarController';
 import { NpcManager } from '../npc/npcManager';
 import type { NpcSpec } from '../npc/types';
 import { createCharacterRig, DEFAULT_CHARACTER_ID, getCharacterDefinition, type CharacterRig, type SkinAppearance } from '../characters';
-import { PERFORMANCE_PROFILES, type PerformanceProfile } from './performanceProfile';
+import { PERFORMANCE_PROFILES, setActivePerformanceProfile, type PerformanceProfile } from './performanceProfile';
 import { createSceneTarget } from './sceneTarget';
 import { needsViewportSync, resolvePixelRatio, resolveViewportSize } from './viewportSize';
 import { createArchwayPortal } from './PortalMesh';
@@ -183,6 +183,7 @@ export class WorldEngine {
     this.container = container;
     this.callbacks = callbacks;
     this.performanceProfile = callbacks.performanceProfile ?? PERFORMANCE_PROFILES.desktop;
+    setActivePerformanceProfile(this.performanceProfile);
 
     this.scene.add(this.dynamicPortalRoot);
     this.warpZones.visible = false;
@@ -365,6 +366,7 @@ export class WorldEngine {
   /** Apply a new performance profile at runtime (DPR, portal limits, clip distance, post-pass). */
   setPerformanceProfile(profile: PerformanceProfile): void {
     this.performanceProfile = profile;
+    setActivePerformanceProfile(profile);
     this.camera.far = profile.cameraFar;
     this.syncViewportSize(true);
     this.previews?.setPerformanceOptions({

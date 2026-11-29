@@ -17,7 +17,8 @@ import { timeOfDay } from './timeOfDay';
 import { palaceCollider, palaceSurface } from './collide';
 import { pathCollider, pathSurface } from './path/curve';
 import { createDomePortal, type DomePortalHandle } from './domePortal';
-import { TREE_TRUNKS } from './trees';
+import { TREE_TRUNKS } from './trees/placement';
+import { preloadMeshes } from './preload';
 
 /**
  * PALACE LAGOON (`ericrius1`): a magical Palace of Fine Arts, drawn with weft (Eric's WebGPU engine) on the device
@@ -29,6 +30,8 @@ import { TREE_TRUNKS } from './trees';
  */
 export default defineRoom('eric-palace-lagoon', {
   async mount(ctx) {
+    // The Palace's and the boardwalk's meshes, on their way while weft and the shaders load (preload.ts).
+    if (ctx.gpu) preloadMeshes();
     // Three.js lights the players and the portals to match the weft light, which changes along the walk.
     const sun = new THREE.DirectionalLight('#ffffff', 1.6);
     const sky = new THREE.HemisphereLight('#9fb8e6', '#4a5228', 1.1);
