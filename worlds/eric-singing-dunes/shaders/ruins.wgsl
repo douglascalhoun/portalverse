@@ -133,6 +133,33 @@ fn glyph(uv: vec2f, seed: f32) -> f32 {
     n = normalize(n - (tu * gx + tv * gy) / e * 0.012 * fine);
     albedo *= 1.0 - 0.25 * g;
   }
+  // weathering: dark varnish streaking down the faces from the tops, a pale bloom of salt at the feet, honeycomb pits in
+  // the softer stones, the odd crack across a block
+  if (abs(i.n.y) < 0.6) {
+    let along = dot(p.xz, vec2f(-i.n.z, i.n.x));
+    let streak = sstep(0.55, 0.85, vnoise(vec2f(along * 2.6 + seed, p.y * 0.18))) * sstep(0.3, 0.7, vnoise(vec2f(along * 0.7, p.y * 0.5 + 3.0)));
+    albedo *= 1.0 - 0.32 * streak;
+    let salt = (1.0 - sstep(0.15, 0.9, p.y - RUIN_FLOOR)) * (0.6 + 0.4 * vnoise(p.xz * 2.0 + vec2f(p.y * 3.0, 0.0)));
+    albedo = mix(albedo, vec3f(0.8, 0.74, 0.64), salt * 0.35);
+    if (rhash(seed, 6.0) < 0.35) {
+      // (tafoni: hollows the salt and the wind eat into the softer stones, in clusters, darker in their depths)
+      let q = i.uv * 4.5 + vec2f(seed * 0.61, seed * 0.23);
+      let hole = vnoise(q) * 0.55 + vnoise(q * 2.7 + vec2f(5.0, 1.0)) * 0.3 + vnoise(q * 7.3 + vec2f(2.0, 9.0)) * 0.15;
+      let lim = mix(0.66, 0.56, rhash(seed, 7.0));
+      let pit = sstep(lim, lim + 0.1, hole) * fine * (1.0 - sstep(0.0, 0.25, -(eu - 0.08)) );
+      let e = 0.02;
+      let gx = vnoise((i.uv + vec2f(e, 0.0)) * 4.5 + vec2f(seed * 0.61, seed * 0.23)) - vnoise(q);
+      let gy = vnoise((i.uv + vec2f(0.0, e)) * 4.5 + vec2f(seed * 0.61, seed * 0.23)) - vnoise(q);
+      albedo *= 1.0 - 0.28 * pit;
+      n = normalize(n + (tu * gx + tv * gy) / e * 0.05 * pit);
+    }
+    if (rhash(seed, 8.0) < 0.12) {
+      // (a crack across the stone)
+      let cu = i.uv.x / max(i.size.x, 0.01);
+      let line = abs(i.uv.y - i.size.y * (0.3 + 0.4 * rhash(seed, 9.0)) - (cu - 0.5) * 0.25 - 0.03 * sin(cu * 19.0 + seed));
+      albedo *= 1.0 - 0.55 * (1.0 - sstep(0.0, 0.006 + foot * 0.5, line)) * fine;
+    }
+  }
   // sand: settled on every ledge, banked up the walls' feet, in the stair's treads
   let rp = ruinPad(p.xz);
   let ground = RUIN_FLOOR + rp.y;

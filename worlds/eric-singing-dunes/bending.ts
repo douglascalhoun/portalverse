@@ -48,6 +48,8 @@ export class Bending {
   readonly waves: Wave[] = [];
   /** the player's input is the game's (false while a menu, the chat or the Meta View has it) */
   enabled = true;
+  /** each operation done to the sand, to share with the room (share.ts) */
+  onOp: ((op: number[]) => void) | null = null;
   /** something to hear: (kind, x, z, strength) */
   onSound: ((kind: 'rise' | 'dig' | 'wave' | 'draw' | 'crumble', x: number, z: number, k: number) => void) | null = null;
   private keys = new Set<string>();
@@ -122,6 +124,7 @@ export class Bending {
   private feet: V3 = [0, 0, 0];
   crumble() {
     this.bend.release(this.feet[0], this.feet[2], 60);
+    this.onOp?.([6, this.feet[0], this.feet[2], 60]);
     this.onSound?.('crumble', this.feet[0], this.feet[2], 1);
   }
 
@@ -171,8 +174,15 @@ export class Bending {
     if (shaping && p) this.shape(dt, p, feet);
     if (this.held.dig && inReach && p) {
       this.heldFor += dt;
-      if (form === 'draw') { this.bend.smooth(p[0], p[2], this.size * 1.2, Math.min(1, dt * 3)); this.sand?.soothe(p[0], p[2], this.size * 2.4); }
-      else this.bend.dig(p[0], p[2], this.size, 1.6, dt);
+      if (form === 'draw') {
+        this.bend.smooth(p[0], p[2], this.size * 1.2, Math.min(1, dt * 3));
+        this.sand?.soothe(p[0], p[2], this.size * 2.4);
+        this.onOp?.([5, p[0], p[2], this.size * 1.2, Math.min(1, dt * 3)]);
+        this.onOp?.([9, p[0], p[2], this.size * 2.4]);
+      } else {
+        this.bend.dig(p[0], p[2], this.size, 1.6, dt);
+        this.onOp?.([4, p[0], p[2], this.size, 1.6, dt]);
+      }
       this.onSound?.('dig', p[0], p[2], dt);
     }
     this.stepWaves(dt);
@@ -187,6 +197,7 @@ export class Bending {
     if (this.formId === 'stairs') this.anchor = { ...this.anchor, x: feet[0], z: feet[2], y: feet[1] };
     if (this.formId === 'wave') {
       this.waves.push({ x: feet[0], z: feet[2], r: 1, h: 0.55 + 0.25 * Math.min(1, this.size / 2), t: 0 });
+      this.onOp?.([8, feet[0], feet[2], 0.55 + 0.25 * Math.min(1, this.size / 2)]);
       if (this.waves.length > 4) this.waves.shift();
       this.onSound?.('wave', feet[0], feet[2], 1);
     }
@@ -205,6 +216,7 @@ export class Bending {
       case 'pillar': {
         const top = Math.min(14, 0.3 + t * 3.2);
         this.bend.pillar(A.x, A.z, this.size, A.y, top);
+        this.onOp?.([0, A.x, A.z, this.size, A.y, top]);
         this.onSound?.('rise', A.x, A.z, dt * (top < 14 ? 1 : 0.2));
         break;
       }
@@ -214,6 +226,8 @@ export class Bending {
         const d = Math.hypot(p[0] - this.last[0], p[2] - this.last[1]);
         if (d > 0.35 && d < 12) {
           this.stroke.push({ ax: this.last[0], az: this.last[1], bx: p[0], bz: p[2], y: Math.min(this.groundAt(this.last[0], this.last[1]), p[1]), t: this.time });
+          // (to the room at its full height: theirs rises at once)
+          this.onOp?.([1, this.last[0], this.last[1], p[0], p[2], Math.max(0.5, this.size * 0.7), Math.min(this.groundAt(this.last[0], this.last[1]), p[1]), Math.min(4.5, 1.6 + this.size * 0.9)]);
           this.last = [p[0], p[2]];
           if (this.stroke.length > 160) this.stroke.shift();
         } else if (d >= 12) this.last = [p[0], p[2]];
@@ -231,11 +245,13 @@ export class Bending {
       case 'stairs': {
         const rise = Math.min(A.len * 0.7, 0.3 + t * 2.6, 9);
         this.bend.stairs(A.x, A.z, A.x + A.dx * A.len, A.z + A.dz * A.len, Math.max(1.2, this.size * 1.2), A.y - 0.05, rise);
+        this.onOp?.([2, A.x, A.z, A.x + A.dx * A.len, A.z + A.dz * A.len, Math.max(1.2, this.size * 1.2), A.y - 0.05, rise]);
         this.onSound?.('rise', A.x + A.dx * A.len * 0.5, A.z + A.dz * A.len * 0.5, dt);
         break;
       }
       case 'dune':
         this.bend.mound(p[0], p[2], this.size * 1.6, 1.5, dt);
+        this.onOp?.([3, p[0], p[2], this.size * 1.6, 1.5, dt]);
         this.onSound?.('rise', p[0], p[2], dt * 0.6);
         break;
       case 'wave':
@@ -258,7 +274,10 @@ export class Bending {
     if (d > 8) { this.last = [p[0], p[2]]; return; }
     const ux = dx / d, uz = dz / d, nx = -uz, nz = ux;
     const depth = 0.015 + w * 0.05;
-    const put = (k: MarkKind, ax: number, az: number, bx: number, bz: number, ww: number, dp: number, n = 0) => S.mark(k, ax, az, bx, bz, ww, dp, 'drawn', n);
+    const put = (k: MarkKind, ax: number, az: number, bx: number, bz: number, ww: number, dp: number, n = 0) => {
+      S.mark(k, ax, az, bx, bz, ww, dp, 'drawn', n);
+      this.onOp?.([7, k, ax, az, bx, bz, ww, dp, n]);
+    };
     if (this.pattern === 0) put(MARK.groove, lx, lz, p[0], p[2], w, depth);
     else if (this.pattern === 1) put(MARK.rake, lx, lz, p[0], p[2], w * 4, depth * 0.8, 5);
     else if (this.pattern === 2) {

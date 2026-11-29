@@ -80,6 +80,22 @@ function archBlock(xc: number, yc: number, zc: number, r0: number, r1: number, a
   return [P(r1, a0, -t), P(r1, a1, -t), P(r0, a1, -t), P(r0, a0, -t), P(r1, a0, t), P(r1, a1, t), P(r0, a1, t), P(r0, a0, t)].map((p) => p) as V3[];
 }
 
+/**
+ * A stone worn by the wind: each top corner pulled in toward the stone's middle and down a little, by its own amount
+ * (a few cm, now and then a chipped corner of ten), so no two stones' silhouettes match and the courses' tops read
+ * rounded and broken rather than sawn.
+ */
+function erode(c: V3[], seed: number, k: number): V3[] {
+  const mid: V3 = [0, 0, 0];
+  for (let i = 4; i < 8; i++) { mid[0] += c[i][0] / 4; mid[1] += c[i][1] / 4; mid[2] += c[i][2] / 4; }
+  return c.map((p, i) => {
+    if (i < 4) return p;
+    const r = rnd(seed * 13 + i, 7), chip = rnd(seed * 17 + i, 11) < 0.12 ? 0.1 : 0;
+    const a = Math.min(0.3, (0.025 + 0.05 * r + chip) * k / Math.max(0.2, Math.hypot(p[0] - mid[0], p[2] - mid[2])));
+    return [p[0] + (mid[0] - p[0]) * a, p[1] - (0.015 + 0.04 * r + chip * 0.8) * k, p[2] + (mid[2] - p[2]) * a] as V3;
+  });
+}
+
 export interface RuinMesh { vertices: Float32Array; indices: Uint32Array; count: number }
 
 /** the ruins' mesh; `breathe` between stages */
@@ -91,7 +107,7 @@ export async function buildRuins(breathe: () => Promise<void>): Promise<RuinMesh
     seed++;
     if (s.kind === 'box') {
       const ground = s.c[1] - s.h[1] < 0.05;
-      B.hex(boxCorners(s), s.mat, seed, !ground || !!s.roll || !!s.pitch);
+      B.hex(erode(boxCorners(s), seed, s.mat === MAT.wall || s.mat === MAT.carved ? 1 : 0.4), s.mat, seed, !ground || !!s.roll || !!s.pitch);
     } else if (s.kind === 'cyl') {
       // a column: drums of 16 sides, 0.9 m tall, each a little off true
       const n = 16, drums = Math.max(1, Math.round((s.hh * 2) / 0.9));

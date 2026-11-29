@@ -220,6 +220,12 @@ export type ClientNetMessage =
       toPlayerIds?: string[];
     }
   | {
+      /** Something a room shares with everyone in it (see net/roomEvents.ts): JSON, at most 4 KB. */
+      type: 'room_event';
+      worldId: string;
+      data: unknown;
+    }
+  | {
       type: 'ping';
       t: number;
     };
@@ -284,6 +290,17 @@ export type ServerNetMessage =
       text: string;
       bubbleStyle?: SpeechBubbleStyle;
       sentAt: number;
+    }
+  | {
+      type: 'room_event';
+      worldId: string;
+      senderId: string;
+      /** The server's number for it, rising within a room. */
+      id: number;
+      data: unknown;
+      sentAt: number;
+      /** From the room's kept log, replayed on arrival. */
+      replay?: boolean;
     }
   | {
       type: 'pong';
@@ -473,6 +490,17 @@ export interface WorldContext {
    * Also exported as `breathe` from `rooms/kit` for code outside `mount`.
    */
   breathe: () => Promise<void>;
+  /**
+   * Share something small with everyone else in this room (JSON, at most 4 KB): a sculpture raised, a door opened.
+   * Returns false when it can't be sent (offline, too big). It isn't echoed back to you.
+   */
+  sendRoomEvent?: (data: unknown) => boolean;
+  /**
+   * Hear what the others in this room share. The server keeps a room's last few hundred events for half an hour and
+   * replays them to whoever arrives (`from.replay`). A room mounted twice (active and a portal preview) hears each
+   * event in both: `from.id` rises within a room, so keep the last one applied.
+   */
+  onRoomEvent?: (fn: (data: unknown, from: import('./net/roomEvents').RoomEventFrom) => void) => void;
   /** Register an animated object/callback updated every frame. */
   onUpdate: (fn: (dt: number, elapsed: number) => void) => void;
   /** Register a cleanup callback when leaving the world. */

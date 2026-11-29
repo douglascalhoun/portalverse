@@ -726,3 +726,80 @@ describe('MultiplayerClient against the real server', () => {
     expect(eric.getRoster().find((a) => a.id === 'jp')?.worldId).toBe('jp-world');
   });
 });
+
+describe('room events', () => {
+  it('relays to the others in the room only, keeps them, and replays them to who arrives', () => {
+    const rm = makeManager();
+    rm.handleMessage('c1', hello('eric', 'Eric', 'hub'));
+    rm.handleMessage('c2', hello('jp', 'JP', 'hub'));
+    rm.handleMessage('c3', hello('max', 'Max', 'jp-world'));
+    const out = rm.handleMessage('c1', { type: 'room_event', worldId: 'hub', data: { op: 'pillar', x: 1 } });
+    expect(out).toHaveLength(1);
+    expect(out[0].to).toEqual(['c2']);
+    expect(out[0].message).toMatchObject({ type: 'room_event', worldId: 'hub', senderId: 'eric', data: { op: 'pillar', x: 1 } });
+    // (not into a room you're not in)
+    expect(rm.handleMessage('c1', { type: 'room_event', worldId: 'jp-world', data: { op: 'x' } })).toEqual([]);
+    // (Max comes over: the kept event replayed to him, after his welcome)
+    const arrive = rm.handleMessage('c3', { type: 'switch_world', worldId: 'hub', position: [0, 0, 0], yaw: 0 });
+    const toMax = sentTo(arrive, 'c3');
+    const replay = toMax.find((m) => m.type === 'room_event');
+    expect(replay).toMatchObject({ type: 'room_event', senderId: 'eric', replay: true, data: { op: 'pillar', x: 1 } });
+    expect(toMax.findIndex((m) => m.type === 'welcome')).toBeLessThan(toMax.findIndex((m) => m.type === 'room_event'));
+    // (and a newcomer by hello gets it too; the sender never gets their own back)
+    expect(sentTo(rm.handleMessage('c4', hello('ana', 'Ana', 'hub')), 'c4').some((m) => m.type === 'room_event')).toBe(true);
+    const back = rm.handleMessage('c1', { type: 'switch_world', worldId: 'jp-world', position: [0, 0, 0], yaw: 0 });
+    rm.handleMessage('c1', { type: 'switch_world', worldId: 'hub', position: [0, 0, 0], yaw: 0 });
+    expect(sentTo(back, 'c1').some((m) => m.type === 'room_event' && m.senderId === 'eric')).toBe(false);
+  });
+
+  it('refuses events too big or too many', () => {
+    expect(parseClientMessage(JSON.stringify({ type: 'room_event', worldId: 'hub', data: { s: 'x'.repeat(5000) } }))).toBeNull();
+    expect(parseClientMessage(JSON.stringify({ type: 'room_event', worldId: 'hub', data: { ok: [1, 2, 3] } }))).toMatchObject({ type: 'room_event', data: { ok: [1, 2, 3] } });
+    const rm = new RoomManager({ worldNames: WORLD_NAMES, now: () => 5000 });
+    rm.handleMessage('c1', hello('eric', 'Eric', 'hub'));
+    rm.handleMessage('c2', hello('jp', 'JP', 'hub'));
+    let sent = 0;
+    for (let i = 0; i < 40; i++) if (rm.handleMessage('c1', { type: 'room_event', worldId: 'hub', data: { i } }).length) sent++;
+    expect(sent).toBe(20);
+  });
+});
+
+describe('room events over the wire', () => {
+  let app: PortalverseServer | undefined;
+  const clients: MultiplayerClient[] = [];
+  afterEach(async () => {
+    for (const c of clients.splice(0)) c.disconnect();
+    await app?.stop();
+    app = undefined;
+  });
+  const waitFor = (check: () => boolean, label: string) => new Promise<void>((resolve, reject) => {
+    const started = Date.now();
+    const tick = () => { if (check()) return resolve(); if (Date.now() - started > 3000) return reject(new Error(`timed out: ${label}`)); setTimeout(tick, 10); };
+    tick();
+  });
+
+  it('carries a room event to the others in the room, and replays it to who comes later', async () => {
+    app = createPortalverseServer({ port: 0, host: '127.0.0.1', quiet: true });
+    const { port } = await app.start();
+    const url = `ws://127.0.0.1:${port}/ws`;
+    const createSocket = (u: string) => new WebSocket(u) as unknown as WebSocketLike;
+    const heard: Record<string, { data: unknown; replay: boolean }[]> = { jp: [], ana: [] };
+    const make = (id: string) => new MultiplayerClient({
+      url, createSocket, identity: { id, name: id, color: '#22d3ee' }, initialWorldId: 'hub',
+      onRoomEvent: (_w, data, from) => heard[id]?.push({ data, replay: from.replay }),
+    });
+    const eric = make('eric'), jp = make('jp');
+    clients.push(eric, jp);
+    eric.connect(); jp.connect();
+    await waitFor(() => eric.getConnectionState() === 'connected' && jp.getConnectionState() === 'connected', 'connected');
+    await waitFor(() => eric.getPlayersInWorld().some((p) => p.id === 'jp'), 'eric sees jp');
+    expect(eric.sendRoomEvent('hub', { v: 1, ops: [[0, 1, 2, 1, 0, 5]] })).toBe(true);
+    await waitFor(() => heard.jp.length === 1, 'jp hears it');
+    expect(heard.jp[0]).toEqual({ data: { v: 1, ops: [[0, 1, 2, 1, 0, 5]] }, replay: false });
+    const ana = make('ana');
+    clients.push(ana);
+    ana.connect();
+    await waitFor(() => heard.ana.length === 1, 'ana gets it replayed');
+    expect(heard.ana[0].replay).toBe(true);
+  });
+});

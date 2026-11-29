@@ -5,6 +5,7 @@ import type { FallSettings, RoomCollider, WalkBounds, PlatformCollider, PlayerVi
 import { createArchwayPortal } from './PortalMesh';
 import { breathe } from './breathe';
 import { GpuLayerCompositor, rendererDevice } from './gpuLayers';
+import { roomEvents } from '../net/roomEvents';
 
 const noEntry = (): void => {};
 
@@ -92,6 +93,8 @@ export class RoomInstance {
         setWalkBounds: bounds => { room.walkBounds = { ...bounds }; },
         breathe,
         configureSpawn: spawn => { room.spawnOverride = spawn; },
+        sendRoomEvent: data => roomEvents.send(module.manifest.id, data),
+        onRoomEvent: fn => { room.cleanups.push(roomEvents.on(module.manifest.id, fn)); },
         onUpdate: fn => room.updates.push(fn),
         onDispose: fn => room.cleanups.push(fn),
       });

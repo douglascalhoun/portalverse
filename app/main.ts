@@ -1,4 +1,5 @@
 /// <reference types="vite/client" />
+import { roomEvents } from '@portalverse/core/net/roomEvents';
 import { livePortalSlots } from '@portalverse/core/portal/roomLayout';
 import { sessionCatalog } from '@portalverse/core/portal/sessionCatalog';
 import { tourShareBase } from '@portalverse/core/portal/roomTour';
@@ -560,8 +561,12 @@ async function boot(): Promise<void> {
     onChatFallback: (msg) => {
       rtcMesh.handleWsChatFallback(msg);
     },
+    onRoomEvent: (worldId, data, from) => roomEvents.deliver(worldId, data, from),
     onError: (msg) => showToast(msg),
   });
+
+  // (rooms' shared events: to the server through this connection)
+  roomEvents.setSender((worldId, data) => net.sendRoomEvent(worldId, data));
 
   const rtcMesh = new WebRtcMesh({
     localPlayerId: identity.id,

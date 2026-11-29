@@ -10,6 +10,7 @@ import { gustAt } from './wind';
 import type { Bending, Footsteps } from './bending';
 import type { BendHud } from './hud';
 import type { AeolianSoundscape } from '@ericrius1/loom/audio/aeolian';
+import { ShapeShare, applyShared } from './share';
 
 /**
  * THE SINGING DUNES (`ericrius1`): an erg to the horizon, drawn with weft from functions alone (no assets): a playa
@@ -97,8 +98,17 @@ export default defineRoom('eric-singing-dunes', {
     const up = new THREE.Vector3();
     const eye = new THREE.Vector3();
 
+    // ---- what the others in the room bend, into this player's sand (and what you bend, to them)
+    const share = new ShapeShare((data) => ctx.sendRoomEvent?.(data) ?? false);
+    ctx.onRoomEvent?.((data, from) => {
+      const age = Math.max(0, (Date.now() - from.sentAt) / 1000);
+      // (a wave only matters live, and only once the hands are up)
+      applyShared(data, from.id, age, bend, dunes.sand, bending?.waves ?? []);
+    });
+
     ctx.onUpdate((dt) => {
       const player = ctx.player;
+      if (player) share.update(dt);
       const step = Math.min(dt, 0.05);
       scene.feet = player ? [player.position.x, player.position.y, player.position.z] as V3 : null;
       if (player && bending && scene.feet) {
@@ -168,6 +178,7 @@ export default defineRoom('eric-singing-dunes', {
         steps = new b.Footsteps(dunes.sand);
         const B = bending;
         B.onSound = (kind, x, z, k) => audio?.hand(kind, x, z, k);
+        B.onOp = (op) => share.push(op);
         steps.onStep = (speed, impact) => audio?.footstep(speed, impact);
         hud = new h.BendHud({
           form: (i) => B.setForm(i),

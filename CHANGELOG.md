@@ -2,6 +2,22 @@
 
 Notable changes and design decisions in **Portalverse**, newest first. Each section names the commit(s) it shipped in and the *why* behind each decision so contributors and their agents stay in sync across sessions.
 
+## Room events, and sandbending shared; the ruins weathered (2026-11-28)
+
+### Added
+
+- **Room events** (`packages/core/src/net/roomEvents.ts`, `types.ts`, `net/multiplayerClient.ts`, `engine/RoomInstance.ts`, `app/main.ts`, `packages/server/src/protocol.ts`, `roomManager.ts`): `ctx.sendRoomEvent(data)` / `ctx.onRoomEvent(fn)` let a room share small things (JSON, at most 4 KB) with everyone else in it. The server relays a `room_event` only into the sender's own room, numbers it, holds each player to 20 a second, and keeps a room's last 400 for half an hour, replaying them to whoever arrives (after their `welcome`). Tested in the room manager and over a real socket. COLLAB.md has a section on it.
+- **The Singing Dunes: sandbending shared** (`worlds/eric-singing-dunes/share.ts`): every stroke (pillar, wall, stairs, dune, dig, smooth, crumble, drawn marks, a wave) is an operation of a few numbers, batched to the room a few times a second and replayed into everyone's own sand; arriving later, you get the room's recent forms, the old ones crumbling as they would have.
+
+### Changed
+
+- **The ruins weathered**: every stone's top corners worn round and down by its own few cm (now and then a chipped corner), dark varnish streaking down the faces, a pale salt bloom at the feet, organic tafoni pitting on the softer stones, the odd crack.
+
+### Design & engineering decisions
+
+- **Operations, not state, and kept by the server:** a room's sculpture is the sum of what was done to it, so each client replays the same strokes into the same physics; the relay keeps a bounded log rather than a snapshot, so the server stays room-agnostic (any room can use it for anything small) and memory-bounded (400 events, 4 KB each, 30 minutes).
+- **Optional on the context:** `sendRoomEvent` / `onRoomEvent` are optional members of `WorldContext` so rooms' hand-built test contexts keep compiling; call them with `?.`.
+
 ## Sector 9 Rain Corner (`doug-cassette-station`) — 8 GB MacBook 30+ FPS Pass: Blender LOD Decimation, Full Spire/Interior Batching, Shader Trim & Preview Throttling (2026-11-28)
 
 ### Changed
