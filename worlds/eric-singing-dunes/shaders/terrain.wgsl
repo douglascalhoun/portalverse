@@ -213,12 +213,12 @@ fn aimRing(xz: vec2f) -> vec3f {
   if (G.aim.w <= 0.0) { return vec3f(0.0); }
   let d = length(xz - G.aim.xz);
   let r = G.aim.w;
-  let rr = (d - r) / max(r * 0.05, 0.04);
+  let rr = (d - r) / max(r * 0.025, 0.02);
   let ring = exp(-rr * rr);
   let fill = sat(1.0 - d / r) * 0.12;
   let pulse = 0.75 + 0.25 * sin(G.windT.z * 6.0);
   let held = G.aimInfo.y;
-  return vec3f(1.0, 0.72, 0.38) * (ring * (0.5 + held) + fill * (0.4 + held)) * pulse * 1.6;
+  return vec3f(1.0, 0.72, 0.38) * (ring * (0.35 + held) + fill * (0.25 + held)) * pulse * 0.7;
 }
 
 @fragment fn fsTerrain(i: TOut) -> @location(0) vec4f {
@@ -232,10 +232,18 @@ fn aimRing(xz: vec2f) -> vec3f {
   let lod = max(e, i.lod * 0.25);
   let s0 = duneSample(p.xz, lod);
   let b0 = bendAt(p.xz);
-  let h0 = s0.x + b0.x + wavesAt(p.xz);
-  let hx = groundAt(p.xz + vec2f(e, 0.0), lod) - h0;
-  let hz = groundAt(p.xz + vec2f(0.0, e), lod) - h0;
-  let gradM = vec2f(hx, hz) / e;
+  let w0 = wavesAt(p.xz);
+  let h0 = s0.x + b0.x + w0;
+  let hx = duneHeight(p.xz + vec2f(e, 0.0), lod) + wavesAt(p.xz + vec2f(e, 0.0)) - s0.x - w0;
+  let hz = duneHeight(p.xz + vec2f(0.0, e), lod) + wavesAt(p.xz + vec2f(0.0, e)) - s0.x - w0;
+  var gradM = vec2f(hx, hz) / e;
+  // (the bent sand's slope over at least most of a cell: its 25 cm cells shouldn't show as facets)
+  if (G.quality.z > 0.5) {
+    let eb = max(e, 0.17);
+    let bx = bendAt(p.xz + vec2f(eb, 0.0)).x - bendAt(p.xz - vec2f(eb, 0.0)).x;
+    let bz = bendAt(p.xz + vec2f(0.0, eb)).x - bendAt(p.xz - vec2f(0.0, eb)).x;
+    gradM += vec2f(bx, bz) / (2.0 * eb);
+  }
   let slope = length(gradM);
   let nMacro = normalize(vec3f(-gradM.x, 1.0, -gradM.y));
   let crest = s0.y;
@@ -264,7 +272,8 @@ fn aimRing(xz: vec2f) -> vec3f {
   // the playa: a flat of firm sand, and where the old lake's floor shows through, a crust of clay dried into
   // polygons (in patches, the lowest middle most)
   if (playa > 0.0) {
-    let crust = sstep(0.6, 0.76, vnoise(p.xz / 19.0 + vec2f(3.0, 8.0)) * 0.75 + vnoise(p.xz / 5.0) * 0.15 + playa * 0.12) * sstep(0.4, 0.9, playa);
+    let crust = sstep(0.6, 0.76, vnoise(p.xz / 19.0 + vec2f(3.0, 8.0)) * 0.75 + vnoise(p.xz / 5.0) * 0.15 + playa * 0.12) * sstep(0.4, 0.9, playa)
+      * (1.0 - sstep(0.02, 0.08, abs(b0.x))) * (1.0 - sstep(0.25, 0.5, slope));
     if (crust > 0.0) {
       let ck = cracks(p.xz);
       let crackFade = 1.0 - sstep(0.02, 0.09, foot);
@@ -282,8 +291,12 @@ fn aimRing(xz: vec2f) -> vec3f {
     let strata = mix(vec3f(0.47, 0.22, 0.12), vec3f(0.66, 0.42, 0.26), band) * (0.85 + 0.25 * vnoise(vec2f(p.y / 1.6, 3.0)));
     albedo = mix(albedo, strata, sat(rock * sstep(0.35, 0.8, slope)));
   }
-  // the bent sand: packed it's a little darker and smoother
-  albedo *= 1.0 - 0.1 * sat(b0.y) * sstep(0.02, 0.2, abs(b0.x));
+  // the bent sand: packed it's a little darker, and on its faces the layers it was packed in show
+  let bent = sstep(0.02, 0.2, abs(b0.x));
+  if (bent > 0.0) {
+    let layers = 0.94 + 0.06 * sin(p.y * 78.5 + 3.0 * vnoise(p.xz * 1.7)) * (1.0 - sstep(0.02, 0.06, foot));
+    albedo = mix(albedo, sand * mix(1.0, 0.88, sat(b0.y)) * mix(1.0, layers, sstep(0.6, 1.2, slope)), bent);
+  }
   // footprints, grooves and what was drawn (../sand/)
   let mk = sandMarks(p, V, dist, foot);
   grad += mk.xy;
@@ -295,14 +308,14 @@ fn aimRing(xz: vec2f) -> vec3f {
   let gust = gustAt(p.xz, G.wind.w, G.windT.x);
   let blow = saltation(G.wind.z * gust);
   var streak = 0.0;
-  if (blow > 0.0 && dist < 600.0) {
+  if (blow > 0.0 && dist < 260.0) {
     let uu = dot(p.xz, wdir);
     let vv = -p.x * wdir.y + p.z * wdir.x;
     let tt = G.windT.z * G.wind.z * gust * 1.1;
     let fil = vnoise(vec2f((uu - tt) / 7.0, vv / 0.12)) * vnoise(vec2f((uu - tt * 1.25) / 2.2, vv / 0.07 + 5.0));
     let sheet = vnoise(vec2f((uu - tt * 0.8) / 18.0, vv / 6.0 + 2.0));
     let aa = 1.0 - sstep(0.04, 0.3, foot);
-    streak = sstep(0.2, 0.5, fil) * aa * sstep(0.35, 0.7, sheet) * sat(blow * 1.4) * (1.0 - sstep(0.35, 0.55, slope)) * sandShare;
+    streak = sstep(0.2, 0.5, fil) * aa * sstep(0.35, 0.7, sheet) * sat(blow * 1.4) * (1.0 - sstep(0.35, 0.55, slope)) * sandShare * (1.0 - sstep(60.0, 250.0, dist));
   }
 
   // ---- the light
@@ -325,7 +338,7 @@ fn aimRing(xz: vec2f) -> vec3f {
   if (G.quality.y > 0.5 && sh > 0.0 && dist < 60.0) {
     col += E * glitter(p, n, V, L, foot) * 14.0 * sh * sandShare * (1.0 - streak * 0.7);
   }
-  col = mix(col, (E * 0.16 * sh + skyAmbient(vec3f(0.0, 1.0, 0.0))) * sand * 1.2, streak * 0.35);
+  col = mix(col, (E * 0.16 * sh + skyAmbient(vec3f(0.0, 1.0, 0.0))) * sand * 1.2, streak * 0.25);
   col += aimRing(p.xz);
   col = aerial(col, p);
   return vec4f(col, 1.0);

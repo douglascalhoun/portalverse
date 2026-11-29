@@ -163,6 +163,30 @@ export class BendField {
     return dv;
   }
 
+  /** every cell within `r` of the segment a → b visited: `f(dist, along 0..1, h, p, cx, cz)` as brush's */
+  private capsule(ax: number, az: number, bx: number, bz: number, r: number, f: (d: number, s: number, h: number, p: number, cx: number, cz: number) => [number, number] | null): number {
+    const c0x = Math.floor((Math.min(ax, bx) - r) / CELL), c1x = Math.floor((Math.max(ax, bx) + r) / CELL);
+    const c0z = Math.floor((Math.min(az, bz) - r) / CELL), c1z = Math.floor((Math.max(az, bz) + r) / CELL);
+    const dx = bx - ax, dz = bz - az, l2 = dx * dx + dz * dz;
+    let dv = 0;
+    for (let cz = c0z; cz <= c1z; cz++) {
+      for (let cx = c0x; cx <= c1x; cx++) {
+        const px = (cx + 0.5) * CELL - ax, pz = (cz + 0.5) * CELL - az;
+        const s = l2 > 1e-9 ? Math.min(1, Math.max(0, (px * dx + pz * dz) / l2)) : 0;
+        const d = Math.hypot(px - dx * s, pz - dz * s);
+        if (d > r) continue;
+        const [t, i] = this.cell(cx, cz, true)!;
+        const out = f(d, s, t.h[i], t.p[i], cx, cz);
+        if (!out) continue;
+        dv += (out[0] - t.h[i]) * CELL * CELL;
+        t.h[i] = out[0];
+        t.p[i] = Math.min(1, Math.max(0, out[1]));
+        this.touch(t);
+      }
+    }
+    return dv;
+  }
+
   /** take volume `v` (m³) evenly from the ring between r0 and r1 round (x, z) (a negative v heaps it there) */
   private drawFrom(x: number, z: number, r0: number, r1: number, v: number) {
     if (Math.abs(v) < 1e-9) return;
@@ -196,18 +220,14 @@ export class BendField {
   /** a wall: the sand along a → b, `w` thick, raised to `top` over `ground`, packed; drawn from both sides */
   wall(ax: number, az: number, bx: number, bz: number, w: number, ground: number, top: number) {
     const len = Math.hypot(bx - ax, bz - az);
-    const n = Math.max(1, Math.ceil(len / (CELL * 2)));
-    let dv = 0;
     const half = w / 2;
-    for (let k = 0; k <= n; k++) {
-      const x = ax + ((bx - ax) * k) / n, z = az + ((bz - az) * k) / n;
-      dv += this.brush(x, z, half, (d, h, _p, cx, cz) => {
-        const edge = 1 - smooth01((d - (half - 0.2)) / 0.2);
-        const want = ground + top * edge - this.baseOfCell(cx, cz);
-        if (want <= h + 1e-4) return null;
-        return [want, 1];
-      });
-    }
+    // (its crest rounded, its faces battered a little: packed sand, not masonry)
+    const dv = this.capsule(ax, az, bx, bz, half, (d, _s, h, _p, cx, cz) => {
+      const x = d / half;
+      const want = ground + top * (1 - x * x * x * x) - this.baseOfCell(cx, cz);
+      if (want <= h + 1e-4) return null;
+      return [want, 1];
+    });
     // (drawn from a trench either side)
     const mx = (ax + bx) / 2, mz = (az + bz) / 2;
     this.drawFrom(mx, mz, Math.max(half + 0.3, len / 2 + half), len / 2 + half + 2.5, dv);
@@ -217,24 +237,15 @@ export class BendField {
   stairs(ax: number, az: number, bx: number, bz: number, w: number, ground: number, rise: number) {
     const len = Math.hypot(bx - ax, bz - az);
     if (len < 0.5) return;
-    const ux = (bx - ax) / len, uz = (bz - az) / len;
-    const n = Math.ceil(len / CELL);
-    let dv = 0;
-    for (let k = 0; k <= n; k++) {
-      const s = (len * k) / n;
-      const x = ax + ux * s, z = az + uz * s;
-      dv += this.brush(x, z, w / 2, (d, h, _p, cx, cz) => {
-        // the cell's own distance along the run, so the treads are square to it
-        const px = (cx + 0.5) * CELL - ax, pz = (cz + 0.5) * CELL - az;
-        const along = Math.min(len, Math.max(0, px * ux + pz * uz));
-        const step = Math.floor(((along / len) * rise) / 0.3 + 1e-4) * 0.3;
-        const want = ground + Math.min(rise, step + 0.3) - this.baseOfCell(cx, cz);
-        const edge = 1 - smooth01((d - (w / 2 - 0.15)) / 0.15);
-        const target = h + (want - h) * edge;
-        if (target <= h + 1e-4) return null;
-        return [target, 1];
-      });
-    }
+    const dv = this.capsule(ax, az, bx, bz, w / 2, (d, s, h, _p, cx, cz) => {
+      // (treads square to the run: each 30 cm higher than the last)
+      const step = Math.floor((s * rise) / 0.3 + 1e-4) * 0.3;
+      const want = ground + Math.min(rise, step + 0.3) - this.baseOfCell(cx, cz);
+      const edge = 1 - smooth01((d - (w / 2 - 0.15)) / 0.15);
+      const target = h + (want - h) * edge;
+      if (target <= h + 1e-4) return null;
+      return [target, 1];
+    });
     this.drawFrom(ax + ux * len * 0.5, az + uz * len * 0.5, len / 2 + w / 2, len / 2 + w / 2 + 3, dv);
   }
 

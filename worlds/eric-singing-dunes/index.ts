@@ -7,6 +7,7 @@ import { SUN_DIR, type DuneScene, type V3 } from './renderer';
 import { gustAt } from './wind';
 import type { Bending, Footsteps } from './bending';
 import type { BendHud } from './hud';
+import type { DuneAudio } from './audio';
 
 /**
  * THE SINGING DUNES (`ericrius1`): an erg to the horizon, drawn with weft from functions alone (no assets): a playa
@@ -72,7 +73,11 @@ export default defineRoom('eric-singing-dunes', {
     let bending: Bending | null = null;
     let steps: Footsteps | null = null;
     let hud: BendHud | null = null;
+    let audio: DuneAudio | null = null;
+    let audioModule: typeof import('./audio') | null = null;
     const fwd = new THREE.Vector3();
+    const up = new THREE.Vector3();
+    const eye = new THREE.Vector3();
 
     ctx.onUpdate((dt) => {
       const player = ctx.player;
@@ -99,16 +104,44 @@ export default defineRoom('eric-singing-dunes', {
           });
         }
       }
-      bend.step(step, dunes.blowHere, dunes.wind.dir);
+      const slid = bend.step(step, dunes.blowHere, dunes.wind.dir);
+      if (audio && player) {
+        audio.avalanche(slid.mass, slid.x, slid.z);
+        player.camera.getWorldPosition(eye);
+        player.camera.getWorldDirection(fwd);
+        up.set(0, 1, 0).applyQuaternion(player.camera.quaternion);
+        const w = dunes.wind;
+        const here = w.speed * gustAt(eye.x, eye.z, w);
+        // (the gust 40 m upwind: what's coming)
+        const coming = w.speed * gustAt(eye.x - w.dir[0] * 40, eye.z - w.dir[1] * 40, w);
+        audio.update(dt, { speed: here, coming, dir: w.dir, ear: [eye.x, eye.y, eye.z], fwd: [fwd.x, fwd.y, fwd.z], up: [up.x, up.y, up.z] });
+      }
     });
     ctx.onActivate(() => {
       dunes.scene = scene;
       let gone = false;
+      // (the sound starts on the first touch or key: browsers hold audio until a gesture)
+      const listen = () => {
+        if (gone) return;
+        if (!audio && audioModule) {
+          audio = new audioModule.DuneAudio();
+          if (import.meta.env.DEV) (window as unknown as { duneAudio: DuneAudio }).duneAudio = audio;
+        }
+        audio?.resume();
+      };
+      const onGesture = () => { if (!audio || !audio.running) listen(); };
+      const onVisible = () => { if (document.visibilityState === 'visible') listen(); };
+      window.addEventListener('pointerdown', onGesture);
+      window.addEventListener('keydown', onGesture);
+      document.addEventListener('visibilitychange', onVisible);
+      void import('./audio').then((a) => { audioModule = a; listen(); });
       void Promise.all([import('./bending'), import('./hud')]).then(([b, h]) => {
         if (gone) return;
         bending = new b.Bending(bend, dunes.sand, ctx.renderer.domElement);
         steps = new b.Footsteps(dunes.sand);
         const B = bending;
+        B.onSound = (kind, x, z, k) => audio?.hand(kind, x, z, k);
+        steps.onStep = (speed, impact) => audio?.footstep(speed, impact);
         hud = new h.BendHud({
           form: (i) => B.setForm(i),
           size: (r) => B.setSize(r),
@@ -120,6 +153,10 @@ export default defineRoom('eric-singing-dunes', {
       });
       return () => {
         gone = true;
+        window.removeEventListener('pointerdown', onGesture);
+        window.removeEventListener('keydown', onGesture);
+        document.removeEventListener('visibilitychange', onVisible);
+        audio?.pause();
         bending?.dispose();
         bending = null;
         steps = null;
@@ -129,6 +166,8 @@ export default defineRoom('eric-singing-dunes', {
         scene.waves = [];
       };
     });
+
+    ctx.onDispose(() => { audio?.dispose(); audio = null; });
 
     await dunes.ready;
     ctx.addGpuLayer(dunes.layer);

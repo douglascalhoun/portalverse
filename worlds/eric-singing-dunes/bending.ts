@@ -299,6 +299,8 @@ export class Footsteps {
   private side = 1;
   private vy = 0;
   private air = false;
+  /** each foot set down (the audio's crunch): its speed, and a landing's impact */
+  onStep: ((speed: number, impact: number) => void) | null = null;
 
   constructor(private sand: Sand) {}
 
@@ -318,6 +320,7 @@ export class Footsteps {
       // (a landing: both feet, the harder the fall the deeper)
       const impact = Math.max(0, -this.vy);
       for (const s of [-1, 1]) this.sand.step([feet[0] - uz * 0.1 * s, feet[1], feet[2] + ux * 0.1 * s], ux, uz, speed, impact);
+      this.onStep?.(speed, impact);
       this.air = false;
       this.vy = 0;
       this.dist = 0;
@@ -331,5 +334,6 @@ export class Footsteps {
     this.side = -this.side;
     const off = 0.09 * this.side;
     this.sand.step([feet[0] - uz * off, feet[1], feet[2] + ux * off], ux, uz, speed);
+    this.onStep?.(speed, 0);
   }
 }

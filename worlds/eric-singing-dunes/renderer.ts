@@ -18,6 +18,7 @@ import type { GpuContext, GpuLayerView } from '@portalverse/core/types';
 import terrainShader from './shaders/terrain.wgsl';
 import backdropShader from './shaders/backdrop.wgsl';
 import resolveShader from './shaders/resolve.wgsl';
+import plumesShader from './shaders/plumes.wgsl';
 import { type BendField, CELL, TILE } from './bend';
 import { duneHeight } from './dunes';
 import { gustAt, saltation, windAt, windClock, type Wind } from './wind';
@@ -46,9 +47,9 @@ const MAX_RINGS = 14;
 /** the bend field's window on the GPU: cells across (a desktop's 128 m, a phone's 64) */
 const BEND_N = { desktop: 512, phone: 256 } as const;
 
-interface Quality { msaa: number; ringQuads: number; previewQuads: number; shadowSteps: number; previewShadowSteps: number; glitter: boolean; bendN: number }
-const FULL: Quality = { msaa: 4, ringQuads: 256, previewQuads: 128, shadowSteps: 18, previewShadowSteps: 8, glitter: true, bendN: BEND_N.desktop };
-const LITE: Quality = { msaa: 1, ringQuads: 128, previewQuads: 64, shadowSteps: 9, previewShadowSteps: 4, glitter: true, bendN: BEND_N.phone };
+interface Quality { msaa: number; ringQuads: number; previewQuads: number; shadowSteps: number; previewShadowSteps: number; glitter: boolean; bendN: number; grains: number }
+const FULL: Quality = { msaa: 4, ringQuads: 256, previewQuads: 128, shadowSteps: 18, previewShadowSteps: 8, glitter: true, bendN: BEND_N.desktop, grains: 40960 };
+const LITE: Quality = { msaa: 1, ringQuads: 128, previewQuads: 64, shadowSteps: 9, previewShadowSteps: 4, glitter: true, bendN: BEND_N.phone, grains: 10240 };
 
 class DuneRenderer {
   readonly layer: WeftLayer;
@@ -68,6 +69,8 @@ class DuneRenderer {
   private firstRing = 0;
   private lastTime = Number.NaN;
   wind: Wind = windAt(windClock());
+  /** DEV: hold the wind at this speed (m/s) to see and hear it; null: the clock's */
+  windOverride: number | null = null;
   /** the sand blowing at the player (0..1.5): the audio and the HUD read it too */
   blowHere = 0;
   // the bend field's window
@@ -80,6 +83,10 @@ class DuneRenderer {
   /** footprints and what's drawn in the sand (sand/): one per device, kept across mounts */
   readonly sand: Sand;
   private work: RunEntry[] = [];
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  private readonly PU: UniformBuffer<any>;
+  private readonly plumeStep: RunEntry;
+  private grainFrame = 0;
 
   constructor(gpu: GpuContext) {
     const lite = activePerformanceProfile().id !== 'desktop';
@@ -104,7 +111,7 @@ class DuneRenderer {
       color: [{ target: color, clear: [0, 0, 0, 1], ...(ms ? { resolve: this.layer.color } : {}) }],
       depth: { target: depth, clear: 0 },
       viewport: this.layer.viewport,
-      phases: ['opaque', 'air', 'sky'],
+      phases: ['opaque', 'sky', 'air'],
     });
     const bind = { G: this.G, bendTex: this.bendTex, sand0Tex: this.sand.tex[0], sand1Tex: this.sand.tex[1] };
     scene.draw(terrainShader, {
@@ -113,6 +120,15 @@ class DuneRenderer {
       cull: 'back', phase: 'opaque', depthLayer: 'terrain',
     });
     scene.fullscreen(backdropShader, { label: 'dunes.sky', fragment: 'fsSky', bind: bind as never, depthCompare: 'equal', depthWrite: false, phase: 'sky' });
+    // ---- sand in the air: stepped once a frame, drawn after the sky (it's seen against it)
+    const nG = this.q.grains;
+    const pool = kit.storage({ label: 'dunes.grains', size: nG * 32 });
+    this.PU = kit.uniforms(plumesShader.structs.PlumeU, 'dunes.grains.u');
+    this.plumeStep = kit.compute(plumesShader, { label: 'dunes.grains.step', entry: 'stepPlumes', threads: [nG], bind: { G: this.G, bendTex: this.bendTex, grains: pool, PU: this.PU } as never });
+    scene.draw(plumesShader, {
+      label: 'dunes.grains', vertex: 'vsPlume', fragment: 'fsPlume', topology: 'triangle-strip', count: 4, instances: nG, cull: 'none',
+      blend: 'premultiplied', depthWrite: false, bind: { G: this.G, grainsR: pool, PU: this.PU } as never, phase: 'air',
+    });
     this.scenePass = scene;
     const passes: RunEntry[] = [scene];
     if (ms) {
@@ -121,7 +137,7 @@ class DuneRenderer {
       this.resolvePass = resolve;
       passes.push(resolve);
     }
-    this.ready = kit.ready([...passes, ...this.sand.field.computes]);
+    this.ready = kit.ready([...passes, ...this.sand.field.computes, this.plumeStep]);
   }
 
   /** the multisampled targets, the size of the layer's own (resolving writes the whole of it) */
@@ -162,11 +178,14 @@ class DuneRenderer {
   private frameWork(view: GpuLayerView) {
     const S = this.scene;
     this.wind = windAt(windClock());
+    if (this.windOverride !== null) this.wind = { ...this.wind, speed: this.windOverride };
     const f = S?.feet ?? [view.cameraPosition[0], 0, view.cameraPosition[2]];
     this.blowHere = saltation(this.wind.speed * gustAt(f[0], f[2], this.wind));
     this.syncBend(S?.bend ?? null, f[0], f[2]);
     this.sand.update(f[0], f[2], Math.min(view.dt, 0.1), this.blowHere);
-    this.work = this.sand.passes();
+    const nG = this.q.grains;
+    this.PU.set({ counts: [nG, Math.floor(nG * 0.55), Math.floor(nG * 0.88), ++this.grainFrame], step: [Math.min(view.dt, 0.05), 0.06, 0, 0] });
+    this.work = [...this.sand.passes(), this.plumeStep];
   }
 
   private frame(view: GpuLayerView): readonly RunEntry[] {
