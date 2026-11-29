@@ -319,9 +319,6 @@ export default defineRoom('jp-jungle-path', {
       }, 80);
     });
     mountJungleEyes(ctx, root);
-    if (import.meta.env.DEV) {
-      const { mountJungleControls } = await import('./controls');
-      ctx.onActivate(mountJungleControls);
-    }
+    // Keep saved tuning, but leave the jungle controls disabled for now.
   },
 });

@@ -149,6 +149,8 @@ export class WorldEngine {
   };
   private currentFramePortals: PortalVisualHandle[] = [];
   private currentFrameDt = 0;
+  private readonly lastRenderedCamera = new THREE.PerspectiveCamera();
+  private hasRenderedCamera = false;
   /** Player's horizontal speed, smoothed so stop-start steps count less than a steady run. */
   private smoothedSpeed = 0;
   private frameWarp = 0;
@@ -461,6 +463,8 @@ export class WorldEngine {
     if (this.performanceProfile.useRipplePass) {
       this.ripplePass.warmUp();
       this.ripplePass.render(this.renderMainPass);
+      this.lastRenderedCamera.copy(this.camera);
+      this.hasRenderedCamera = true;
     } else {
       this.renderMainPass();
     }
@@ -688,11 +692,12 @@ export class WorldEngine {
       this.avatar.syncRigTransform(this.elapsed);
       this.skipNextSpeedSample = true;
     } else {
+      this.ripplePass.cancelPortalReveal();
       this.avatar.applySpawn(arrival);
       this.skipNextSpeedSample = true;
     }
 
-    room.activate(portal => this.requestPortalEntry(portal), this.playerView);
+    room.activate(portal => this.requestPortalEntry(portal), this.playerView, spawnId);
 
     // Move the room window: neighbours load immediately so transitions never stall
     this.adjacentReady = this.previews?.syncPinnedForRoom(room, heading, !prevRoom) ?? Promise.resolve();
@@ -720,6 +725,10 @@ export class WorldEngine {
     const room = this.previews?.takeReady(portal.targetWorldId);
     if (!room) return false;
 
+    if (this.performanceProfile.useRipplePass && this.hasRenderedCamera && !handle.useFullOrientation) {
+      this.ripplePass.beginPortalReveal(handle.aperture, this.lastRenderedCamera,
+        this.previews!.fillsView(handle.aperture, this.lastRenderedCamera));
+    }
     this.mountSequence++;
     this.installRoom(room, portal.targetSpawnId, headingThrough(portal), handle.useFullOrientation ? undefined : { portal, side: sideSign });
     this.callbacks.onPortalPromoted?.(room.module.manifest);
@@ -1078,6 +1087,8 @@ export class WorldEngine {
     // Render through the persistent post-processing buffer, or directly on lite mobile profiles
     if (this.performanceProfile.useRipplePass) {
       this.ripplePass.render(this.renderMainPass);
+      this.lastRenderedCamera.copy(this.camera);
+      this.hasRenderedCamera = true;
     } else {
       // Guard against a background compileAsync yield leaving compileTarget (1x1) bound.
       this.renderer.setRenderTarget(null);

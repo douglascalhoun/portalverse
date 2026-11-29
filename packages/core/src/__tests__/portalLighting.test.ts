@@ -5,7 +5,8 @@ import { PORTAL_CENTER_Y, ROUTE_LENGTH } from '../portal/roomLayout';
 import { PortalPreviews } from '../engine/PortalPreviews';
 import { RoomInstance } from '../engine/RoomInstance';
 
-const emptyRoom = (id: string) => defineRoom(id, { mount: () => {} });
+// Rooms own their lighting; the new faint organic portals add no point lights.
+const emptyRoom = (id: string) => defineRoom(id, { mount: ctx => { ctx.scene.add(new THREE.AmbientLight()); } });
 
 /** Three.js skips invisible subtrees and checks each object's layers against the camera. */
 function visibleIn(scene: THREE.Object3D, camera: THREE.Camera) {

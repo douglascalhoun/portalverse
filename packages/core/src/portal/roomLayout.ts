@@ -45,13 +45,16 @@ export function threshold(end: RouteEnd, inset = 0): SpawnPoint {
   };
 }
 
-/** Catalog order defines a circular promenade. Its two gates are engine-owned. */
+/** Catalog order is the fallback promenade; explicit endpoints make reciprocal junctions. */
 export function routeGates(id: string, catalog: WorldManifest[]): PortalDefinition[] {
   const rooms = catalog.filter(room => room.kind === 'local');
   const i = rooms.findIndex(room => room.id === id);
   if (i < 0) throw new Error(`Missing local room "${id}"`);
   return (['entrance', 'exit'] as const).map(end => {
-    const next = rooms[(i + (end === 'entrance' ? -1 : 1) + rooms.length) % rooms.length];
+    const link = rooms[i].routeLinks?.[end];
+    // A comparison tour intentionally omits normal-route destinations.
+    const explicit = link && rooms.find(room => room.id === link.targetWorldId);
+    const next = explicit || rooms[(i + (end === 'entrance' ? -1 : 1) + rooms.length) % rooms.length];
     const landing = threshold(end);
     return {
       id: end,
@@ -60,7 +63,7 @@ export function routeGates(id: string, catalog: WorldManifest[]): PortalDefiniti
       position: landing.position,
       yaw: end === 'exit' ? 0 : Math.PI,
       targetWorldId: next.id,
-      targetSpawnId: end === 'exit' ? 'entrance' : 'exit',
+      targetSpawnId: explicit ? link!.targetSpawnId : end === 'exit' ? 'entrance' : 'exit',
       colorA: next.accentColor,
     };
   });

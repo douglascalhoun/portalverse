@@ -14,6 +14,8 @@ export interface SpawnPoint {
 }
 
 export interface PortalDefinition {
+  /** Optional opening treatment; defaults to the framed circular archway. */
+  visualStyle?: 'organic';
   id: string;
   label: string;
   subtitle?: string;
@@ -60,6 +62,8 @@ export interface WorldManifest {
   /** Side portals placed by the room builder (reserved across all variants). */
   customPortalSlots?: number;
   portals?: PortalDefinition[];
+  /** Explicit route endpoints; unlisted ends keep the catalog-order promenade. */
+  routeLinks?: Partial<Record<'entrance' | 'exit', Pick<PortalDefinition, 'targetWorldId' | 'targetSpawnId'>>>;
 }
 
 export interface RegistryFile {
@@ -327,6 +331,8 @@ export interface PortalVisualHandle {
   triggerYRange?: [number, number];
   /** Optional custom opening radius (m) for larger portals; defaults to PORTAL_RADIUS. */
   openingRadius?: number;
+  /** Custom boundary in aperture-centred XY coordinates, used for crossing checks. */
+  containsOpeningPoint?: (x: number, y: number, inset?: number) => boolean;
   /** Optional local Y center of the opening; defaults to PORTAL_CENTER_Y (or 0 when useFullOrientation is true). */
   portalCenterY?: number;
   /** Use the aperture's full 3D orientation (e.g. an overhead dome/ceiling portal) for framing and crossing. */
@@ -334,6 +340,8 @@ export interface PortalVisualHandle {
   /** Optional custom arrival spawn when entering this room via this route gate. */
   arrivalSpawn?: SpawnPoint;
   setProximity?: (proximity01: number) => void;
+  /** Scale the opening about its center without moving the doorway plane. */
+  setRevealScale?: (scale: number) => void;
   update?: (dt: number, elapsed: number) => void;
   dispose?: () => void;
 }
@@ -482,6 +490,8 @@ export interface WorldContext {
   registerCustomPortal: (handle: PortalVisualHandle) => void;
   /** Replace the default ring visual/placement for the engine's 'entrance' or 'exit' route gate. */
   customizeRouteGate?: (end: 'entrance' | 'exit', build: (gate: PortalDefinition) => PortalVisualHandle) => void;
+  /** Grow other doorways when this room becomes active; the arrival doorway stays open. */
+  setPortalReveal?: (settings: { initialScale: number; duration: number }) => void;
   /**
    * Pause, if this stretch of setup has run for a few milliseconds, so the browser
    * can draw a frame; otherwise return at once. Rooms load while the player walks

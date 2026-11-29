@@ -56,6 +56,13 @@ for (const room of rooms) {
       portalIds.add(link.id);
     }
   }
+  for (const [end, link] of Object.entries(room.routeLinks ?? {})) {
+    const target = rooms.find(candidate => candidate.id === link?.targetWorldId);
+    if (!['entrance', 'exit'].includes(end) || !target ||
+      !(['entrance', 'exit'].includes(link.targetSpawnId) || target.spawns?.[link.targetSpawnId])) {
+      errors.push(`${room.id} has an invalid route endpoint "${end}"`);
+    }
+  }
   const dir = join(root, 'worlds', room.id);
   const paths = await files(dir);
   if (!paths.includes(join(dir, 'index.ts'))) errors.push(`${room.id} needs index.ts`);

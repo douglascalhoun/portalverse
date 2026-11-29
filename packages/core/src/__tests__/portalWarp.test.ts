@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { afterAll, describe, expect, it } from 'vitest';
 import * as THREE from 'three/webgpu';
 import catalog from '../../../../registry.json';
 import type { PortalVisualHandle, RegistryFile } from '../types';
@@ -16,9 +16,12 @@ import {
 const rooms = (catalog as unknown as RegistryFile).worlds.filter(room => room.kind === 'local');
 const v = (x: number, y: number, z: number) => new THREE.Vector3(x, y, z);
 
+const roomGates = new Map<string, PortalVisualHandle[]>();
 function gates(roomId: string): PortalVisualHandle[] {
-  return routeGates(roomId, rooms).map(g => createArchwayPortal(g, { passage: true, routeGate: true }));
+  if (!roomGates.has(roomId)) roomGates.set(roomId, routeGates(roomId, rooms).map(g => createArchwayPortal(g, { passage: true, routeGate: true })));
+  return roomGates.get(roomId)!;
 }
+afterAll(() => { for (const handles of roomGates.values()) for (const handle of handles) handle.dispose?.(); });
 
 describe('warp zone', () => {
   it('fades from nothing at the circle to full strength at the centre', () => {

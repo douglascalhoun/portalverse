@@ -29,7 +29,7 @@ const localA = new THREE.Vector3();
 const localB = new THREE.Vector3();
 
 type PortalFrame = Pick<PortalVisualHandle, 'group' | 'aperture' | 'portal' | 'openingRadius' | 'portalCenterY' | 'useFullOrientation'>;
-type CrossingHandle = Pick<PortalVisualHandle, 'group' | 'aperture' | 'openingRadius' | 'portalCenterY' | 'useFullOrientation'>;
+type CrossingHandle = Pick<PortalVisualHandle, 'group' | 'aperture' | 'openingRadius' | 'portalCenterY' | 'useFullOrientation' | 'containsOpeningPoint'>;
 
 /** Depth of a world point along the portal normal, signed so the entry side is positive. */
 function depth(handle: Pick<PortalVisualHandle, 'group' | 'aperture'>, point: THREE.Vector3, side: CrossingSide, out: THREE.Vector3): number {
@@ -50,11 +50,11 @@ export function detectFeetCrossing(
   const radius = handle.openingRadius ?? PORTAL_RADIUS;
   let withinOpening: boolean;
   if (handle.useFullOrientation) {
-    withinOpening = Math.hypot(after.x, after.y) < radius - 0.1;
+    withinOpening = handle.containsOpeningPoint?.(after.x, after.y, .1) ?? (Math.hypot(after.x, after.y) < radius - 0.1);
   } else {
     const centerY = handle.portalCenterY ?? PORTAL_CENTER_Y;
     const radialDist = Math.hypot(after.x, after.y + 1.0 - centerY);
-    withinOpening = after.y >= -0.35 && radialDist < radius - 0.1;
+    withinOpening = after.y >= -0.35 && (handle.containsOpeningPoint?.(after.x, after.y + 1 - centerY, .1) ?? (radialDist < radius - 0.1));
   }
   if (!withinOpening) return null;
   if (before.z > 0 && after.z <= 0) return 1;
@@ -72,7 +72,7 @@ export function detectCameraCrossing(
   const after = handle.group.worldToLocal(localB.copy(camera));
   const radius = handle.openingRadius ?? PORTAL_RADIUS;
   const centerY = handle.useFullOrientation ? 0 : (handle.portalCenterY ?? PORTAL_CENTER_Y);
-  if (Math.hypot(after.x, after.y - centerY) >= radius - 0.1) return null;
+  if (!(handle.containsOpeningPoint?.(after.x, after.y - centerY, .1) ?? (Math.hypot(after.x, after.y - centerY) < radius - 0.1))) return null;
   if (before.z > 0 && after.z <= 0) return 1;
   if (!isOneWay(handle) && before.z < 0 && after.z >= 0) return -1;
   return null;

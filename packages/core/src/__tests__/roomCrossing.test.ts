@@ -23,8 +23,8 @@ const firstRoomId = rooms[0].id;
 const nextRoomId = routeGates(firstRoomId, rooms)[1].targetWorldId;
 const v = (x: number, y: number, z: number) => new THREE.Vector3(x, y, z);
 
-function gate(roomId: string, end: 'entrance' | 'exit'): PortalVisualHandle {
-  const definition = routeGates(roomId, rooms).find(g => g.id === end)!;
+function gate(roomId: string, end: string): PortalVisualHandle {
+  const definition = [...routeGates(roomId, rooms), ...(rooms.find(room => room.id === roomId)!.portals ?? [])].find(g => g.id === end)!;
   const handle = createArchwayPortal(definition, { passage: true, routeGate: true });
   handle.group.updateMatrixWorld(true);
   return handle;
@@ -157,7 +157,9 @@ describe('arriving in the next room', () => {
   it('lands every route crossing just inside the receiving gate, moving the same way', () => {
     for (const room of rooms) {
       for (const definition of routeGates(room.id, rooms)) {
-        const arrival = threshold(definition.targetSpawnId as 'entrance' | 'exit');
+        const arrival = ['entrance', 'exit'].includes(definition.targetSpawnId!)
+          ? threshold(definition.targetSpawnId as 'entrance' | 'exit')
+          : rooms.find(room => room.id === definition.targetWorldId)!.spawns[definition.targetSpawnId!];
         const yawDelta = crossingYawDelta(definition.yaw ?? 0, 1, arrival.yaw);
         const origin = v(...definition.position);
         const landing = v(...arrival.position);

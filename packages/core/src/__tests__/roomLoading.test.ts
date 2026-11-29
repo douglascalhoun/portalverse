@@ -7,6 +7,21 @@ import { PortalPreviews } from '../engine/PortalPreviews';
 import { PortalRipplePass } from '../engine/PortalRipplePass';
 import { RoomInstance } from '../engine/RoomInstance';
 
+// These cache scheduling tests exercise the legacy circular route in isolation.
+// The real crossing network has separate integration coverage in warpRooms.test.ts.
+vi.mock('../portal/sessionCatalog', async importOriginal => {
+  const actual = await importOriginal<typeof import('../portal/sessionCatalog')>();
+  return { sessionCatalog: { ...actual.sessionCatalog, worlds: actual.sessionCatalog.worlds.map(room =>
+    ({ ...room, routeLinks: undefined, portals: undefined })) } };
+});
+vi.mock('../portal/defineRoom', async importOriginal => {
+  const actual = await importOriginal<typeof import('../portal/defineRoom')>();
+  return { defineRoom: (...args: Parameters<typeof actual.defineRoom>) => {
+    const room = actual.defineRoom(...args);
+    return { ...room, manifest: { ...room.manifest, routeLinks: undefined, portals: undefined } };
+  } };
+});
+
 const emptyRoom = (id: string): WorldModule => defineRoom(id, { mount: () => {} });
 const flush = () => new Promise(resolve => setTimeout(resolve, 0));
 const now = () => Promise.resolve();

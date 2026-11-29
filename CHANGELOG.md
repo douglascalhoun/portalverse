@@ -2,6 +2,382 @@
 
 Notable changes and design decisions in **Portalverse**, newest first. Each section names the commit(s) it shipped in and the *why* behind each decision so contributors and their agents stay in sync across sessions.
 
+## Warp circuit — integrate the latest community rooms — Unreleased (2026-11-28)
+
+### Fixed
+
+- Production now mounts the approved Quiet Glow galaxy, forcefield and frozen Screen-4% reflection directly, with the saved 1%/3% floor opacity, 16× galaxy speed and flicker preset. Previously that design was available only through the development comparison loader, so a production build would have shown the early prototype. Comparison experiments and tuning panels stay development-only; fresh development sessions also start with the approved preset.
+
+### Changed
+
+- Merged main through `5df4248`, preserving Ember Havens, Resonance Hall, Singing Dunes, Palace loading improvements, and Sector 9 updates. The circuit now contains 18 polished rooms and three warp rooms: 21 unique locations and 24 visits when continuing straight.
+- Updated the README diagram, itinerary, opposite-door table and room list. Routing tests now derive the circuit length from the active catalog and verify every doorway still tours every room, with reciprocal links and no direct warp-to-warp connection.
+
+### Design & engineering decisions
+
+- Preserve the community's room order and existing warp junctions when integrating newly published rooms. Violet's forward doorway now leads through Resonance Hall and Singing Dunes before returning to the Reef. No Palace/Observatory swap or custom changes to other contributors' rooms were made.
+
+## Documentation — room map and warp-loop rules — Unreleased (2026-11-28)
+
+### Changed
+
+- Replaced the README's obsolete 14-room list with the current 15 polished rooms and three warp junctions. Added a Mermaid room graph, opposite-door table, complete straight-through itinerary, and an explanation of how turns rejoin the circuit.
+- Documented that the 18 unique locations produce 21 visits per full straight-through circuit because each warp room is visited on both axes. Explained reciprocal links, excluded comparison rooms, no direct warp-to-warp connections, and two-hop graph preloading.
+- Room ownership, room order and Palace Lagoon remain unchanged. This documents the implemented route rather than applying the proposed Palace/Observatory swap.
+
+## Portal crossings — growing organic reveal — Unreleased (2026-11-28)
+
+### Added
+
+- Local portal handoffs now grow the actual visible aperture into a full-screen, noise-shaped reveal over up to 0.32 seconds. Areas already inside the opening stay revealed. This covers third-person sideways camera handoffs that previously popped the remaining old-room scenery away.
+- The two views combine before the existing liquid warp and chromatic sampling, so they share one continuous effect. Crossings whose portal already fills the view bypass the reveal entirely.
+
+### Design & engineering decisions
+
+- Preserve one HDR outgoing frame, keep the destination live, and build a 256px nearest-aperture distance field once per partial-view handoff. Full-resolution single-channel coverage preserves the original contour; a fixed noise field keeps expansion monotonic. Detached portal pieces seed growth too. An off-screen opening starts at the nearest screen edge.
+- Reversing during a reveal captures its current composite before reusing the snapshot. Viewport resize and explicit room jumps cancel stale masks. The mobile-lite profile retains its existing direct rendering without this extra post-processing.
+- No second live room render runs throughout the transition. Additional costs are an HDR retained frame, a coverage texture, small distance-field buffers, one-time mask passes, and extra sampling during growth. The held outgoing perspective may be noticeable during fast camera movement; live browser timing remains to be measured.
+
+## Galaxy reflection — Screen at 4% — Unreleased (2026-11-28)
+
+### Changed
+
+- Set the reflection to Screen blending at 4% opacity for a faint luminous reflection. A one-time saved-settings migration applies this selection to existing browsers, preserving subsequent manual adjustments.
+
+## Galaxy reflection — additional blend modes — Unreleased (2026-11-28)
+
+### Added
+
+- Added Overlay, Subtract and Multiply to the reflection blend menu, alongside Add (previously Add glow), Screen and Normal. Every mode uses the existing opacity and soft edge masks, saves its selection, and reuses the same frozen galaxy photograph.
+
+### Design & engineering decisions
+
+- Overlay samples the current backdrop to apply the actual dark-channel multiply / light-channel screen formula. Overlay and Subtract copy the framebuffer while selected, without recapturing the galaxy; Subtract limits the removed light to prevent negative HDR values turning bright under tone mapping. Add, Screen, Normal and Multiply use hardware blending alone. Subtract and Multiply darken the existing scene, so their effect is naturally subdued over black space.
+
+## Quiet Glow — frozen galaxy photograph reflection — Unreleased (2026-11-28)
+
+### Added
+
+- Quiet Glow captures the actual galaxy meshes and particles once into a 1024px HDR texture per room mount. The photograph stays frozen; reflected view rays reproject it as the player moves. This replaces the simplified shader approximation that lost the galaxy's detail, without a recurring mirror render.
+- Added a small Reflection panel with Add glow, Screen and Normal blending plus independent opacity. Settings and panel visibility persist; the disabled full warp and jungle panels remain disabled.
+- A broad circular feather removes the photograph's rectangular boundary, and another feather fades it at the floor rim. Reflection is continuous across hexes, avoids repeated round highlights, and disappears at zero reflection opacity or when both floor opacity settings are zero.
+
+### Design & engineering decisions
+
+- The capture excludes portals, avatars and the floor, preserving only the real galaxy's stars, dust and luminous core. It shares source materials without taking ownership, restores renderer state after capture, and disposes its render target with the room. Planar reprojection is an approximation of the photographed 3D galaxy, deliberately trading exact depth for a single capture.
+
+## Warp galaxy — angled ambient light — Unreleased (2026-11-28)
+
+### Changed
+
+- Aimed the hemisphere fill toward each room's visible galaxy, with a stronger blue-white sky side and a dim blue underside. Strengthened the warm directional core light to bring out the avatar against space. Three.js derives hemisphere direction from position, not rotation.
+- This pass changes illumination of lit materials only. The Quiet Glow floor's bespoke reflections and the galaxy artwork remain as tuned; a reflected galaxy image would require a separate environment-map or floor-shader treatment.
+
+## Warp portal reveal — centered growth and small previews — Unreleased (2026-11-28)
+
+### Fixed
+
+- Portal reveals now scale around their fixed center instead of rising from the floor. Outlines and passage radii scale with them, while their centers stay still.
+- Inactive warp rooms reset their internal doors to 10%, including retained rooms that have already been visited. This fixes full-size interior doors appearing through the Abyss entrance before re-entry. The ordinary room's incoming window remains full-size; the arrival door opens immediately and the other doors grow over 0.5 seconds upon entering.
+
+## Warp arrivals — portal reveal and paused tuning panels — Unreleased (2026-11-28)
+
+### Changed
+
+- Disabled automatic mounting of both warp and jungle tuning panels, including their shortcuts. Saved visual settings still load; returning to either room no longer brings its controls back.
+- Warp-room portals start at 10% of the current size. On entry, the arrival portal stays fully expanded while the other doors smoothly expand to their current 80%-scale size over 0.5 seconds. Re-entering replays the reveal; preview time does not consume it. Ordinary-room portals stay fully expanded.
+- Reveal scaling updates the outlines, opening centers and passage checks together, leaving doorway planes and crossing transforms fixed.
+
+## Portals — 80% size trial — Unreleased (2026-11-28)
+
+### Changed
+
+- Scaled every organic portal opening and outline to 80%, anchored at floor level. Updated opening centers, passage checks and interaction radii to match. Portal transforms between rooms and the third-person transit corridors retain their existing positions and travel distances.
+
+## Warp rooms — unblock third-person portal crossings — Unreleased (2026-11-28)
+
+### Fixed
+
+- Added invisible doorway-width collision corridors behind all four warp gates. The 14 m disc previously stopped the avatar just 1.65 m past the 12 m portal plane, before the 5.6 m chase camera could cross and promote the destination. Corridors extend beyond the transit fallback depth, support backing out and slide along their sides; the visible floor and circular boundary away from gates stay unchanged.
+
+## All portals — Noise Bloom with a faint pale outline — Unreleased (2026-11-28)
+
+### Changed
+
+- All standard portals now use the shared organic Noise Bloom opening: ordinary room entrance/exit gates, manifest links, spawned portals and warp-room gates. Removed the old factory's colored rings, halos and bases so the selected look is consistent between worlds.
+- Set the original pale-blue outline (`#b5c8dc`) to 3% opacity across all presets, including Lumpy. A one-time browser migration applies it to saved presets and selects Noise Bloom while preserving their shape parameters. Later manual adjustments still save normally.
+- Extended the direct-render crossing handoff to use the organic opening's guaranteed solid central disk. This keeps near-threshold views seamless without assuming the noisy outer silhouette is convex or free of holes.
+
+## Warp portals — Noise Bloom default and outline styling — Unreleased (2026-11-28)
+
+### Changed
+
+- Preserved all evolving spiral/noise experiments in `205cd1c`, then selected **Noise · Bloom** as the shipped default following JP's preference. Existing saved selections and the comparison options remain available.
+- Added outline color and opacity controls, saved independently per portal preset and included in JSON exports. Both hide when the outline is disabled. Opacity is exact, including zero; approaching the portal no longer overrides it with proximity brightening.
+
+## Warp controls — actually hide irrelevant sliders — Unreleased (2026-11-28)
+
+### Fixed
+
+- Explicitly hide inactive slider rows with `display: none`. Their inline `display: block` had overridden the browser's default `hidden` styling, so the selection rules ran but irrelevant sliders remained visible. Regression coverage now checks display styling for both noise options and restores the appropriate controls when switching back to spiral designs.
+
+## Warp rooms — evolving whirlpool and Garden noise masks — Unreleased (2026-11-28)
+
+### Added
+
+- Preserved all prior portal studies, Living spiral, Lumpy preset and JSON exports in `74639f1` (**WIP: preserve portal studies — JP likes Galaxy Living Spiral best**), after a passing build and 647 tests.
+- Added **Galaxy · Flowing whirlpool**: a continuous logarithmic spiral field with independently evolving winding, width, reach and breakup. Controls are pitch, arm count, reach, thickness, shape evolution and arm breakup. A de-rotated comparison test checks that evolution actually changes the silhouette rather than merely rotating it.
+- Added Garden-inspired noise-mask experiments with independent blob scale, noise speed, amount, coverage and distortion controls. Their techniques and reference paths are documented in the noise variant folder.
+- Each option shows only its relevant controls. Living spiral retains the full layer/arm controls; layer spacing hides when there is only one layer. Settings remain independent per dropdown entry and flow into the JSON exports.
+
+### Design & engineering decisions
+
+- JP prefers Living spiral but found the familiar strips in other variants too recognizable, and the spiral too rigid and prone to tip artifacts. New attempts preserve that checkpoint and explore changing fields rather than rotating fixed silhouettes. Logarithmic spirals provide a mathematical starting curve; the evolving deformation is an artistic treatment, not a physical galaxy simulation.
+- The Garden text/page reveals use smoothed noise and a moving threshold. An agent inspected the actual source before adapting it for portal contours. New field options can refine contour/grid intersections with bounded secant steps, improving curved-tip positioning without altering the earlier studies.
+
+## Warp rooms — portal presets and JSON export — Unreleased (2026-11-28)
+
+### Added
+
+- Saved **Galaxy · Lumpy spiral** as a separate portal dropdown preset and JSON source: outline off, speed 4.8×, wobble 60%, three galaxy layers spaced 0.30 m apart, five arms, length 36%, thickness 0%, curl/morphing 100%, and blobby merging 63%. Its `description` preserves JP's feedback about lumpiness, odd bunching, occasional arm-tip tearing, and still looking sorta cool.
+- Every portal dropdown entry now remembers its own latest parameters, including entries that share the same underlying renderer. The browser saves the collection separately from floor/galaxy controls.
+- Added live **Portal JSON**, **Copy current JSON**, **Export all portals JSON**, and **Restore portal preset** controls. Export includes every option's ID, label, description and current portal-only settings; the shipped screenshot preset remains recoverable after edits.
+
+### Design & engineering decisions
+
+- JP wanted to preserve this exact exploratory result and its known visual flaws while continuing to adjust and compare other portals. Selecting another design now restores that design's settings instead of carrying arbitrary values between options. This is a preset/export change; the recorded shape and its quirks are preserved.
+
+## Warp rooms — layered living galaxy portals — Unreleased (2026-11-28)
+
+### Added
+
+- Added **Galaxy · Living spiral** with controls for **Galaxy layers** (1–3), **Layer spacing**, **Arms per galaxy** (2–8), **Arm length**, **Arm thickness**, **Spiral curl**, **Arm morphing**, and **Blobby merging**. Controls persist and appear only for this portal variation; the existing portal speed and outline settings still apply.
+- Each layer is a complete galaxy silhouette with arms distributed around its full circumference. Complete copies sit at separate depths and rotate at 100%, 67% and 41% of the portal speed, providing silhouette parallax as the player moves. Slightly larger rear copies show through foreground gaps. All layers use one live destination-window mesh and the existing destination camera.
+
+### Design & engineering decisions
+
+- JP clarified that levels mean whole overlapping galaxies, not extra arms or concentric arm bands. Layer count, arm count and physical spacing are therefore independent. Short, thick, softly joined arms produce blobby openings; long curling arms produce an explicit spiral. The central walking passage remains clear.
+- Shape sampling uses spatial bins; geometry bounds use drawn vertices rather than scanning oversized spare buffers. Three full animated galaxies remain more expensive than the single-plane comparison options. Offscreen renders and geometry/control tests cover layer depths, full-circumference coverage, parallax, extreme controls and the retained passage; live browser frame times remain unmeasured.
+
+## Warp rooms — unrestricted portal silhouettes and model studies — Unreleased (2026-11-28)
+
+### Changed
+
+- Removed the main opening's ground anchor and the orbiting shapes' ground clipping/fade. The aperture can extend below the transparent walkable floor; its lower lobes remain real destination windows. Portal positions, floor collision and routing are unchanged.
+- Added an isolated procedural-shape interface and catalog for the Codex, Claude and Gemini portal studies. Their named designs use the existing Portal variation dropdown, speed, wobble and outline controls, with per-design descriptions; floor and galaxy selection stays independent.
+- Codex's **Capillary drift** releases a pear-shaped bud from a swollen shoulder; **Undertow fold** opens a slit and peels off a broad crescent before reconnecting. Both preserve the main opening and use variable-width swept shapes rather than repeated round satellites.
+- Gemini's **Curl eddies** combines a flowing crescent with unequal stretched droplets; **Tidal coalescence** creates broad curved waves and channels with continuous field deformation. Both integrate with the shared outline toggle and below-floor destination windows.
+- Claude's **Galaxy whirlpool** provides broad rotating shoulders and a softly peeling crescent; **Tidal tail** extends and releases a longer trailing piece. These remain separate comparisons alongside the configurable layered spiral.
+
+### Design & engineering decisions
+
+- JP confirmed seamless connected windows work, but wanted more refined fluid silhouettes and a quiet galaxy-whirlpool impression without many literal arms. Each model is developing its own field while the shared mesher retains one destination view and one combined boundary. This also removes the artificial ground barrier visible against the infinite starfield.
+- Research includes Bridson, Hourihan and Nordenstam's [Curl-Noise for Procedural Fluid Flow](https://www.cs.ubc.ca/~rbridson/docs/bridson-siggraph2007-curlnoise.pdf), which motivates controllable procedural flow rather than a costly full fluid solver. Individual studies document their actual methods and sources separately.
+
+## Warp rooms — seamless lava portal variations — Unreleased (2026-11-28)
+
+### Added
+
+- Added a saved **Portal outline** checkbox and three new variations: **Lava · budding blobs**, **Lava · flowing ribbons**, and **Lava · ribbons + blobs**. Bodies swell, stretch, approach the main opening, merge and separate over time. Existing speed and wobble controls apply.
+- Orbiting shapes now use a smooth combined distance field, extracted as connected contours with holes and triangulated into one destination aperture. Overlapping pieces have no internal seam or rim; when outlines are enabled they follow only the combined boundaries. The original single opening keeps its exact, inexpensive geometry.
+
+### Design & engineering decisions
+
+- JP confirmed that seeing the next room through the detached pieces works, but disliked their outlines and requested lava-lamp merging. The previous orbiting-window version was committed first as `2d5df75`. The new checkbox can hide all rims, while a smooth union provides real geometry connections rather than overlapping windows. Walking still uses the main doorway, keeping tiny detached windows from triggering transit.
+- Contour extraction uses a bounded grid and skips distant shape calculations. A local warm benchmark measured approximately 1.7 ms per mixed-variation geometry update per portal; rendering uses the existing single destination view. Live browser and low-end performance remain unmeasured.
+
+## Warp rooms — portal variation controls and orbiting windows — Unreleased (2026-11-28)
+
+### Added
+
+- Added saved **Portal speed** (0–5×), **Portal wobble** (0–250%) and **Portal variation** controls in the development panel. Variations are the liked organic opening, orbiting strips, orbiting blobs, or both. Defaults retain the liked opening at 1× speed and 100% wobble; zero speed freezes motion and zero wobble rounds the main opening.
+- Added three tapered orbiting strips and four small organic blobs as optional disconnected parts of the same aperture mesh. They show the same spatially aligned destination view as the main opening, with no additional portal cameras. They taper out near the floor; only the main opening accepts walking crossings.
+
+### Design & engineering decisions
+
+- JP wanted to compare motion and shape variations, including detached pieces that reveal the room beyond. Keeping them in one aperture preserves consistent preview sampling and material ownership. The integrated animation clock avoids jumps when changing speed and does not advance twice for repeated render views. All four warp-room gates and their preview mounts share the chosen controls; the liked checkpoint remains `7bbfcc0`.
+
+## Warp rooms — organic, frameless portals — Unreleased (2026-11-28)
+
+### Changed
+
+- All four doorways in each warp room now use a softly morphing, slightly lumpy circular opening with a thin neutral rim. Removed the large colored rings, orbiting halos, side supports, sill and colored point light from these doorways.
+- The opening's planar geometry itself changes, so destination windows, snapshot silhouettes and ray hits share its boundary. Crossing checks use the same animated radial profile. The bottom stays at floor level; positions, destinations and one-way behavior remain unchanged.
+
+### Design & engineering decisions
+
+- JP reviewed the organic outline and said “I really like this.” Preserve this version as the liked WIP checkpoint for further refinement.
+- JP requested a refined, organic, almost metaball-like circle instead of architectural portal frames. A few slow radial harmonics keep the silhouette round and gently alive without moving its plane or distorting the destination view. This is opt-in for the warp rooms; other rooms retain their existing portals. The generic geometry also avoids the preview renderer's convex-circle-only direct-render shortcut.
+
+## Warp rooms — saved Quiet glow WIP preset — Unreleased (2026-11-28)
+
+### Changed
+
+- Saved JP's selected Quiet glow settings as its selection preset: default opacity 1%, active opacity 3%, galaxy speed 16×, flicker brightness 29–117%, flicker speed 0.7× and pattern scale 4.9×. Presets now support the flicker controls as well as opacity and galaxy speed.
+
+### Design & engineering decisions
+
+- Checkpoint the screenshot's preferred look for continued iteration, keeping all comparison designs available and the controls development-only.
+
+## Warp rooms — flicker pattern scale and even floor — Unreleased (2026-11-28)
+
+### Changed
+
+- Added **Flicker pattern scale** (0.1–10×) to Quiet glow. It scales both overlapping smooth noise layers spatially; larger values create broader correlated patches without changing flicker speed. The setting persists with the other controls.
+- Removed Quiet glow's lighter cross-shaped portal lanes and doorway floor highlights, including their extra opacity and illumination. Original comparison designs and portal routing remain unchanged.
+
+### Design & engineering decisions
+
+- JP wanted to control the flicker's pattern size and remove the visible cross streets. The new control changes patch size directly (1× retains the previous pattern), while Quiet glow now uses the same floor treatment across both portal axes.
+
+## Warp rooms — Quiet glow flicker controls — Unreleased (2026-11-28)
+
+### Added
+
+- Added live Flicker min brightness, Flicker max brightness and Flicker speed sliders for **Prism · Quiet glow**, saved with the existing controls. Brightness spans 0–500%; speed spans 0–8×, with zero freezing flicker. Crossed brightness endpoints move together to preserve a valid range.
+- Broadened the initial flicker range to 5–150% and increased its variation so it is visible at the preferred low floor opacity. Speed uses an integrated clock so adjusting it does not jump the pattern. Equal brightness endpoints give steady rim light; both zero remove the added flicker light.
+
+### Design & engineering decisions
+
+- JP could not see the fixed subtle flicker and requested direct control over its low/high brightness and speed. These controls affect only Quiet glow's outlines, retaining floor opacity and galaxy speed as independent settings.
+
+## Warp rooms — Prism Quiet glow option — Unreleased (2026-11-28)
+
+### Added
+
+- Added **Prism · Quiet glow**, derived directly from Claude Prism slab. It reduces the reflected light responsible for round pane highlights by 96.5%, adds gentle spatially varying flicker on the hex outlines, and retains Prism's galaxy, glass, bevels and underfloor wisps.
+- Selecting this option loads JP's reference settings: 3% default opacity, 5% active opacity and 16× galaxy speed. Sliders remain editable and persisted; presets apply only on explicit selection, not on mount or reload. Other options remain available.
+
+### Design & engineering decisions
+
+- JP chose the original Prism at very low opacity as the preferred base. This is a separate named variation rather than another change to the fluid experiment. The adjustment targets the round reflections and outline light specifically.
+
+## Warp rooms — quiet, viscous energy in the hex frames — Unreleased (2026-11-28)
+
+### Changed
+
+- Replaced bright travelling streaks and orbiting dye sources with a pre-existing, faint plasma pool. Frame shading displays the advected pool density directly; walking pushes it locally, viscosity smooths the disturbance, and drag settles it after stopping. Idle drift is barely perceptible.
+- Reduced frame, pane and underfloor emission; removed animated flow-map detail and hot pulses. Kept the current-position reveal so disturbed material cannot leave an illuminated trail. Arrival and teleport no longer inject false movement impulses.
+
+### Design & engineering decisions
+
+- JP clarified the target as thick energy resting in shallow channels, gently disturbed by walking through it. Movement should rearrange existing plasma rather than create an energetic light show. The solver now provides that interaction directly, with tests distinguishing idle, walking and settling states.
+
+## Warp rooms — Prism energy-field experiment — Unreleased (2026-11-28)
+
+### Added
+
+- Added **Prism · Energy field** to the development-only design selector, retaining all five approved examples. It reuses Claude Prism's galaxy and underfloor wisps, with luminous plasma panes and fluid-driven light inside the hex frames instead of glass reflections and refraction.
+- A 64×64 velocity/pressure solver advects two charge fields at 30 Hz. Interpolated textures smooth the animation between simulation steps; previews and high flight do not run the solver. The current player position bounds the reveal, preventing an illuminated footstep trail while charge and turbulence vary its shape.
+
+### Design & engineering decisions
+
+- JP preferred Prism as the starting point but wanted energy panes and subtle kinetic frames. The existing alternatives were checkpointed in `e4a4f97` before this experiment. The fluid approach follows the advection/pressure technique in the local garden-portfolio liquid title and the supplied fluidsimulation.net reference, implemented here with small owned CPU arrays and textures rather than extra full-screen render passes per portal.
+- The floor still ends at 14 m, supports both opacity controls (including complete invisibility at zero), and preserves routing and collision. The new design remains excluded from production pending visual selection.
+
+## Warp rooms — multi-model design comparison — Unreleased (2026-11-28)
+
+### Added
+
+- A development-only Model / design selector for five independently authored floor-and-galaxy treatments: Codex Perihelion, Claude Prism slab / Iridescent foam, and Gemini Prism Strata / Aether Vortex. The previous design remains available as the comparison baseline; shared opacity and galaxy-speed controls apply live.
+- Safe async switching retains the current design while the next initializes, disposes superseded results, and cleans up owned resources when leaving. Preview rooms use the selected treatment as well.
+
+### Design & engineering decisions
+
+- JP requested Codex, Claude and Gemini at high or extra-high effort to produce substantially different, impressive forcefield floors and galaxies with perceivable depth and differential motion. Each contender owns an independent module; the comparison UI is isolated from production until a design is chosen.
+
+## Warp rooms — continuous reveal field and floor comparison controls — Unreleased (2026-11-28)
+
+### Changed
+
+- Replaced all stored footstep impacts and cell-by-cell propagation with a continuous per-fragment field centred exactly on the player. The floor reveals walkable space around the player, with no expanding rings, quantized activation or lingering trail.
+- Added three live floor treatments: Soft glass (default), Silk veil (gently irregular, drifting reveal), and Luminous edges (clearer centres and brighter outlines). All retain the polished edge-opacity gradient and the exact outer-disc boundary.
+- Warp controls now use **K**, leaving H to the game's Help panel. Added a Floor effect dropdown and independent Default opacity / Active opacity sliders alongside Galaxy speed. The visible button also opens the panel; settings persist locally and remain excluded from production.
+
+### Design & engineering decisions
+
+- JP clarified the effect should reveal a place to walk rather than record past footsteps. The spatial field now follows the current player position without easing its centre, while presence alone fades on flight/preview transitions. Every fragment of the static honeycomb samples the continuous field, avoiding both whole-cell stepping and ring crests.
+- Opacity sliders directly control alpha without reciprocal compensation in radiance; setting both to zero truly removes the floor. Tests cover the K shortcut, unchanged H behavior, live dropdown/slider updates, persistence, cleanup, settings bounds and the absence of position lag.
+
+## Warp rooms — neighbour-lit hexagons and galaxy speed control — Unreleased (2026-11-28)
+
+### Changed
+
+- Removed the circular footstep crests. Steps now activate entire hexagons in outward neighbour-hop order, with staggered attack and fade. Light stays inside cells and stops at the existing outer circle.
+- Added a broad opacity gradient from dense luminous cell edges to clear centres, inspired by the edge falloff in the supplied shield texture.
+- Added development-only Warp controls (H), with a saved 0–100× Galaxy speed slider. Zero pauses; the default is 6× the original almost imperceptible motion. An integrated animation clock makes speed changes continuous without snapping the galaxy to a new orientation. Production excludes the controls and browser preferences.
+
+### Design & engineering decisions
+
+- JP wanted hexagonal neighbours to carry the activation rather than a smooth circular wave, plus more readable motion and more polished cell edges. The propagation now uses the hex lattice's graph distance; galaxy control changes only the animation clock and preserves the distinct layer rates.
+
+## Warp rooms — layered galaxy drift and footstep shield floor — Unreleased (2026-11-28)
+
+### Changed
+
+- Added almost imperceptible differential rotation to the galaxy's luminous disk, dust and star clusters. Background stars remain fixed; the three layers move at distinct speeds to give the overhead structure a subtle sense of depth.
+- Matched the floor geometry to the outer 14 m guide circle. Hexagons and all floor shading stop there. A faint translucent surface stays visible everywhere inside it.
+- Walking now leaves overlapping expanding impacts, with bright ring crests, soft halos, fine shader bands and temporarily filled hexagonal cells. Impacts are anchored to each footstep, fade after 2.8 seconds and do not emit while idle, flying or in portal previews. Teleports reset the step origin.
+
+### Design & engineering decisions
+
+- JP wanted more of the supplied Bruno shield/galaxy references' motion and layered shader richness. This continues the independent procedural implementation, adding differential motion and a bounded eight-impact buffer rather than copying example code or assets.
+- The floor uses normal alpha blending with HDR local glow: a ripple can make cells visibly more solid, while retaining a transparent baseline. Keeping the glow local avoids smearing the crisp starfield with global bloom. Routing and collision stay unchanged.
+
+## Warp rooms — infinite starfield and NGC 4536 sky — Unreleased (2026-11-28)
+
+### Changed / Added
+
+- Replaced the stone rotunda, columns, orbital crown, fog and opaque floor in all three junctions. Each is now open space: crisp stars in every direction, including below, and a large inclined spiral modelled on Hubble's NGC 4536 overhead. The galaxy has a cream-peach core, brown dust lanes, blue-white arms and sparse pink HII knots. Jade, Amber and Violet each see the same galaxy from a different direction.
+- The floor is a single additive hexagonal glow field, nearly invisible. It lights up softly within about 4.5 m of the player's feet and fades at the rim cell by cell. Faint promenade lines, side-axis dashes and the centre and edge rings stay as subtle orienting cues. The glow follows only the active player and fades in previews and while flying.
+- Added `docs/warp-starfield-design.md` covering sources, rendering choices, limitations and a realism checklist, and updated the junctions' `CREDITS.md`.
+
+### Design & engineering decisions
+
+- JP wanted an inspiring interlude: endless, crisp, falling-forever space with the galaxy as the hero and nothing bulky around it. The sky is one `scene.backgroundNode` that depends only on view direction. It sits at infinity with no dome, horizon or far-plane edge, works the same through every portal preview, and draws no geometry. Stars are pixel-sized Gaussians on a solid-angle-corrected cube-sphere grid. They are stable (no streaks or twinkle) and thin out in small previews rather than aliasing.
+- The galaxy is continuous surface brightness on a real tilted disk plane: a log spiral, bulge, disk, rings and wavelength-dependent dust reddening. It is deliberately not particle rings, so it reads as filled and dusty rather than as dots. The palette follows NASA/ESA observational composites, sampled from JP's reference image, not literal eye colour.
+- The floor takes the shield lesson's ideas (additive energy surface, per-cell threshold reveal, slow shimmer) and reimplements them analytically. No lesson code or assets are included. Routing, portal positions, walk radius, level terrain and collision are unchanged. The sense of infinity is visual only.
+- Tests check: no fog or opaque meshes; sky set and cleared; galaxy placement; glow following the active player and inert in previews; and the existing routing, crossing and cleanup coverage. Shaders were compiled to WGSL and validated with naga, using a temporary offscreen harness that was not committed.
+
+## Warp rooms — one self-crossing circuit — Unreleased (2026-11-28)
+
+### Changed / Added
+
+- Replaced one-way side shortcuts with reciprocal connections. The original fifteen polished rooms remain in order; the circuit now passes through each warp room twice, once along each opposite-door pair. Its 21 crossings complete a lap with no duplicated destination rooms and no warp-to-warp edges.
+- Added east–west junction passes between Jungle and Apartment, Palace and Laser Arena, and Honey Hood and Sector 9. Original north–south junction passes stay in place. Turning selects another position/direction on the same circuit; continuing straight from any doorway visits every polished room and returns through the opposite door.
+- Added explicit manifest route endpoints with catalog-order fallback for ordinary rooms and isolated comparison tours. Preloading now follows actual graph connections within the existing depth budget; cached previews have separate east/west arrival views.
+- Added an interactive folded-circuit diagram in `docs/diagrams/warp-circuit.html` with straight/left/right travel and a full-lap trace, using the actual route data.
+
+### Design & engineering decisions
+
+- JP clarified that running straight must reach every room, even after choosing a side portal. Three separate loops would not satisfy that. Threading one circuit through both axes of each junction satisfies the all-rooms lap while retaining the existing room order, compact hubs, and polished-only catalog.
+- Tests trace all 42 directed doorway starts, verify reciprocal links, exact opposite-door returns, all fifteen rooms once per lap, both axes of all three junctions, graph-based preloading, distinct side snapshots, comparison tours, and diagram/data consistency.
+
+## Warp rooms — compact crossings and direct room shortcuts — Unreleased (2026-11-28)
+
+### Changed
+
+- Moved all four portals to a 12 m radius, reducing the straight-through crossing from 72.5 m to 24 m. Reduced the floor, colonnade, inlays, and orbital crown to fit the closer doorways.
+- Removed all warp-to-warp links. Jade shortcuts to Laser Arena and Honey Hood; Amber to Jungle Path and Sector 9; Violet to Apartment and Alpine Snow Run. Every doorway now leads directly to a polished non-warp room, while the original north–south chain remains intact.
+
+### Design & engineering decisions
+
+- JP wanted a tighter junction with actual destination rooms around it. Custom route gates use exact compact doorway anchors for previews and continuous crossings, plus inset spawn positions for safe teleports. Existing destination rooms and their return routes remain unchanged; side portals are direct shortcuts into their normal entrance.
+- Tests verify the 24 m crossing, safe arrivals from both directions, direct non-warp targets, and preloading of the new destinations.
+
+## Warp rooms — circular junctions in the polished-room tour — Unreleased (2026-11-28)
+
+### Added / Changed
+
+- Added Jade, Amber, and Violet Warp Rooms after every five polished rooms. The original fifteen rooms retain their order; entrance and exit stay opposite each other at the standard thresholds. Walking straight now takes Abyss → Jade → Visage, Redwood Grove → Amber → Observatory, or Starlight Pavilion → Violet → Reef.
+- Each circular stone rotunda has two side portals to the other junctions, creating shortcuts across the loop. Reciprocal doorway spawns preserve continuous crossings and allow immediate returns. Archived and comparison rooms remain outside the network.
+- Added level stone floors, continuous promenade inlays, contrasting side-path markers, open colonnades, and slow orbital crowns. All three variants use shared procedural architecture with separate per-mount resources and their own quiet soundtrack mixes.
+- Portal preloading now pins static side destinations along with route neighbors, so junction shortcuts warm before approach without recursively loading the whole graph.
+
+### Design & engineering decisions
+
+- JP wanted warp rooms inserted into the existing chain: entering and continuing straight must lead to the same next room as before. Sideways travel is optional; no central obstruction, menu, or mandatory turn interrupts the promenade.
+- Reuse existing manifest links, crossing transforms, and preview infrastructure instead of replacing the route model. Add coverage for polished-only connectivity, reciprocal warp landings, both straight-through directions, off-chain loading, floor/collision clearance, and resource disposal.
 ## Room events, and sandbending shared; the ruins weathered (2026-11-28)
 
 ### Added

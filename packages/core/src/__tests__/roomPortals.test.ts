@@ -16,6 +16,7 @@ import { framePortal, portalPixels, PortalPreviews } from '../engine/PortalPrevi
 import { WorldRegistry } from '../portal/registry';
 import catalog from '../../../../registry.json';
 import { catalogForTour } from '../portal/roomTour';
+import { WARP_GATE_RADIUS } from '../rooms/warpRoom';
 
 describe('room modules', () => {
   it('aligns custom doorway previews with the gate while retaining a separate safe landing', async () => {
@@ -44,9 +45,11 @@ describe('room modules', () => {
     for (const id of localIds) {
       const room = await registry.loadWorld(id);
       expect(room.manifest).toEqual(registry.getManifest(id));
-      // Palace Lagoon enters through its courtyard; other rooms use the standard gate.
+      // Palace has a courtyard landing; compact junctions use their closer entrance.
       const arrival = id === 'eric-palace-lagoon'
         ? { position: [-12.18, 0.02, 60.06], yaw: -0.7191 }
+        : ['jp-warp-jade', 'jp-warp-amber', 'jp-warp-violet'].includes(id)
+          ? { position: [0, 0, WARP_GATE_RADIUS - 0.5], yaw: 0 }
         : { position: threshold('entrance', 0.5).position, yaw: 0 };
       expect(room.manifest.spawns.default).toMatchObject(arrival);
     }
@@ -144,8 +147,8 @@ describe('portal perspective', () => {
   });
 });
 
-it('links the rooms in catalog order and back to the start', () => {
-  const rooms = catalogForTour(catalog as unknown as RegistryFile, '').worlds;
+it('uses catalog order as the default when explicit endpoints are absent', () => {
+  const rooms = catalogForTour(catalog as unknown as RegistryFile, '').worlds.map(room => ({ ...room, routeLinks: undefined }));
   const order = rooms.filter(r => r.kind === 'local').map(r => r.id);
   expect(order.length).toBeGreaterThanOrEqual(2);
   expect(new Set(order).size).toBe(order.length);
@@ -157,14 +160,15 @@ it('links the rooms in catalog order and back to the start', () => {
 });
 
 it('gives each local room reciprocal entrance and exit thresholds five sprint seconds apart', () => {
-  const rooms = (catalog as unknown as RegistryFile).worlds;
+  const rooms = catalogForTour(catalog as unknown as RegistryFile, '').worlds;
   for (const room of rooms.filter(room => room.kind === 'local')) {
     const gates = routeGates(room.id, rooms);
     expect(gates.map(g => g.id)).toEqual(['entrance', 'exit']);
     expect(gates[0].position[2] - gates[1].position[2]).toBe(ROUTE_LENGTH);
     expect(ROUTE_LENGTH / RUN_SPEED).toBe(5);
     for (const gate of gates) {
-      const opposite = routeGates(gate.targetWorldId, rooms).find(p => p.id === gate.targetSpawnId)!;
+      const destination = rooms.find(room => room.id === gate.targetWorldId)!;
+      const opposite = [...routeGates(destination.id, rooms), ...(destination.portals ?? [])].find(p => p.id === gate.targetSpawnId)!;
       expect(opposite.targetWorldId).toBe(room.id);
       expect(threshold(gate.id as 'entrance' | 'exit').position).toEqual(gate.position);
     }
@@ -190,7 +194,8 @@ it('promotes the same in-flight preview and transfers disposal to the active sce
 });
 
 it('synchronously hands over a resolved preview via takeReady without disposing it', async () => {
-  const instance = { dispose: vi.fn(), deactivate: vi.fn(), portals: [] } as unknown as RoomInstance;
+  const instance = { dispose: vi.fn(), deactivate: vi.fn(), portals: [],
+    module: { manifest: { id: 'fishpond', spawns: {} } } } as unknown as RoomInstance;
   // The stand-in room has no scene, so its preparation steps warn and are skipped.
   const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
   const mount = vi.spyOn(RoomInstance, 'mount').mockResolvedValue(instance);
