@@ -24,7 +24,7 @@ export const organicPortalDefaults: OrganicPortalSettings = {
   ...spiralDefaults,
   ...portalExperimentDefaults,
   portalSpeed: 1, portalWobble: 1, portalVariation: 'noise-bloom', portalOutline: true,
-  portalOutlineColor: '#b5c8dc', portalOutlineOpacity: .52,
+  portalOutlineColor: '#b5c8dc', portalOutlineOpacity: .03,
 };
 let current = { ...organicPortalDefaults };
 const listeners = new Set<(settings: OrganicPortalSettings) => void>();

@@ -8,6 +8,8 @@ import { PORTAL_CENTER_Y, PORTAL_RADIUS } from '../portal/roomLayout';
 const SEGMENTS = 160;
 const RADIUS = PORTAL_RADIUS - .08;
 const BOUND = PORTAL_RADIUS + .3;
+export const ORGANIC_PORTAL_SCALE = .8;
+const CENTER_Y = PORTAL_CENTER_Y * ORGANIC_PORTAL_SCALE;
 
 /** A gently breathing radial opening, free to extend below the transparent floor. */
 export function organicPortalRadius(angle: number, elapsed: number, phase = 0, wobble = 1): number {
@@ -30,6 +32,8 @@ export function createOrganicPortal(portal: PortalDefinition, options: { passage
   const phase = hash % 1000 / 1000 * Math.PI * 2;
   let elapsed = 0, previousElapsed: number | undefined;
   let settings = { ...organicPortalDefaults };
+  let revealScale = 1;
+  const triggerCenter = new THREE.Vector3(portal.position[0], portal.position[1] + CENTER_Y, portal.position[2]);
   let merged: PortalMetaballs | undefined;
   let layered: LayeredSpiralPortal | undefined;
   const geometry = new THREE.BufferGeometry();
@@ -56,18 +60,23 @@ export function createOrganicPortal(portal: PortalDefinition, options: { passage
   const material = new THREE.MeshBasicMaterial({ color: '#101b2c', side });
   const aperture = new THREE.Mesh(geometry, material);
   aperture.name = 'Organic portal opening';
-  aperture.position.y = PORTAL_CENTER_Y;
+  aperture.position.y = CENTER_Y;
+  aperture.scale.setScalar(ORGANIC_PORTAL_SCALE);
   aperture.userData.portalId = portal.id;
   aperture.userData.oneWay = oneWay;
   if (options.routeGate) aperture.userData.routeGate = true;
   const rimMaterial = new THREE.MeshBasicMaterial({ color: '#b5c8dc', transparent: true, opacity: .52, depthWrite: false, side });
   const rim = new THREE.Mesh(rimGeometry, rimMaterial);
   rim.name = 'Organic portal fine rim';
-  rim.position.y = PORTAL_CENTER_Y;
+  rim.position.y = CENTER_Y;
+  rim.scale.setScalar(ORGANIC_PORTAL_SCALE);
   // Not a selectable surface or a physical obstacle.
   rim.raycast = () => {};
   group.add(aperture, rim);
   const reshape = () => {
+    // Every variant retains the radial base. This inscribed disk is guaranteed
+    // solid even when the surrounding noise has holes or detached pieces.
+    aperture.userData.portalCoreRadius = RADIUS + .08 * (1 - Math.min(settings.portalWobble, 1)) - .22 * settings.portalWobble;
     rim.visible = settings.portalOutline;
     rimMaterial.color.set(settings.portalOutlineColor);
     rimMaterial.opacity = settings.portalOutlineOpacity;
@@ -108,13 +117,21 @@ export function createOrganicPortal(portal: PortalDefinition, options: { passage
   const unsubscribe = observeOrganicPortalSettings(value => { settings = { ...value }; reshape(); });
   // Crossing uses the same angular boundary as the rendered fan, with a small inset.
   const containsOpeningPoint = (x: number, y: number, inset = .1) =>
-    Math.hypot(x, y) < organicPortalRadius(Math.atan2(y, x), elapsed, phase, settings.portalWobble) - inset;
+    Math.hypot(x, y) < organicPortalRadius(Math.atan2(y, x), elapsed, phase, settings.portalWobble) * ORGANIC_PORTAL_SCALE * revealScale - inset;
   let disposed = false;
   return {
     portal, group, aperture, passage: options.passage ?? true,
-    triggerCenter: new THREE.Vector3(portal.position[0], portal.position[1] + PORTAL_CENTER_Y, portal.position[2]),
-    triggerRadius: portal.triggerRadius ?? PORTAL_RADIUS,
+    triggerCenter,
+    get triggerRadius() { return (portal.triggerRadius ?? PORTAL_RADIUS * ORGANIC_PORTAL_SCALE) * revealScale; },
+    get openingRadius() { return PORTAL_RADIUS * ORGANIC_PORTAL_SCALE * revealScale; },
+    portalCenterY: CENTER_Y,
     containsOpeningPoint,
+    setRevealScale(value) {
+      revealScale = Number.isFinite(value) ? THREE.MathUtils.clamp(value, .01, 1) : 1;
+      aperture.scale.setScalar(ORGANIC_PORTAL_SCALE * revealScale);
+      rim.scale.copy(aperture.scale);
+      // Reveal about the existing center; only the radius changes.
+    },
     update: (_dt, seconds) => {
       if (disposed || !Number.isFinite(seconds) || (previousElapsed !== undefined && seconds < previousElapsed)) return;
       const delta = previousElapsed === undefined ? Math.max(0, seconds) : seconds - previousElapsed;

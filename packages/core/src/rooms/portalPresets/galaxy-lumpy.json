@@ -4,7 +4,7 @@
   "description": "It's lumpy. Sometimes the arms bunch up oddly, and there are odd tearing artifacts at the ends of the arms that don't look great. But it looks sorta cool.",
   "settings": {
     "portalVariation": "galaxy-spiral",
-    "portalOutline": false,
+    "portalOutline": true,
     "portalSpeed": 4.8,
     "portalWobble": 0.6,
     "portalSpiralLevels": 3,

@@ -30,6 +30,9 @@ export class RoomInstance {
   private readonly activation: Array<() => void | (() => void)> = [];
   private activeCleanups: Array<() => void> = [];
   private spawnOverride?: SpawnPoint;
+  private portalReveal?: { initialScale: number; duration: number };
+  private revealElapsed = 0;
+  private revealArrival?: string;
   private readonly routeGateSpawns = new Map<'entrance' | 'exit', SpawnPoint>();
   private readonly routeGateAnchors = new Map<'entrance' | 'exit', SpawnPoint>();
   private readonly updates: Array<(dt: number, elapsed: number) => void> = [];
@@ -85,6 +88,7 @@ export class RoomInstance {
         addPortal: portal => registerCustom(createArchwayPortal(portal, { passage: true })),
         registerCustomPortal: registerCustom,
         customizeRouteGate: (end, build) => { routeGateBuilders.set(end, build); },
+        setPortalReveal: settings => { room.portalReveal = { ...settings }; },
         addPlatform: bounds => room.platforms.push(bounds),
         setTerrainHeight: fn => { room.terrainHeight = fn; },
         allowFalling: (settings = {}) => { room.falling = { ...settings }; },
@@ -116,6 +120,7 @@ export class RoomInstance {
           register(createArchwayPortal(gate, { passage: true, routeGate: true }));
         }
       }
+      if (room.portalReveal) for (const portal of room.portals) portal.setRevealScale?.(room.portalReveal.initialScale);
       return room;
     } catch (error) {
       room.dispose();
@@ -128,12 +133,17 @@ export class RoomInstance {
   }
 
   /** Make this the room the player is in and start its player-only behavior. */
-  activate(enter: (portal: PortalDefinition) => void, player: PlayerView | null = null): void {
+  activate(enter: (portal: PortalDefinition) => void, player: PlayerView | null = null, arrivalPortalId?: string): void {
     this.enter = enter;
     this.player = player;
     if (this.active) return;
     this.active = true;
     this.clock.mode = 'active';
+    if (this.portalReveal) {
+      this.revealElapsed = 0;
+      this.revealArrival = arrivalPortalId;
+      for (const portal of this.portals) portal.setRevealScale?.(portal.portal.id === arrivalPortalId ? 1 : this.portalReveal.initialScale);
+    }
     for (const fn of this.activation) {
       try {
         const cleanup = fn();
@@ -149,6 +159,9 @@ export class RoomInstance {
     if (!this.active) return;
     this.active = false;
     this.clock.mode = 'preview';
+    // The incoming window belongs to the neighboring room and stays full-size.
+    // Doors seen inside this inactive room must already be small before entry.
+    if (this.portalReveal) for (const portal of this.portals) portal.setRevealScale?.(this.portalReveal.initialScale);
     this.player = null;
     this.enter = noEntry;
     const cleanups = this.activeCleanups.reverse();
@@ -172,6 +185,12 @@ export class RoomInstance {
   update(dt: number, elapsed: number): void {
     this.clock.time = elapsed;
     this.clock.dt = dt;
+    if (this.active && this.portalReveal && this.revealElapsed < this.portalReveal.duration) {
+      this.revealElapsed = Math.min(this.portalReveal.duration, this.revealElapsed + Math.max(0, dt));
+      const t = this.revealElapsed / this.portalReveal.duration;
+      const scale = this.portalReveal.initialScale + (1 - this.portalReveal.initialScale) * t * t * (3 - 2 * t);
+      for (const portal of this.portals) if (portal.portal.id !== this.revealArrival) portal.setRevealScale?.(scale);
+    }
     for (const fn of this.updates) fn(dt, elapsed);
   }
 

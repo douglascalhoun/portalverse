@@ -3,6 +3,19 @@ import { organicPortalDefaults, portalVariations } from '../engine/organicPortal
 import { PortalPresetBook, portalPresetDefaults, portalSettings } from '../rooms/portalPresets';
 import lumpy from '../rooms/portalPresets/galaxy-lumpy.json';
 
+it('applies the pale 3% outline to every saved preset without changing its shape controls', () => {
+  const book = new PortalPresetBook({ ...organicPortalDefaults, portalNoiseScale: 2.4, portalOutlineColor: '#ff0000', portalOutlineOpacity: .8, portalOutline: false });
+  const before = book.export();
+  book.applyOutlineDefaults();
+  for (const entry of book.export().portals) {
+    expect(entry.settings).toEqual({ ...before.portals.find(p => p.id === entry.id)!.settings,
+      portalOutline: true, portalOutlineColor: '#b5c8dc', portalOutlineOpacity: .03 });
+  }
+  book.remember({ ...book.current.settings, portalOutlineOpacity: .12 });
+  const restored = new PortalPresetBook(organicPortalDefaults, book.export());
+  expect(restored.current.settings.portalOutlineOpacity).toBe(.12);
+});
+
 it('preserves the screenshot as a separate restorable preset with the requested notes', () => {
   const book = new PortalPresetBook(organicPortalDefaults);
   expect(book.select('galaxy-lumpy')).toEqual(portalSettings(lumpy.settings));

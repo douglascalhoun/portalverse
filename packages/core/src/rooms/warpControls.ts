@@ -19,6 +19,16 @@ const portalKey = 'portalverse.portal.presets.v1';
 let savedPortals: unknown;
 try { savedPortals = JSON.parse(localStorage.getItem(portalKey) ?? 'null'); } catch { /* Start from current controls. */ }
 const portalBook = new PortalPresetBook(settings, savedPortals);
+// Apply JP's chosen global look once, including browsers with older preset edits.
+const outlineStyleKey = 'portalverse.portal.pale-outline-3pct.v1';
+try {
+  if (localStorage.getItem(outlineStyleKey) !== 'applied') {
+    portalBook.applyOutlineDefaults();
+    portalBook.select('noise-bloom');
+    localStorage.setItem(portalKey, JSON.stringify(portalBook.export()));
+    localStorage.setItem(outlineStyleKey, 'applied');
+  }
+} catch { /* Defaults still apply when storage is unavailable. */ }
 settings = normalizeWarpSettings({ ...settings, ...portalBook.current.settings });
 const listeners = new Set<(settings: WarpSettings) => void>();
 export function observeWarpSettings(listener: (settings: WarpSettings) => void): () => void {

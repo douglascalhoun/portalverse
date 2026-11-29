@@ -7,6 +7,8 @@ import { createWarpSky, galaxyBasis, NGC4536_PALETTE, type GalaxyView } from './
 import { createWarpFloor } from './warpFloor';
 import { warpDefaults } from './warpTuning';
 import { setOrganicPortalSettings } from '../engine/organicPortalTuning';
+import { TRANSIT_FORCE_DEPTH } from '../engine/portalCrossing';
+import { PORTAL_RADIUS } from '../portal/roomLayout';
 
 export const WARP_GATE_RADIUS = 12;
 export const WARP_FLOOR_RADIUS = 16;
@@ -28,6 +30,7 @@ export const WARP_GALAXY_VIEWS: Record<number, GalaxyView> = {
  * NGC 4536-style spiral. The four doorways, collider and level path are unchanged.
  */
 export async function mountWarpRoom(ctx: WorldContext, accent: string, number: number): Promise<void> {
+  ctx.setPortalReveal?.({ initialScale: .1, duration: .5 });
   const root = new THREE.Group();
   root.name = `Warp junction ${number}`;
   ctx.scene.add(root);
@@ -44,9 +47,23 @@ export async function mountWarpRoom(ctx: WorldContext, accent: string, number: n
   }
   ctx.setTerrainHeight(() => 0);
   ctx.setCollider({
-    move(_from, to, radius) {
+    move(from, to, radius) {
       const length = Math.hypot(to[0], to[2]);
-      const factor = Math.min(1, Math.max(0, WARP_WALK_RADIUS - radius) / Math.max(length, 1e-9));
+      const discRadius = Math.max(0, WARP_WALK_RADIUS - radius);
+      if (length <= discRadius) return [to[0], to[2]];
+      // The avatar crosses before its chase camera. Leave doorway-width space
+      // behind all four planes until camera promotion (or the force-depth fallback).
+      // The visible floor remains a disc; these corridors are inside the windows.
+      const halfWidth = Math.max(0, PORTAL_RADIUS - radius);
+      const reach = WARP_GATE_RADIUS + TRANSIT_FORCE_DEPTH + 1;
+      const clamp = (v: number, limit: number) => Math.max(-limit, Math.min(limit, v));
+      if (Math.abs(to[0]) <= halfWidth || (Math.abs(from[0]) <= halfWidth && Math.abs(from[2]) > discRadius)) {
+        return [clamp(to[0], halfWidth), clamp(to[2], reach)];
+      }
+      if (Math.abs(to[2]) <= halfWidth || (Math.abs(from[2]) <= halfWidth && Math.abs(from[0]) > discRadius)) {
+        return [clamp(to[0], reach), clamp(to[2], halfWidth)];
+      }
+      const factor = Math.min(1, discRadius / Math.max(length, 1e-9));
       return [to[0] * factor, to[2] * factor];
     },
   });
@@ -66,7 +83,7 @@ export async function mountWarpRoom(ctx: WorldContext, accent: string, number: n
   await ctx.breathe();
 
   if (import.meta.env.DEV && typeof window !== 'undefined') {
-    const [{ observeWarpSettings, mountWarpControls, setWarpComparisonStatus }, { loadWarpVariants }, { WarpComparison }] = await Promise.all([
+    const [{ observeWarpSettings, setWarpComparisonStatus }, { loadWarpVariants }, { WarpComparison }] = await Promise.all([
       import('./warpControls'), import('./warpVariants/catalog'), import('./warpVariants/comparison'),
     ]);
     const variants = await loadWarpVariants();
@@ -81,7 +98,7 @@ export async function mountWarpRoom(ctx: WorldContext, accent: string, number: n
       floor.setSettings(settings);
       comparison.apply(settings);
     }));
-    ctx.onActivate(() => mountWarpControls(variants));
+    // Tuning stays saved, but the controls and K shortcut are disabled for now.
   }
 
   // Light for avatars only: dim starlight, warmed from the galaxy's direction.

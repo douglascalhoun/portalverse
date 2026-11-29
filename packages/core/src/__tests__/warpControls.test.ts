@@ -25,6 +25,7 @@ it('opens Warp controls with K, leaves H to Help, applies dropdown/sliders, and 
   const body = new Element('body');
   const window = new EventTarget();
   const storage = new Map<string, string>();
+  storage.set('portalverse.warp.controls.v2', JSON.stringify({ portalVariation: 'galaxy-flow', portalOutlineColor: '#ff0000', portalOutlineOpacity: .8, portalOutline: false }));
   const document = { body, pointerLockElement: {} as object | null,
     createElement: (tag: string) => new Element(tag),
     exitPointerLock: vi.fn(() => { document.pointerLockElement = null; }),
@@ -46,6 +47,11 @@ it('opens Warp controls with K, leaves H to Help, applies dropdown/sliders, and 
     unsubscribe = observeWarpSettings(value => { settings = value; });
     cleanup = mountWarpControls([{ id: 'claude-quiet-glow', label: 'Model design', description: 'A comparison', preset: { opacityDefault: .01, opacityActive: .03, galaxySpeed: 16, flickerMin: .29, flickerMax: 1.17, flickerSpeed: .7, flickerScale: 4.9 }, create: () => { throw new Error('Not mounted by controls'); } }]);
     const panel = body.children[0].children[1];
+    expect(settings).toMatchObject({ portalVariation: 'noise-bloom', portalOutline: true, portalOutlineColor: '#b5c8dc', portalOutlineOpacity: .03 });
+    expect(storage.get('portalverse.portal.pale-outline-3pct.v1')).toBe('applied');
+    for (const preset of JSON.parse(storage.get('portalverse.portal.presets.v1')!).portals) {
+      expect(preset.settings).toMatchObject({ portalOutline: true, portalOutlineColor: '#b5c8dc', portalOutlineOpacity: .03 });
+    }
     const design = body.find('Model / design')!;
     design.value = 'claude-quiet-glow'; design.dispatchEvent(new Event('change'));
     expect(settings).toMatchObject({ design: 'claude-quiet-glow', opacityDefault: .01, opacityActive: .03, galaxySpeed: 16, flickerMin: .29, flickerMax: 1.17, flickerSpeed: .7, flickerScale: 4.9 });
@@ -110,7 +116,7 @@ it('opens Warp controls with K, leaves H to Help, applies dropdown/sliders, and 
     expect(minimum.parent!.hidden).toBe(false);
     const beforePreset = { design: settings.design, galaxySpeed: settings.galaxySpeed, opacityDefault: settings.opacityDefault, opacityActive: settings.opacityActive };
     portalVariation.value = 'galaxy-lumpy'; portalVariation.dispatchEvent(new Event('change'));
-    expect(settings).toMatchObject({ ...beforePreset, portalVariation: 'galaxy-spiral', portalSpeed: 4.8, portalWobble: .6, portalOutline: false, portalSpiralLevels: 3, portalSpiralSpacing: .3, portalSpiralLength: .36, portalSpiralThickness: 0, portalSpiralBlend: .63 });
+    expect(settings).toMatchObject({ ...beforePreset, portalVariation: 'galaxy-spiral', portalSpeed: 4.8, portalWobble: .6, portalOutline: true, portalSpiralLevels: 3, portalSpiralSpacing: .3, portalSpiralLength: .36, portalSpiralThickness: 0, portalSpiralBlend: .63 });
     const speed = body.find('Portal speed')!;
     speed.value = '3.2'; speed.dispatchEvent(new Event('input'));
     expect(JSON.parse(body.find('Current portal JSON')!.value)).toMatchObject({ id: 'galaxy-lumpy', settings: { portalSpeed: 3.2 } });

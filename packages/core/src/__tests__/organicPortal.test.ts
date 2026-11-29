@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import * as THREE from 'three/webgpu';
 import { createArchwayPortal } from '../engine/PortalMesh';
-import { organicPortalRadius } from '../engine/OrganicPortal';
+import { organicPortalRadius, ORGANIC_PORTAL_SCALE } from '../engine/OrganicPortal';
 import { detectCameraCrossing, detectFeetCrossing } from '../engine/portalCrossing';
 import { setOrganicPortalSettings, organicPortalDefaults } from '../engine/organicPortalTuning';
 import { PORTAL_CENTER_Y } from '../portal/roomLayout';
@@ -14,6 +14,23 @@ const plainSettings = { ...organicPortalDefaults, portalVariation: 'plain' };
 describe('organic portal openings', () => {
   beforeEach(() => setOrganicPortalSettings(plainSettings));
   afterEach(() => setOrganicPortalSettings(organicPortalDefaults));
+  it('uses Noise Bloom and a 3% pale outline for ordinary portals without an explicit style', () => {
+    setOrganicPortalSettings(organicPortalDefaults);
+    const handle = createArchwayPortal({ id: 'ordinary-link', label: 'Link', targetWorldId: 'jp-reef', position: [0, 0, 0] });
+    try {
+      expect(handle.group.children).toHaveLength(2);
+      expect(handle.group.name).toBe('Organic portal');
+      expect(handle.aperture.scale.toArray()).toEqual([.8, .8, .8]);
+      expect(handle.aperture.position.y).toBeCloseTo(PORTAL_CENTER_Y * .8);
+      expect(handle.portalCenterY).toBe(handle.aperture.position.y);
+      const rim = handle.group.children[1] as THREE.Mesh<THREE.BufferGeometry, THREE.MeshBasicMaterial>;
+      expect(rim.scale.toArray()).toEqual([.8, .8, .8]);
+      expect(rim.material.color.getHexString()).toBe('b5c8dc');
+      expect(rim.material.opacity).toBe(.03);
+      expect(organicPortalDefaults.portalVariation).toBe('noise-bloom');
+      expect(handle.aperture.geometry.drawRange.count).toBeGreaterThan(0);
+    } finally { handle.dispose!(); }
+  });
   it('applies outline color and exact opacity across live updates, including zero', () => {
     const handle = make();
     try {
@@ -66,12 +83,12 @@ describe('organic portal openings', () => {
       expect(detectFeetCrossing(handle, new THREE.Vector3(0, 0, -.2), new THREE.Vector3(0, 0, .2))).toBeNull();
       const positions = handle.aperture.geometry.getAttribute('position');
       for (let i = 1; i < 161; i += 8) {
-        const edge = new THREE.Vector2(positions.getX(i), positions.getY(i));
+        const edge = new THREE.Vector2(positions.getX(i), positions.getY(i)).multiplyScalar(ORGANIC_PORTAL_SCALE);
         for (const offset of [-.16, .16]) {
           const p = edge.clone().setLength(edge.length() + offset);
           const inside = offset < 0;
           expect(handle.containsOpeningPoint!(p.x, p.y)).toBe(inside);
-          const origin = new THREE.Vector3(p.x, p.y + PORTAL_CENTER_Y, 1);
+          const origin = new THREE.Vector3(p.x, p.y + handle.portalCenterY!, 1);
           const ray = new THREE.Raycaster(origin, new THREE.Vector3(0, 0, -1));
           expect(ray.intersectObject(handle.aperture).length > 0).toBe(inside);
           expect(detectCameraCrossing(handle, origin, new THREE.Vector3(origin.x, origin.y, -.1))).toBe(inside ? 1 : null);
@@ -99,9 +116,9 @@ describe('organic portal openings', () => {
       for (const portalVariation of ['strips', 'blobs', 'both'] as const) {
         setOrganicPortalSettings({ ...plainSettings, portalVariation });
         handle.group.updateMatrixWorld(true);
-        const point = findIsland()!;
+        const point = findIsland()!.multiplyScalar(ORGANIC_PORTAL_SCALE);
         expect(point).toBeDefined();
-        const origin = new THREE.Vector3(point.x, point.y + PORTAL_CENTER_Y, 1);
+        const origin = new THREE.Vector3(point.x, point.y + handle.portalCenterY!, 1);
         expect(new THREE.Raycaster(origin, new THREE.Vector3(0, 0, -1)).intersectObject(handle.aperture).length).toBeGreaterThan(0);
         expect(handle.containsOpeningPoint!(point.x, point.y)).toBe(false);
         expect(detectCameraCrossing(handle, origin, origin.clone().setZ(-1))).toBeNull();

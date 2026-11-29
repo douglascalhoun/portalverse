@@ -71,6 +71,16 @@ export class PortalPresetBook {
     this.entries.set(original.id, { ...original, settings: { ...original.settings } });
     return this.current.settings;
   }
+  /** One-time application of the chosen outline style without losing shape experiments. */
+  applyOutlineDefaults(): void {
+    for (const entry of this.entries.values()) {
+      entry.settings = { ...entry.settings,
+        portalOutline: true,
+        portalOutlineColor: organicPortalDefaults.portalOutlineColor,
+        portalOutlineOpacity: organicPortalDefaults.portalOutlineOpacity,
+      };
+    }
+  }
   export(): PortalPresetExport {
     return { schemaVersion: 1, selectedId: this.selectedId,
       portals: [...this.entries.values()].map(entry => ({ ...entry, settings: { ...entry.settings } })) };

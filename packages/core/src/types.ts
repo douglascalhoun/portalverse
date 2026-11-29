@@ -323,6 +323,8 @@ export interface PortalVisualHandle {
   /** Optional custom arrival spawn when entering this room via this route gate. */
   arrivalSpawn?: SpawnPoint;
   setProximity?: (proximity01: number) => void;
+  /** Scale the opening about its center without moving the doorway plane. */
+  setRevealScale?: (scale: number) => void;
   update?: (dt: number, elapsed: number) => void;
   dispose?: () => void;
 }
@@ -469,6 +471,8 @@ export interface WorldContext {
   registerCustomPortal: (handle: PortalVisualHandle) => void;
   /** Replace the default ring visual/placement for the engine's 'entrance' or 'exit' route gate. */
   customizeRouteGate?: (end: 'entrance' | 'exit', build: (gate: PortalDefinition) => PortalVisualHandle) => void;
+  /** Grow other doorways when this room becomes active; the arrival doorway stays open. */
+  setPortalReveal?: (settings: { initialScale: number; duration: number }) => void;
   /**
    * Pause, if this stretch of setup has run for a few milliseconds, so the browser
    * can draw a frame; otherwise return at once. Rooms load while the player walks

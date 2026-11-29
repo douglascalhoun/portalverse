@@ -2,6 +2,41 @@
 
 Notable changes and design decisions in **Portalverse**, newest first. Each section names the commit(s) it shipped in and the *why* behind each decision so contributors and their agents stay in sync across sessions.
 
+## Warp portal reveal — centered growth and small previews — Unreleased (2026-11-28)
+
+### Fixed
+
+- Portal reveals now scale around their fixed center instead of rising from the floor. Outlines and passage radii scale with them, while their centers stay still.
+- Inactive warp rooms reset their internal doors to 10%, including retained rooms that have already been visited. This fixes full-size interior doors appearing through the Abyss entrance before re-entry. The ordinary room's incoming window remains full-size; the arrival door opens immediately and the other doors grow over 0.5 seconds upon entering.
+
+## Warp arrivals — portal reveal and paused tuning panels — Unreleased (2026-11-28)
+
+### Changed
+
+- Disabled automatic mounting of both warp and jungle tuning panels, including their shortcuts. Saved visual settings still load; returning to either room no longer brings its controls back.
+- Warp-room portals start at 10% of the current size. On entry, the arrival portal stays fully expanded while the other doors smoothly expand to their current 80%-scale size over 0.5 seconds. Re-entering replays the reveal; preview time does not consume it. Ordinary-room portals stay fully expanded.
+- Reveal scaling updates the outlines, opening centers and passage checks together, leaving doorway planes and crossing transforms fixed.
+
+## Portals — 80% size trial — Unreleased (2026-11-28)
+
+### Changed
+
+- Scaled every organic portal opening and outline to 80%, anchored at floor level. Updated opening centers, passage checks and interaction radii to match. Portal transforms between rooms and the third-person transit corridors retain their existing positions and travel distances.
+
+## Warp rooms — unblock third-person portal crossings — Unreleased (2026-11-28)
+
+### Fixed
+
+- Added invisible doorway-width collision corridors behind all four warp gates. The 14 m disc previously stopped the avatar just 1.65 m past the 12 m portal plane, before the 5.6 m chase camera could cross and promote the destination. Corridors extend beyond the transit fallback depth, support backing out and slide along their sides; the visible floor and circular boundary away from gates stay unchanged.
+
+## All portals — Noise Bloom with a faint pale outline — Unreleased (2026-11-28)
+
+### Changed
+
+- All standard portals now use the shared organic Noise Bloom opening: ordinary room entrance/exit gates, manifest links, spawned portals and warp-room gates. Removed the old factory's colored rings, halos and bases so the selected look is consistent between worlds.
+- Set the original pale-blue outline (`#b5c8dc`) to 3% opacity across all presets, including Lumpy. A one-time browser migration applies it to saved presets and selects Noise Bloom while preserving their shape parameters. Later manual adjustments still save normally.
+- Extended the direct-render crossing handoff to use the organic opening's guaranteed solid central disk. This keeps near-threshold views seamless without assuming the noisy outer silhouette is convex or free of holes.
+
 ## Warp portals — Noise Bloom default and outline styling — Unreleased (2026-11-28)
 
 ### Changed

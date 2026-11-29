@@ -1149,10 +1149,12 @@ export class PortalPreviews {
     }
   }
 
-  /** The built-in circular openings are convex. Four corner hits close to the
-   * plane mean the entire viewport looks through the opening. */
+  /** Four corner hits inside a convex opening (or a guaranteed solid core)
+   * mean the entire viewport looks through it. Never use a noisy outer contour. */
   private fillsView(aperture: Aperture, viewer: THREE.PerspectiveCamera): boolean {
-    if (!(aperture.geometry instanceof THREE.PlaneGeometry || aperture.geometry instanceof THREE.CircleGeometry)) return false;
+    const coreRadius = aperture.userData.portalCoreRadius as number | undefined;
+    const solidCore = typeof coreRadius === 'number' && Number.isFinite(coreRadius) && coreRadius > 0;
+    if (!solidCore && !(aperture.geometry instanceof THREE.PlaneGeometry || aperture.geometry instanceof THREE.CircleGeometry)) return false;
     const localZ = aperture.worldToLocal(origin.copy(viewer.position)).z;
     if (aperture.userData.oneWay === true) {
       if (localZ <= 0 || localZ > 0.55) return false;
@@ -1162,6 +1164,12 @@ export class PortalPreviews {
     for (const x of [-1, 1]) {
       for (const y of [-1, 1]) {
         this.ray.setFromCamera(this.ndc.set(x, y), viewer);
+        if (solidCore) {
+          const localRay = this.ray.ray.clone().applyMatrix4(aperture.matrixWorld.clone().invert());
+          const hit = localRay.intersectPlane(new THREE.Plane(new THREE.Vector3(0, 0, 1), 0), new THREE.Vector3());
+          if (!hit || Math.hypot(hit.x, hit.y) >= coreRadius!) return false;
+          continue;
+        }
         this.hits.length = 0;
         aperture.raycast(this.ray, this.hits);
         if (!this.hits.length) return false;

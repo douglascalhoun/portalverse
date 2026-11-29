@@ -690,7 +690,7 @@ export class WorldEngine {
       this.skipNextSpeedSample = true;
     }
 
-    room.activate(portal => this.requestPortalEntry(portal), this.playerView);
+    room.activate(portal => this.requestPortalEntry(portal), this.playerView, spawnId);
 
     // Move the room window: neighbours load immediately so transitions never stall
     this.adjacentReady = this.previews?.syncPinnedForRoom(room, heading, !prevRoom) ?? Promise.resolve();

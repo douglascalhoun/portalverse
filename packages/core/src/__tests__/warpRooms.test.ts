@@ -6,7 +6,8 @@ import type { RegistryFile, WorldContext, RoomCollider } from '../types';
 import { catalogForTour } from '../portal/roomTour';
 import { routeGates } from '../portal/roomLayout';
 import { roomDoors, oppositeDoor, connectedRoomWindow } from '../portal/routeNetwork';
-import { carryThroughPortal, crossingYawDelta } from '../engine/portalCrossing';
+import { beginCrossing, carryThroughPortal, crossingYawDelta, resolveTransit, TRANSIT_FORCE_DEPTH, type CrossingSide } from '../engine/portalCrossing';
+import { createArchwayPortal } from '../engine/PortalMesh';
 import { PortalPreviews } from '../engine/PortalPreviews';
 import { RoomInstance } from '../engine/RoomInstance';
 import { mountWarpRoom, WARP_GALAXY_VIEWS, WARP_GATE_RADIUS, WARP_WALK_RADIUS } from '../rooms/warpRoom';
@@ -151,6 +152,100 @@ const mountJunction = async (player: THREE.Vector3 | null = null, number = 1) =>
   const tick = (dt = 1 / 60) => updates.forEach(fn => fn(dt, 0));
   return { scene, cleanups, collider, height, yields, tick };
 };
+
+it('reveals the other warp doorways over half a second, preserves the arrival, and replays on re-entry', async () => {
+  const manifest = catalog.find(room => room.id === 'jp-warp-jade')!;
+  const room = await RoomInstance.mount({ manifest, mount: ctx => mountWarpRoom(ctx, manifest.accentColor, 1) }, {} as THREE.WebGPURenderer);
+  const regular = await RoomInstance.mount({ manifest: catalog.find(room => room.id === 'jp-reef')!, mount: () => {} }, {} as THREE.WebGPURenderer);
+  try {
+    const arrival = room.portals.find(p => p.portal.id === 'west')!;
+    const others = room.portals.filter(p => p !== arrival);
+    for (const portal of room.portals) {
+      expect(portal.aperture.scale.x).toBeCloseTo(.08);
+      expect(portal.aperture.position.y).toBeCloseTo(2.85 * .8);
+      expect(portal.group.children[1].position.y).toBeCloseTo(2.85 * .8);
+    }
+    room.update(3, 3); // Preview time must not consume the entrance animation.
+    for (const portal of room.portals) expect(portal.aperture.scale.x).toBeCloseTo(.08);
+    room.activate(() => {}, null, 'west');
+    expect(arrival.aperture.scale.x).toBeCloseTo(.8);
+    for (const portal of others) expect(portal.aperture.scale.x).toBeCloseTo(.08);
+    room.update(.25, 3.25);
+    for (const portal of others) {
+      expect(portal.aperture.scale.x).toBeCloseTo(.44);
+      expect(portal.portalCenterY).toBeCloseTo(2.85 * .8);
+      expect(portal.aperture.position.y).toBeCloseTo(2.85 * .8);
+      expect(portal.triggerCenter.y).toBeCloseTo(portal.portalCenterY!);
+      expect(portal.group.children[1].scale.x).toBeCloseTo(.44);
+    }
+    expect(arrival.aperture.scale.x).toBeCloseTo(.8);
+    room.update(.25, 3.5);
+    for (const portal of room.portals) expect(portal.aperture.scale.x).toBeCloseTo(.8);
+    room.deactivate();
+    room.update(5, 8.5);
+    for (const portal of room.portals) {
+      expect(portal.aperture.scale.x).toBeCloseTo(.08);
+      expect(portal.aperture.position.y).toBeCloseTo(2.85 * .8);
+    }
+    // The ordinary-room entrance window stays big while the doors inside are small.
+    for (const portal of regular.portals) expect(portal.aperture.scale.x).toBeCloseTo(.8);
+    room.activate(() => {}, null, 'exit');
+    expect(room.portals.find(p => p.portal.id === 'exit')!.aperture.scale.x).toBeCloseTo(.8);
+    expect(arrival.aperture.scale.x).toBeCloseTo(.08);
+    room.update(.5, 4);
+    for (const portal of room.portals) expect(portal.aperture.scale.x).toBeCloseTo(.8);
+    regular.activate(() => {}, null, 'entrance');
+    regular.update(.25, 1);
+    for (const portal of regular.portals) expect(portal.aperture.scale.x).toBeCloseTo(.8);
+  } finally { room.dispose(); regular.dispose(); }
+});
+
+it('lets third-person feet and chase cameras cross all four gates before the collider stops them', async () => {
+  const room = await mountJunction();
+  try {
+    for (const [dx, dz] of [[0, 1], [0, -1], [1, 0], [-1, 0]]) {
+      for (const offset of [0, 1.8]) {
+        const forward = new THREE.Vector3(dx, 0, dz);
+        const feet = forward.clone().multiplyScalar(WARP_GATE_RADIUS - .3).add(new THREE.Vector3(dz * offset, 0, -dx * offset));
+        const camera = feet.clone().addScaledVector(forward, -5.6).setY(2.8);
+        const gate = createArchwayPortal({ id: 'crossing-test', label: 'Exit', targetWorldId: 'jp-reef',
+          position: [dx * WARP_GATE_RADIUS, 0, dz * WARP_GATE_RADIUS], yaw: Math.atan2(-dx, -dz) }, { routeGate: true });
+        gate.group.updateMatrixWorld(true);
+        let side: CrossingSide | undefined;
+        let promoted = false;
+        let waitedOutsideDisc = false;
+        try {
+          for (let step = 0; step < 150; step++) {
+            const previousFeet = feet.clone(), previousCamera = camera.clone();
+            const desired = feet.clone().addScaledVector(forward, .1);
+            const [x, z] = room.collider.move(previousFeet.toArray(), desired.toArray(), .35, 1.8);
+            feet.set(x, 0, z);
+            camera.lerp(feet.clone().addScaledVector(forward, -5.6).setY(2.8), 1 - Math.exp(-12 / 60));
+            side ??= beginCrossing(gate, { previousFeet, feet, previousCamera, camera }, false)?.side;
+            if (!side) continue;
+            const decision = resolveTransit(gate, side, feet, camera, { firstPerson: false, walkingThrough: false });
+            waitedOutsideDisc ||= decision === 'wait' && feet.length() > WARP_WALK_RADIUS;
+            if (decision === 'promote') { promoted = true; break; }
+          }
+          expect(waitedOutsideDisc).toBe(true);
+          expect(promoted).toBe(true);
+          expect(feet.dot(forward)).toBeLessThan(WARP_GATE_RADIUS + TRANSIT_FORCE_DEPTH);
+          // Reversing before a handoff can still return through the doorway.
+          for (let step = 0; step < 100; step++) {
+            const desired = feet.clone().addScaledVector(forward, -.1);
+            const [x, z] = room.collider.move(feet.toArray(), desired.toArray(), .35, 1.8);
+            feet.set(x, 0, z);
+          }
+          expect(feet.length()).toBeLessThan(WARP_WALK_RADIUS - .35);
+        } finally { gate.dispose?.(); }
+      }
+    }
+    // Sideways motion beyond the disc slides along the corridor, without snapping back.
+    expect(room.collider.move([0, 0, 18], [4, 0, 18], .35, 1.8)).toEqual([2.5, 18]);
+    const [x, z] = room.collider.move([8, 0, 8], [12, 0, 12], .35, 1.8);
+    expect(Math.hypot(x, z)).toBeCloseTo(WARP_WALK_RADIUS - .35);
+  } finally { room.cleanups.forEach(fn => fn()); }
+});
 
 it('mounts independent, level junctions with clear straight paths and complete cleanup', async () => {
   const a = await mountJunction();
