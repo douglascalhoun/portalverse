@@ -6,6 +6,7 @@ Notable changes and design decisions in **Portalverse**, newest first. Each sect
 
 ### Fixed
 
+- Production builds now reject emitted reflection, warp/portal, or jungle tuning-panel modules, including lazy chunks. The existing development-only imports and disabled mounts already exclude these controls; the build guard prevents accidentally deploying them later.
 - Generate the circuit from the active catalog and junction anchors, wiring each connection in both directions. Inserting rooms between former detour neighbors or appending any number of rooms no longer leaves stale one-way links or skips rooms.
 - Loaded scene modules now receive the session's resolved manifest, so mounted side portals agree with routing, the directory and preloading rather than retaining raw registry destinations.
 - Removed the six hand-wired neighbor overrides. Each junction declares only the ordinary room after which its second visit belongs. The compiler reserves distinct gaps, preserves ordinary-room order, and keeps junctions apart. A removed anchor falls back to a free gap; fewer than two ordinary rooms per junction produces an explicit configuration error.
