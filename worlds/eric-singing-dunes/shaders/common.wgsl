@@ -19,14 +19,9 @@ struct Globals {
   vp: vec4f,          // this view's viewport (px)
   waves: array<vec4f, 4>, // sand waves rolling out: xy centre, z radius (m), w height (m; 0: none)
   eye: vec4f,         // xyz the eye (m), w the player's feet height (for the haze's ground)
-  sand0: vec4f,       // the footprints' near window: xy its first texel's corner (m), z m a texel, w texels across (0: none)
-  sand1: vec4f,       // the far window, the same
-  sandNow: vec4f,     // x the sand clock (h), y on, z -, w parallax (1)
 }
 @group(1) @binding(0) var<uniform> G: Globals;
 @group(1) @binding(1) var bendTex: texture_2d<f32>;
-@group(1) @binding(2) var sand0Tex: texture_2d<u32>;
-@group(1) @binding(3) var sand1Tex: texture_2d<u32>;
 
 #include "./sky"
 

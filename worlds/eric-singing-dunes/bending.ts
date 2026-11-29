@@ -16,10 +16,10 @@
  * landing), since the avatar's own feet aren't the room's to read.
  */
 import * as THREE from 'three/webgpu';
-import type { BendField } from './bend';
+import type { BendField } from '@ericrius1/loom/sand/bend';
+import { MARK, type MarkKind } from '@ericrius1/loom/sand/store';
+import type { SandMarks as Sand, V3 } from '@ericrius1/loom/sand/marks';
 import { duneHeight } from './dunes';
-import { MARK, type MarkKind } from './sand/store';
-import type { Sand, V3 } from './sand/sand';
 
 export const FORM_IDS = ['pillar', 'wall', 'stairs', 'dune', 'wave', 'draw'] as const;
 export type FormId = (typeof FORM_IDS)[number];

@@ -2,12 +2,13 @@ import * as THREE from 'three/webgpu';
 import { defineRoom } from '@portalverse/core/portal/defineRoom';
 import { createFloatingLabel } from '@portalverse/core/engine/signage';
 import { duneHeight } from './dunes';
-import { BendField } from './bend';
-import { SUN_DIR, type DuneScene, type V3 } from './renderer';
+import { BendField } from '@ericrius1/loom/sand/bend';
+import { SUN_DIR, type V3 } from './light';
+import type { DuneScene } from './renderer';
 import { gustAt } from './wind';
 import type { Bending, Footsteps } from './bending';
 import type { BendHud } from './hud';
-import type { DuneAudio } from './audio';
+import type { AeolianSoundscape } from '@ericrius1/loom/audio/aeolian';
 
 /**
  * THE SINGING DUNES (`ericrius1`): an erg to the horizon, drawn with weft from functions alone (no assets): a playa
@@ -19,7 +20,7 @@ import type { DuneAudio } from './audio';
  */
 
 /** the sand bent this session: kept across mounts, so what you raised is still there when you come back */
-const bend = new BendField();
+const bend = new BendField((x, z) => duneHeight(x, z));
 /** the tallest step a walker takes onto bent sand (m) */
 const STEP = 0.6;
 const groundAt = (x: number, z: number) => duneHeight(x, z) + bend.heightAt(x, z);
@@ -73,8 +74,8 @@ export default defineRoom('eric-singing-dunes', {
     let bending: Bending | null = null;
     let steps: Footsteps | null = null;
     let hud: BendHud | null = null;
-    let audio: DuneAudio | null = null;
-    let audioModule: typeof import('./audio') | null = null;
+    let audio: AeolianSoundscape | null = null;
+    let audioModule: typeof import('@ericrius1/loom/audio/aeolian') | null = null;
     const fwd = new THREE.Vector3();
     const up = new THREE.Vector3();
     const eye = new THREE.Vector3();
@@ -124,8 +125,8 @@ export default defineRoom('eric-singing-dunes', {
       const listen = () => {
         if (gone) return;
         if (!audio && audioModule) {
-          audio = new audioModule.DuneAudio();
-          if (import.meta.env.DEV) (window as unknown as { duneAudio: DuneAudio }).duneAudio = audio;
+          audio = new audioModule.AeolianSoundscape();
+          if (import.meta.env.DEV) (window as unknown as { duneAudio: AeolianSoundscape }).duneAudio = audio;
         }
         audio?.resume();
       };
@@ -134,7 +135,7 @@ export default defineRoom('eric-singing-dunes', {
       window.addEventListener('pointerdown', onGesture);
       window.addEventListener('keydown', onGesture);
       document.addEventListener('visibilitychange', onVisible);
-      void import('./audio').then((a) => { audioModule = a; listen(); });
+      void import('@ericrius1/loom/audio/aeolian').then((a) => { audioModule = a; listen(); });
       void Promise.all([import('./bending'), import('./hud')]).then(([b, h]) => {
         if (gone) return;
         bending = new b.Bending(bend, dunes.sand, ctx.renderer.domElement);

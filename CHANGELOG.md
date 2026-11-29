@@ -2,6 +2,33 @@
 
 Notable changes and design decisions in **Portalverse**, newest first. Each section names the commit(s) it shipped in and the *why* behind each decision so contributors and their agents stay in sync across sessions.
 
+## The Singing Dunes: a vast erg you can walk, bend and hear (2026-11-28)
+
+### Added
+
+- **New room `eric-singing-dunes` ("The Singing Dunes"), after Resonance Hall (`worlds/eric-singing-dunes/`, `registry.json`)**, drawn with weft from functions alone (no assets; nothing to download):
+  - **The erg** (`dunes.ts` / `shaders/dunes.wgsl`, CPU and GPU twins so you stand on what you see): a playa round the portals (flat at y = 0, patches of cracked clay crust), transverse dunes (λ 128 m, up to 22 m) with long concave stoss slopes, sharp brinks and slip faces at the angle of repose (31°), their crests sinuous and broken into barchan crescents whose horns trail downwind, a weaker oblique set making star-like junctions, mega-dunes (draa) up to ~90 m, and sandstone buttes in the haze 3 km out. A camera-centred clipmap mesh (25 cm near, 10 rings to 16 km, morphing ring to ring, the earth's curve) with MSAA 4x on desktops.
+  - **The sand's look** (`shaders/terrain.wgsl`): per-pixel dune normals at the pixel's footprint, asymmetric wind ripples (none on slip faces or crests; their shade at a low sun where they're under a pixel), megaripples in the troughs, grains that glint (a quartz facet each), a broad sheen toward the sun, Oren-Nayar diffuse with the opposition glow, a rim where crests stand against the sun, sun shadows marched over the heightfield, blowing-sand streaks racing downwind in gusts.
+  - **The sky and air** (`shaders/sky.wgsl`, `shaders/backdrop.wgsl`, by **Gemini 4 Neon**): an analytic Rayleigh + ozone + dust sky calibrated for the engine's ACES, a big golden aureole, wind-streaked cirrus, a daytime moon, cool cobalt fill in the shade, and haze integrated along each ray that fades the far land exactly into the sky.
+  - **The wind** (`wind.ts`): one wall-clock model for the picture and the sound (the same weather for everyone and every portal view, nothing sent): speed breathing 2-12 m/s, gusts carried downwind, and **saltation** past 6.2 m/s as Bagnold's cube of the speed, which sets how hard sand blows, how fast footprints fill and how loud the hiss is.
+  - **Sand in the air**: saltation grains hopping near you, plumes torn off nearby brinks, veils smoking off far crests, each born only where the gust at its place lifts sand, so a gust can be seen sweeping across the erg.
+  - **Footprints**: a sole every stride from how you move (deeper at a run, both feet and a scuff on a hard landing), pressed into a 2 cm simulated sand window with rims and parallax; the wind wears them away (half an hour in a calm, a minute in a gale).
+  - **Sandbending** (`bending.ts`, the panel `hud.ts` by **Gemini 4 Neon**): six forms, 1-6 or the panel's chips: **Pillar** (aim at your feet to ride it up), **Wall** (sweep to raise it), **Stairs**, **Dune** (loose sand slumping to repose), **Wave** (a swell rolling out, leaving rings), **Draw** (grooves; 7/8/9/0 line, rake, wave, rings). Hold left mouse (pointer locked) or Z to shape, right mouse or X to dig, wheel or [ ] for size, N lets every form crumble; on phones, Shape/Dig/Crumble buttons. Shaped sand is real ground: you walk on it, are blocked by walls and pillars, ride stairs; packed sand stands, then loosens over a couple of minutes (faster in wind) and slumps to repose, mass conserved, its sand creeping downwind. A context panel shows the forms, the active one's hint, the controls, the brush size and a wind gauge with a "sand blowing" glow; an aim ring on the sand shows where.
+  - **The soundscape**: the wind's body and flow on the same gusts you see, the gust still coming heard from upwind (HRTF), the sand's hiss and grain crackle as the saltation flux, aeolian tones at St·V/d off thin edges, **booming dunes** (70-105 Hz) from wherever your shaped sand slides and now and then a far dune singing out in the erg, a crunch every step, the sand rising, scraping, a wave's whoomp; soft-limited, rendered and level-checked offline (calm about -30 dBFS, a gale about -15).
+- **`musicMix.ts`**: a quiet warm bed for the dunes (`golden-bed` 0.4, `shimmer-bells` 0.2): the wind is its music.
+
+### Changed
+
+- **`@ericrius1/loom` 0.1.20 → 0.1.23** (`pnpm-lock.yaml`): the room's sand runs on loom's new `sand/*` modules and `audio/aeolian` (below).
+
+### Design & engineering decisions
+
+- **Sand upstreamed into weft (loom 0.1.21-0.1.23), at Eric's ask:** what goes past Earth's beach sand now lives in `@ericrius1/loom/sand/*` so Earth and any project can use it: CPU/GPU-identical noise and dune pieces, the wall-clock aeolian model with Bagnold saltation, Earth's footprint field made host-neutral with the wind's wear (a mark redrawn into a window comes back as worn as it should be), the mass-conserving shaped-sand field, GPU blown sand on host-supplied ground/wind/light functions, and the aeolian soundscape. The room keeps only how its erg is put together, its shading, its renderer, its controls and its panel.
+- **Physics first, then art direction:** slip faces at the angle of repose, barchan horns from celerity ∝ 1/H, Bagnold's flux for everything the wind does to sand, Strouhal for the whistles, booming at the frequencies real dunes sing at; the art is in the light (Neon's sky, the ripples, glints and rim).
+- **CPU-authoritative shaped sand:** the bend field lives on the CPU in 8 m tiles so walking, collisions and the picture agree exactly; only changed tiles are copied into a 128 m GPU window.
+- **Loading:** no assets and nothing heavy in `mount`; the noise buffers for the sound are made when the room is entered. On the RTX 5090 a 1080p frame of the whole engine in the dunes is ~3-4 ms (uncapped, headless), with a gale's blown sand.
+- **Collaboration:** Gemini 4 Neon built the sky/air shader and the sandbending panel in its own worktree against interfaces Claude set; Claude built the rest and merged.
+
 ## Palace Lagoon: no Keepers, and ready to walk into in half the time (2026-11-28)
 
 ### Removed

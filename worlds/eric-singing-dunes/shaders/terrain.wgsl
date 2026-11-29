@@ -12,7 +12,7 @@
 //   - the playa's cracked clay, the buttes' sandstone in strata;
 //   - streaks of blowing sand snaking downwind when the wind lifts it, and the air between (sky.wgsl aerial).
 #include "./common"
-#include "./sandread"
+#include "loom/sand_read"
 
 struct TOut {
   @builtin(position) pos: vec4f,
@@ -298,7 +298,7 @@ fn aimRing(xz: vec2f) -> vec3f {
     albedo = mix(albedo, sand * mix(1.0, 0.88, sat(b0.y)) * mix(1.0, layers, sstep(0.6, 1.2, slope)), bent);
   }
   // footprints, grooves and what was drawn (../sand/)
-  let mk = sandMarks(p, V, dist, foot);
+  let mk = sandMarksAt(p, V, dist, foot);
   grad += mk.xy;
   albedo *= 1.0 - 0.1 * mk.z - 0.16 * mk.w;
   var n = normalize(vec3f(-grad.x, 1.0, -grad.y));
@@ -312,7 +312,7 @@ fn aimRing(xz: vec2f) -> vec3f {
     let uu = dot(p.xz, wdir);
     let vv = -p.x * wdir.y + p.z * wdir.x;
     let tt = G.windT.z * G.wind.z * gust * 1.1;
-    let fil = vnoise(vec2f((uu - tt) / 7.0, vv / 0.12)) * vnoise(vec2f((uu - tt * 1.25) / 2.2, vv / 0.07 + 5.0));
+    let fil = vnoise(vec2f((uu - tt) / 12.0, vv / 0.09)) * vnoise(vec2f((uu - tt * 1.25) / 3.5, vv / 0.05 + 5.0));
     let sheet = vnoise(vec2f((uu - tt * 0.8) / 18.0, vv / 6.0 + 2.0));
     let aa = 1.0 - sstep(0.04, 0.3, foot);
     streak = sstep(0.2, 0.5, fil) * aa * sstep(0.35, 0.7, sheet) * sat(blow * 1.4) * (1.0 - sstep(0.35, 0.55, slope)) * sandShare * (1.0 - sstep(60.0, 250.0, dist));
@@ -338,7 +338,7 @@ fn aimRing(xz: vec2f) -> vec3f {
   if (G.quality.y > 0.5 && sh > 0.0 && dist < 60.0) {
     col += E * glitter(p, n, V, L, foot) * 14.0 * sh * sandShare * (1.0 - streak * 0.7);
   }
-  col = mix(col, (E * 0.16 * sh + skyAmbient(vec3f(0.0, 1.0, 0.0))) * sand * 1.2, streak * 0.25);
+  col = mix(col, (E * 0.16 * sh + skyAmbient(vec3f(0.0, 1.0, 0.0))) * sand * 1.2, streak * 0.18);
   col += aimRing(p.xz);
   col = aerial(col, p);
   return vec4f(col, 1.0);

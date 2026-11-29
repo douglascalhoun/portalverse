@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
-import { LAM1, TAN_REPOSE, WIND2_DIR, WIND_DIR, duneHeight, duneProfile, duneSample, duneSlope, hash2, pcg, playaAt } from './dunes';
+import { DRAA, DUNES1, DUNES2, LAM1, TAN_REPOSE, WIND2_DIR, WIND_DIR, duneHeight, duneProfile, duneSample, duneSlope, hash2, pcg, playaAt } from './dunes';
 
 const wgsl = readFileSync(fileURLToPath(new URL('./shaders/dunes.wgsl', import.meta.url)), 'utf8');
 const constOf = (name: string) => {
@@ -13,7 +13,16 @@ const constOf = (name: string) => {
 describe('the dunes', () => {
   it('keep the WGSL twin in step with the CPU', () => {
     expect(constOf('LAM1')[0]).toBe(LAM1);
-    expect(constOf('TAN_REPOSE')[0]).toBeCloseTo(TAN_REPOSE, 6);
+    // the dune sets and the draa, number for number (their directions are the WIND constants, checked below)
+    const numbers = (name: string) => {
+      const m = wgsl.match(new RegExp(`const ${name} = \\w+\\(([^;]+)\\);`));
+      if (!m) throw new Error(`no ${name} in dunes.wgsl`);
+      return (m[1].replace(/WIND2?_DIR|LAM[12]|vec[23]f/g, '').match(/-?[0-9]+(\.[0-9]+)?/g) ?? []).map(Number);
+    };
+    const flat = (o: object) => Object.entries(o).filter(([k]) => k !== 'dir' && k !== 'lam').flatMap(([, v]) => (Array.isArray(v) ? v : [v]));
+    expect(numbers('DUNES1')).toEqual(flat(DUNES1));
+    expect(numbers('DUNES2')).toEqual(flat(DUNES2));
+    expect(numbers('DRAA')).toEqual(flat(DRAA));
     const w = constOf('WIND_DIR'), w2 = constOf('WIND2_DIR');
     expect(w[0]).toBeCloseTo(WIND_DIR[0], 4);
     expect(w[1]).toBeCloseTo(WIND_DIR[1], 4);

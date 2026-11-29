@@ -31,6 +31,25 @@ export interface Frame {
   _relPad: number;
   jitterNdc: Vec4;
 }
+export interface DuneSet {
+  dir: Vec2;
+  lam: number;
+  height: number;
+  ampScale: Vec2;
+  ampEdge: Vec2;
+  ampSeed: Vec2;
+  warp1: Vec3;
+  warpSeed1: Vec2;
+  warp2: Vec3;
+  warpSeed2: Vec2;
+  run: number;
+}
+export interface DraaSet {
+  heights: Vec2;
+  scales: Vec2;
+  warp: Vec2;
+  seed: Vec2;
+}
 export interface Globals {
   sunDir: Vec4;
   sunColor: Vec4;
@@ -46,9 +65,11 @@ export interface Globals {
   vp: Vec4;
   waves: ArrayLike<number> | Vec4[];
   eye: Vec4;
-  sand0: Vec4;
-  sand1: Vec4;
-  sandNow: Vec4;
+}
+export interface SandView {
+  l0: Vec4;
+  l1: Vec4;
+  now: Vec4;
 }
 export interface TOut {
   pos: Vec4;
@@ -56,5 +77,5 @@ export interface TOut {
   lod: number;
 }
 
-declare const shader: Shader<{ Frame: Frame; Globals: Globals; TOut: TOut }, 'frame' | 'G' | 'bendTex' | 'sand0Tex' | 'sand1Tex' | 'samp_linear' | 'samp_repeat' | 'samp_nearest' | 'samp_shadow'>;
+declare const shader: Shader<{ Frame: Frame; DuneSet: DuneSet; DraaSet: DraaSet; Globals: Globals; SandView: SandView; TOut: TOut }, 'frame' | 'G' | 'SV' | 'bendTex' | 'sandL0' | 'sandL1' | 'samp_linear' | 'samp_repeat' | 'samp_nearest' | 'samp_shadow'>;
 export default shader;

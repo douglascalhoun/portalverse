@@ -31,6 +31,25 @@ export interface Frame {
   _relPad: number;
   jitterNdc: Vec4;
 }
+export interface DuneSet {
+  dir: Vec2;
+  lam: number;
+  height: number;
+  ampScale: Vec2;
+  ampEdge: Vec2;
+  ampSeed: Vec2;
+  warp1: Vec3;
+  warpSeed1: Vec2;
+  warp2: Vec3;
+  warpSeed2: Vec2;
+  run: number;
+}
+export interface DraaSet {
+  heights: Vec2;
+  scales: Vec2;
+  warp: Vec2;
+  seed: Vec2;
+}
 export interface Globals {
   sunDir: Vec4;
   sunColor: Vec4;
@@ -46,25 +65,23 @@ export interface Globals {
   vp: Vec4;
   waves: ArrayLike<number> | Vec4[];
   eye: Vec4;
-  sand0: Vec4;
-  sand1: Vec4;
-  sandNow: Vec4;
 }
-export interface Grain {
+export interface BlownGrain {
   pos: Vec3;
   life: number;
   vel: Vec3;
   size: number;
 }
-export interface PlumeU {
+export interface BlownU {
   counts: Vec4;
   step: Vec4;
+  eye: Vec4;
 }
-export interface POut {
+export interface BlownOut {
   pos: Vec4;
   uv: Vec2;
   col: Vec4;
 }
 
-declare const shader: Shader<{ Frame: Frame; Globals: Globals; Grain: Grain; PlumeU: PlumeU; POut: POut }, 'frame' | 'G' | 'PU' | 'grains' | 'grainsR' | 'bendTex' | 'sand0Tex' | 'sand1Tex' | 'samp_linear' | 'samp_repeat' | 'samp_nearest' | 'samp_shadow'>;
+declare const shader: Shader<{ Frame: Frame; DuneSet: DuneSet; DraaSet: DraaSet; Globals: Globals; BlownGrain: BlownGrain; BlownU: BlownU; BlownOut: BlownOut }, 'frame' | 'G' | 'BU' | 'blownGrains' | 'blownGrainsR' | 'bendTex' | 'samp_linear' | 'samp_repeat' | 'samp_nearest' | 'samp_shadow'>;
 export default shader;

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { BendField, CELL, holdStep } from './bend';
+import { BendField, CELL, holdStep } from '@ericrius1/loom/sand/bend';
 import { TAN_REPOSE } from './dunes';
 
 // (on flat ground, so what moves is only the players' sand)

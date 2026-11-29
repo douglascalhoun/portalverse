@@ -19,12 +19,15 @@ import terrainShader from './shaders/terrain.wgsl';
 import backdropShader from './shaders/backdrop.wgsl';
 import resolveShader from './shaders/resolve.wgsl';
 import plumesShader from './shaders/plumes.wgsl';
-import { type BendField, CELL, TILE } from './bend';
+import { type BendField, CELL, TILE } from '@ericrius1/loom/sand/bend';
+import { SandMarks } from '@ericrius1/loom/sand/marks';
+import { BlownSand } from '@ericrius1/loom/sand/blown';
 import { duneHeight } from './dunes';
 import { gustAt, saltation, windAt, windClock, type Wind } from './wind';
-import { Sand } from './sand/sand';
 
-export type V3 = [number, number, number];
+import { SKY_FILL, SUN_COLOR, SUN_DIR, type V3 } from './light';
+
+export type { V3 };
 
 /** what the room you're in tells the picture each frame (index.ts fills it) */
 export interface DuneScene {
@@ -37,10 +40,6 @@ export interface DuneScene {
   waves: { x: number; z: number; r: number; h: number }[];
 }
 
-/** the sun: low in the west of the afternoon, ahead and to the left as you arrive (toward it) */
-export const SUN_DIR: V3 = (() => { const v: V3 = [-0.45, 0.25, -0.86]; const l = Math.hypot(...v); return [v[0] / l, v[1] / l, v[2] / l]; })();
-const SUN_COLOR: V3 = [1.0 * 3.5, 0.81 * 3.5, 0.6 * 3.5];
-const SKY_FILL: V3 = [0.17, 0.25, 0.44];
 /** how far the terrain mesh reaches (m) */
 const REACH = 16000;
 const MAX_RINGS = 14;
@@ -81,12 +80,9 @@ class DuneRenderer {
   private readonly zeros = new Float32Array(TILE * TILE * 2);
   readonly ready: Promise<unknown>;
   /** footprints and what's drawn in the sand (sand/): one per device, kept across mounts */
-  readonly sand: Sand;
+  readonly sand: SandMarks;
   private work: RunEntry[] = [];
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  private readonly PU: UniformBuffer<any>;
-  private readonly plumeStep: RunEntry;
-  private grainFrame = 0;
+  private readonly blown: BlownSand;
 
   constructor(gpu: GpuContext) {
     const lite = activePerformanceProfile().id !== 'desktop';
@@ -94,7 +90,7 @@ class DuneRenderer {
     this.layer = new WeftLayer(gpu, { near: 0.05, frame: (view) => this.frame(view) });
     const kit = (this.kit = this.layer.kit);
     this.G = kit.uniforms(terrainShader.structs.Globals, 'dunes.globals');
-    this.sand = new Sand(kit, lite);
+    this.sand = new SandMarks(kit, lite);
 
     const n = this.q.bendN;
     this.bendTex = kit.texture({ label: 'dunes.bend', format: 'rg32float', size: [n, n], usage: ['sample', 'copy-dst'] });
@@ -113,22 +109,16 @@ class DuneRenderer {
       viewport: this.layer.viewport,
       phases: ['opaque', 'sky', 'air'],
     });
-    const bind = { G: this.G, bendTex: this.bendTex, sand0Tex: this.sand.tex[0], sand1Tex: this.sand.tex[1] };
+    const bind = { G: this.G, bendTex: this.bendTex };
     scene.draw(terrainShader, {
-      label: 'dunes.terrain', vertex: 'vsTerrain', fragment: 'fsTerrain', bind: bind as never,
+      label: 'dunes.terrain', vertex: 'vsTerrain', fragment: 'fsTerrain', bind: { ...bind, ...this.sand.bind() } as never,
       count: () => this.ringQuads * this.ringQuads * 6, instances: () => this.rings - this.firstRing, firstInstance: () => this.firstRing,
       cull: 'back', phase: 'opaque', depthLayer: 'terrain',
     });
     scene.fullscreen(backdropShader, { label: 'dunes.sky', fragment: 'fsSky', bind: bind as never, depthCompare: 'equal', depthWrite: false, phase: 'sky' });
     // ---- sand in the air: stepped once a frame, drawn after the sky (it's seen against it)
-    const nG = this.q.grains;
-    const pool = kit.storage({ label: 'dunes.grains', size: nG * 32 });
-    this.PU = kit.uniforms(plumesShader.structs.PlumeU, 'dunes.grains.u');
-    this.plumeStep = kit.compute(plumesShader, { label: 'dunes.grains.step', entry: 'stepPlumes', threads: [nG], bind: { G: this.G, bendTex: this.bendTex, grains: pool, PU: this.PU } as never });
-    scene.draw(plumesShader, {
-      label: 'dunes.grains', vertex: 'vsPlume', fragment: 'fsPlume', topology: 'triangle-strip', count: 4, instances: nG, cull: 'none',
-      blend: 'premultiplied', depthWrite: false, bind: { G: this.G, grainsR: pool, PU: this.PU } as never, phase: 'air',
-    });
+    this.blown = new BlownSand(kit, plumesShader, bind, { count: this.q.grains, label: 'dunes.grains' });
+    this.blown.draw(scene, { phase: 'air', label: 'dunes.grains' });
     this.scenePass = scene;
     const passes: RunEntry[] = [scene];
     if (ms) {
@@ -137,7 +127,7 @@ class DuneRenderer {
       this.resolvePass = resolve;
       passes.push(resolve);
     }
-    this.ready = kit.ready([...passes, ...this.sand.field.computes, this.plumeStep]);
+    this.ready = kit.ready([...passes, ...this.sand.field.computes, this.blown.step]);
   }
 
   /** the multisampled targets, the size of the layer's own (resolving writes the whole of it) */
@@ -183,9 +173,8 @@ class DuneRenderer {
     this.blowHere = saltation(this.wind.speed * gustAt(f[0], f[2], this.wind));
     this.syncBend(S?.bend ?? null, f[0], f[2]);
     this.sand.update(f[0], f[2], Math.min(view.dt, 0.1), this.blowHere);
-    const nG = this.q.grains;
-    this.PU.set({ counts: [nG, Math.floor(nG * 0.55), Math.floor(nG * 0.88), ++this.grainFrame], step: [Math.min(view.dt, 0.05), 0.06, 0, 0] });
-    this.work = [...this.sand.passes(), this.plumeStep];
+    this.blown.update(view.dt, S?.feet ?? [view.cameraPosition[0], view.cameraPosition[1], view.cameraPosition[2]], view.time);
+    this.work = [...this.sand.passes(), this.blown.step];
   }
 
   private frame(view: GpuLayerView): readonly RunEntry[] {
@@ -224,7 +213,6 @@ class DuneRenderer {
     const aim = active ? S?.aim : null;
     const waves = (S?.waves ?? []).slice(0, 4);
     const [vx, vy, vw, vh] = view.viewport;
-    const sv = this.sand.views();
     this.G.set({
       sunDir: [SUN_DIR[0], SUN_DIR[1], SUN_DIR[2], 0.0065],
       sunColor: [SUN_COLOR[0], SUN_COLOR[1], SUN_COLOR[2], 1],
@@ -240,7 +228,6 @@ class DuneRenderer {
       vp: [vx, vy, vw, vh],
       waves: [0, 1, 2, 3].map((i) => (waves[i] ? [waves[i].x, waves[i].z, waves[i].r, waves[i].h] : [0, 0, 0, 0])),
       eye: [ex, ey, ez, S?.feet ? S.feet[1] : 0],
-      sand0: sv[0], sand1: sv[1], sandNow: sv[2],
     });
     const work = first ? this.work : [];
     return this.resolvePass ? [...work, this.scenePass, this.resolvePass] : [...work, this.scenePass];
