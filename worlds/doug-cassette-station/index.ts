@@ -1,91 +1,323 @@
 import * as THREE from 'three/webgpu';
 import { defineRoom } from '@portalverse/core/portal/defineRoom';
 import { seededRandom } from '@portalverse/core/rooms/kit';
-import { createNeoTokyoAudio, createNeoTokyoHud, type NeoTokyoAudio, type NeoTokyoHud } from './audioHud';
+import { detectIPhoneMode } from './iphoneMode';
+import { createArcadeModal, type ArcadeModalController } from './arcadeGames';
+import { createLofiAudio, type LofiAudioController } from './lofiAudio';
+import {
+  MIDNIGHT_F2_Y,
+  MIDNIGHT_F3_Y,
+  MIDNIGHT_ROOF_Y,
+  MIDNIGHT_SUB_Y,
+  createSubwayState,
+  midnightHeight,
+  stepSubwayTrain,
+  type ArcadeCabinetSpec,
+} from './midnightLayout';
+import {
+  buildMidnightWorld,
+  createMidnightResourceBag,
+  disposeMidnightAssets,
+  findNearestArcadeCabinet,
+  loadMidnightAssets,
+} from './midnightWorld';
+import { createStaticSkyMaterial, createWetStreetMaterial } from './shaders';
 import {
   BOUNDARY_RESPAWN_POS,
   TROLLEY_TRACK_Z,
   computePlayerBoundaryFactor,
   createStationCollider,
 } from './terrain';
-import {
-  computeDissolveFactors,
-  createTrolleyState,
-  sampleWorldCycle,
-  stepTrolley,
-} from './worldState';
-import { detectIPhoneMode } from './iphoneMode';
-import {
-  buildZenSanctuary,
-  createZenEnvTexture,
-  createZenMirrorGroundMaterial,
-  createZenResourceBag,
-  createZenSkyMaterial,
-  disposeZenAssets,
-  loadZenAssets,
-  type ZenInteractable,
-} from './zenSanctuary';
+import { computeDissolveFactors, createTrolleyState, stepTrolley } from './worldState';
+
+/** Tiny 128x64 procedural midnight indigo + warm amber neon IBL (zero PNG fetch, <32 KB VRAM). */
+function createMidnightEnvTexture(): THREE.CanvasTexture {
+  const canvas = document.createElement('canvas');
+  canvas.width = 128;
+  canvas.height = 64;
+  const ctx = canvas.getContext('2d');
+  if (ctx) {
+    const grad = ctx.createLinearGradient(0, 0, 0, 64);
+    grad.addColorStop(0.0, '#070b18');
+    grad.addColorStop(0.45, '#131d36');
+    grad.addColorStop(0.65, '#3b1e2e');
+    grad.addColorStop(1.0, '#090b12');
+    ctx.fillStyle = grad;
+    ctx.fillRect(0, 0, 128, 64);
+    // Warm sodium & cyan neon bounce spots
+    ctx.fillStyle = 'rgba(251, 191, 36, 0.55)';
+    ctx.fillRect(16, 26, 22, 10);
+    ctx.fillStyle = 'rgba(34, 211, 238, 0.45)';
+    ctx.fillRect(78, 22, 24, 12);
+    ctx.fillStyle = 'rgba(244, 63, 94, 0.35)';
+    ctx.fillRect(48, 30, 16, 8);
+  }
+  const tex = new THREE.CanvasTexture(canvas);
+  tex.mapping = THREE.EquirectangularReflectionMapping;
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.needsUpdate = true;
+  return tex;
+}
+
+function getElevationLabel(y: number): string {
+  if (y < -1.5) return 'B1F • TOKYO SUBWAY';
+  if (y < MIDNIGHT_F2_Y - 1.2) return '1F • RAIN ALLEY';
+  if (y < MIDNIGHT_F3_Y - 1.2) return '2F • SKY OVERPASS';
+  if (y < MIDNIGHT_ROOF_Y - 1.4) return '3F • CATWALK MAZE';
+  return '4F • LO-FI ROOFTOP BAR';
+}
+
+interface MinimalLofiHud {
+  setElevationAndTrains: (y: number, subwayPhase: string, trolleyPhase: string) => void;
+  setPrompt: (label: string | null, onClick?: () => void) => void;
+  setMuteState: (muted: boolean) => void;
+  setGlitchOverlay: (demat01: number, flash01: number) => void;
+  showToast: (text: string) => void;
+  dispose: () => void;
+}
+
+function createMinimalLofiHud(onToggleMute: () => void): MinimalLofiHud {
+  if (typeof document === 'undefined') {
+    return {
+      setElevationAndTrains() {},
+      setPrompt() {},
+      setMuteState() {},
+      setGlitchOverlay() {},
+      showToast() {},
+      dispose() {},
+    };
+  }
+
+  const wrap = document.createElement('div');
+  Object.assign(wrap.style, {
+    position: 'fixed',
+    inset: '0',
+    pointerEvents: 'none',
+    zIndex: '40',
+    fontFamily: 'ui-monospace, SFMono-Regular, Menlo, monospace',
+    userSelect: 'none',
+  });
+
+  // Compact top-right Lo-Fi midnight status & mute pill
+  const topBar = document.createElement('div');
+  Object.assign(topBar.style, {
+    position: 'absolute',
+    top: '14px',
+    right: '14px',
+    display: 'flex',
+    alignItems: 'center',
+    gap: '8px',
+    padding: '6px 11px',
+    borderRadius: '999px',
+    background: 'rgba(8, 11, 20, 0.72)',
+    border: '1px solid rgba(56, 189, 248, 0.28)',
+    backdropFilter: 'blur(6px)',
+    color: '#cbd5e1',
+    fontSize: '11px',
+    letterSpacing: '0.06em',
+    pointerEvents: 'auto',
+  });
+  const levelSpan = document.createElement('span');
+  levelSpan.textContent = '02:14 • 1F • RAIN ALLEY';
+  const trainSpan = document.createElement('span');
+  trainSpan.style.color = '#67e8f9';
+  const muteBtn = document.createElement('button');
+  muteBtn.textContent = '♪ LO-FI';
+  Object.assign(muteBtn.style, {
+    background: 'rgba(30, 41, 59, 0.85)',
+    color: '#fde68a',
+    border: '1px solid rgba(251, 191, 36, 0.35)',
+    borderRadius: '999px',
+    padding: '2px 8px',
+    fontSize: '10px',
+    fontFamily: 'inherit',
+    cursor: 'pointer',
+  });
+  muteBtn.addEventListener('click', onToggleMute);
+  topBar.append(levelSpan, trainSpan, muteBtn);
+
+  // Bottom-center clickable contextual prompt (only shown next to an Arcade Cabinet or Boarding Streetcar)
+  const promptBtn = document.createElement('button');
+  Object.assign(promptBtn.style, {
+    position: 'absolute',
+    bottom: '26px',
+    left: '50%',
+    transform: 'translateX(-50%)',
+    display: 'none',
+    padding: '8px 16px',
+    borderRadius: '999px',
+    background: 'rgba(9, 13, 24, 0.86)',
+    border: '1px solid rgba(34, 211, 238, 0.65)',
+    boxShadow: '0 0 18px rgba(34, 211, 238, 0.25)',
+    color: '#f8fafc',
+    fontSize: '12px',
+    fontFamily: 'inherit',
+    letterSpacing: '0.06em',
+    cursor: 'pointer',
+    pointerEvents: 'auto',
+  });
+  let promptAction: (() => void) | null = null;
+  promptBtn.addEventListener('click', () => promptAction?.());
+
+  // Quiet ephemeral toast (for Block 32 polygon reset / streetcar boarding)
+  const toastEl = document.createElement('div');
+  Object.assign(toastEl.style, {
+    position: 'absolute',
+    bottom: '70px',
+    left: '50%',
+    transform: 'translateX(-50%)',
+    padding: '7px 14px',
+    borderRadius: '8px',
+    background: 'rgba(8, 11, 20, 0.82)',
+    border: '1px solid rgba(251, 191, 36, 0.35)',
+    color: '#fde68a',
+    fontSize: '11px',
+    opacity: '0',
+    transition: 'opacity 0.25s ease',
+    pointerEvents: 'none',
+    textAlign: 'center',
+    maxWidth: '88vw',
+  });
+
+  // Subtle Block 32 polygon-glitch edge vignette
+  const glitchEl = document.createElement('div');
+  Object.assign(glitchEl.style, {
+    position: 'absolute',
+    inset: '0',
+    pointerEvents: 'none',
+    opacity: '0',
+    background:
+      'radial-gradient(circle at center, rgba(34,211,238,0) 45%, rgba(34,211,238,0.28) 85%, rgba(244,63,94,0.38) 100%)',
+  });
+
+  wrap.append(glitchEl, topBar, promptBtn, toastEl);
+  document.body.appendChild(wrap);
+
+  let toastTimer: ReturnType<typeof setTimeout> | null = null;
+  let lastLevelText = '';
+  let lastTrainText = '';
+  let lastPromptText = '';
+
+  return {
+    setElevationAndTrains(y: number, subwayPhase: string, trolleyPhase: string) {
+      const lvl = `02:14 • ${getElevationLabel(y)}`;
+      if (lvl !== lastLevelText) {
+        lastLevelText = lvl;
+        levelSpan.textContent = lvl;
+      }
+      const tr =
+        y < -1.2
+          ? subwayPhase === 'BOARDING'
+            ? '• METRO BOARDING'
+            : subwayPhase === 'APPROACHING'
+              ? '• METRO ARRIVING'
+              : ''
+          : trolleyPhase === 'BOARDING'
+            ? '• STREETCAR BOARDING'
+            : '';
+      if (tr !== lastTrainText) {
+        lastTrainText = tr;
+        trainSpan.textContent = tr;
+      }
+    },
+    setPrompt(label: string | null, onClick?: () => void) {
+      promptAction = onClick ?? null;
+      const next = label ?? '';
+      if (next !== lastPromptText) {
+        lastPromptText = next;
+        promptBtn.textContent = next;
+        promptBtn.style.display = label ? 'block' : 'none';
+      }
+    },
+    setMuteState(muted: boolean) {
+      muteBtn.textContent = muted ? '✕ MUTED' : '♪ LO-FI';
+      muteBtn.style.color = muted ? '#94a3b8' : '#fde68a';
+    },
+    setGlitchOverlay(demat01: number, flash01: number) {
+      const op = Math.min(0.95, demat01 * 0.65 + flash01 * 0.75);
+      glitchEl.style.opacity = op > 0.02 ? op.toFixed(2) : '0';
+    },
+    showToast(text: string) {
+      toastEl.textContent = text;
+      toastEl.style.opacity = '1';
+      if (toastTimer) clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => {
+        toastEl.style.opacity = '0';
+      }, 3400);
+    },
+    dispose() {
+      if (toastTimer) clearTimeout(toastTimer);
+      wrap.remove();
+    },
+  };
+}
 
 /**
- * SECTOR 9 ZEN SANCTUARY — MINIMALIST NEO-TOKYO × ASTEROID B-612 (`doug-cassette-station`)
- * A serene, ultra-performant (60 FPS on 8 GB MacBooks) architectural sanctuary featuring:
- * - 7 outrageous, innovative Blender 4.0 sculptural landmarks (Whispering Helix Pagoda,
- *   Fractured Gravity Levitating Monolith, B-612 Double-Torus Astrolabe Observatory,
- *   Folded-Origami Tea Pavilion, Floating Resonance Torii Gates, Hanging Cloud Bonsai
- *   Moon-Gates, and Faceted Solstice Prism Spires) rendered via GPU instancing (~55 draw calls!)
- * - 2-triangle mirror-water & wet basalt TSL promenade shader with soft raindrop ripples
- * - Luminous Asteroid B-612 Rose Shrine, Golden Desert Fox, orbiting Biplane & 3 calm residents
- * - Silent boardable Electro-Trolley & Block 32 polygon-glitch boundary dematerialization
+ * SECTOR 9 LONELY MIDNIGHT TOKYO (`doug-cassette-station`)
+ * A serene, ultra-performant midnight rain & lo-fi exploration maze (60 FPS on 8 GB MacBooks):
+ * - Zero NPCs, zero Easter eggs, minimalist clean geometry (~55–65 draw calls!)
+ * - 4 interconnected walkable elevations: Tokyo Underground Subway (-4.2 m with moving 3-car Metro train,
+ *   Yoru Bar, Cassette 88 Vinyl Shop & vending alcove) <-> Street Alleyways & Walk-Through Doorways (0 m,
+ *   moving Electro-Streetcar) <-> 2F Sky-Overpass Loop (+4.4 m) <-> 3F Fire-Escape Catwalk Maze (+8.8 m)
+ *   <-> 4F Lo-Fi Midnight Rooftop Bar (+13.2 m)
+ * - 8 hidden midnight cats perched across alleys, subway gates, bars, catwalks & rooftop turntable
+ * - 3 fully playable old retro CRT arcade cabinets (`NEON SNAKE '84`, `STATIC BREAKOUT`, `MIDNIGHT PONG`)
+ * - 28 UV-mapped Tokyo lo-fi posters & spray-paint street graffiti murals sharing 1 single texture atlas
+ * - Neon dead-channel static sky, steady midnight rain, Block 32 polygon-glitch reset & lo-fi audio
  */
 export default defineRoom('doug-cassette-station', {
   async mount(ctx) {
     const perf = detectIPhoneMode();
-    const res = createZenResourceBag();
-    const rand = seededRandom(2049612);
+    const res = createMidnightResourceBag();
+    const rand = seededRandom(20490214);
 
     const root = new THREE.Group();
-    root.name = 'sector-9-zen-sanctuary';
+    root.name = 'sector-9-midnight-tokyo';
     ctx.scene.add(root);
 
-    // Compact & GPU-instance all 7 Zen sculptural Blender GLBs + Rose, Biplane, Trolley & Resident
-    const zenAssets = await loadZenAssets();
+    // Load & compact only 4 lightweight GLBs (skyline pagodas, prisms, torii gates & streetcar)
+    const assets = await loadMidnightAssets();
     await ctx.breathe();
 
-    // Lightweight 128x64 procedural warm-gold & mist-teal IBL for bronze & obsidian reflections
-    const envTex = res.tex(createZenEnvTexture());
+    // Lightweight 128x64 procedural midnight neon IBL
+    const envTex = res.tex(createMidnightEnvTexture());
     ctx.scene.environment = envTex;
 
-    const fogColorNight = new THREE.Color('#090d16');
-    const fogColorDay = new THREE.Color('#1c1b22');
-    const fogColorTmp = new THREE.Color();
-    const fog = new THREE.FogExp2('#090d16', 0.0145 + perf.fogDensityBoost);
+    const midnightFogColor = new THREE.Color('#070a14');
+    const subwayFogColor = new THREE.Color('#0b101b');
+    const fog = new THREE.FogExp2('#070a14', 0.0155 + perf.fogDensityBoost);
     ctx.scene.fog = fog;
-    ctx.scene.background = fogColorNight;
+    ctx.scene.background = midnightFogColor;
 
-    // Minimalist Zen 2-light rig: cool twilight hemisphere + warm bronze directional sun
-    const hemi = new THREE.HemisphereLight('#9fb8d4', '#1d1614', 0.56);
-    const keyLight = new THREE.DirectionalLight('#ffd6a5', 0.72);
-    keyLight.position.set(16, 28, 12);
-    root.add(hemi, keyLight);
+    // Clean 2-light global midnight rig (1-2 local PointLights are toggled by elevation in midnightWorld)
+    const hemi = new THREE.HemisphereLight('#6f8bb8', '#151218', 0.44);
+    const moonKey = new THREE.DirectionalLight('#9ec5ff', 0.48);
+    moonKey.position.set(-14, 30, 10);
+    root.add(hemi, moonKey);
 
-    // Tranquil Starlight & Cloud Sky Dome
-    const sky = createZenSkyMaterial();
+    // Neon Dead-Channel Static Sky Dome (locked to lonely midnight rain mood!)
+    const sky = createStaticSkyMaterial();
     res.mat(sky.material);
-    const skyDome = new THREE.Mesh(res.geo(new THREE.SphereGeometry(135, 20, 12)), sky.material);
-    skyDome.name = 'zen-starlight-sky';
+    sky.uDaylight.value = 0.08;
+    sky.uRain.value = 0.86;
+    sky.uStaticReveal.value = 0.64;
+    const skyDome = new THREE.Mesh(res.geo(new THREE.SphereGeometry(138, 20, 12)), sky.material);
+    skyDome.name = 'midnight-static-sky';
     skyDome.matrixAutoUpdate = false;
     skyDome.updateMatrix();
     root.add(skyDome);
 
     await ctx.breathe();
 
-    // Ultra-fast 2-triangle Mirror-Water & Wet Basalt Zen Promenade
-    const ground = createZenMirrorGroundMaterial();
-    res.mat(ground.material);
+    // Rain-slicked midnight Tokyo crosswalk & wet neon reflection street shader
+    const street = createWetStreetMaterial();
+    res.mat(street.material);
+    street.uDaylight.value = 0.08;
+    street.uRain.value = 0.9;
 
-    const sanctuary = await buildZenSanctuary(root, res, zenAssets, ground.material, perf.isIPhone);
+    const world = await buildMidnightWorld(root, res, assets, street.material, perf.isIPhone);
 
-    // Double-sided nested cyan + gold wireframe glitch shell for Block 32 polygon dematerialization
+    // Double-sided wireframe polygon shell for Block 32 boundary dematerialization
     const dematInnerMat = res.mat(new THREE.MeshBasicMaterial({
       color: '#22d3ee',
       wireframe: true,
@@ -96,7 +328,7 @@ export default defineRoom('doug-cassette-station', {
       depthWrite: false,
     }));
     const dematOuterMat = res.mat(new THREE.MeshBasicMaterial({
-      color: '#f59e0b',
+      color: '#f43f5e',
       wireframe: true,
       transparent: true,
       opacity: 0,
@@ -106,75 +338,67 @@ export default defineRoom('doug-cassette-station', {
     }));
     const dematShell = new THREE.Group();
     const dematInner = new THREE.Mesh(res.geo(new THREE.IcosahedronGeometry(1.75, 1)), dematInnerMat);
-    const dematOuter = new THREE.Mesh(res.geo(new THREE.OctahedronGeometry(2.4, 1)), dematOuterMat);
+    const dematOuter = new THREE.Mesh(res.geo(new THREE.OctahedronGeometry(2.35, 1)), dematOuterMat);
     dematShell.add(dematInner, dematOuter);
     dematShell.visible = false;
     root.add(dematShell);
 
-    // Serene minimal rainfall (1 single InstancedMesh = 1 draw call!)
-    const RAIN_COUNT = perf.isIPhone ? 120 : 220;
+    // Steady midnight rainfall (1 single InstancedMesh, hidden underground & in preview mode!)
+    const RAIN_COUNT = perf.isIPhone ? 120 : 260;
     const rainMat = res.mat(new THREE.MeshBasicMaterial({
-      color: '#bae6fd',
+      color: '#93c5fd',
       transparent: true,
-      opacity: 0.22,
+      opacity: 0.24,
       depthWrite: false,
     }));
     const rainMesh = new THREE.InstancedMesh(
-      res.geo(new THREE.BoxGeometry(0.012, 0.72, 0.012)),
+      res.geo(new THREE.BoxGeometry(0.012, 0.78, 0.012)),
       rainMat,
       RAIN_COUNT,
     );
     rainMesh.frustumCulled = false;
     const rainDrops = Array.from({ length: RAIN_COUNT }, () => ({
-      x: (rand() - 0.5) * 44,
-      y: rand() * 16,
-      z: (rand() - 0.5) * 56,
-      speed: 10.5 + rand() * 4.5,
+      x: (rand() - 0.5) * 46,
+      y: rand() * 20,
+      z: (rand() - 0.5) * 58,
+      speed: 12.0 + rand() * 5.0,
     }));
     root.add(rainMesh);
 
-    const trolleyState = createTrolleyState(9);
+    const trolleyState = createTrolleyState(6.0);
+    const subwayState = createSubwayState(2.5);
     let prevTrolleyX = trolleyState.x;
     let ridingTrolley = false;
-    let seatedBench: ZenInteractable | null = null;
-    let sitGrace = 0;
     let dematFlash = 0;
-
-    let activeAudio: NeoTokyoAudio | null = null;
-    let activeHud: NeoTokyoHud | null = null;
-    let weatherOverride: 'auto' | 'static' | 'downpour' = 'auto';
-    let timeOffsetSec = 0;
     let frameTick = 0;
+    let lastFootX = 0;
+    let lastFootZ = 0;
 
-    // Perfectly level Y = 0 Zen promenade & portal floor
-    ctx.setTerrainHeight(() => 0);
+    let activeAudio: LofiAudioController | null = null;
+    let activeArcade: ArcadeModalController | null = null;
+    let activeHud: MinimalLofiHud | null = null;
 
-    const isNearTrolleyCabin = (px: number, pz: number) =>
-      Math.abs(px - trolleyState.x) < 4.2 && Math.abs(pz - TROLLEY_TRACK_Z) < 1.5;
+    // Opt-in falling so players can descend into the -4.2 m Tokyo Underground Subway!
+    ctx.allowFalling({ respawnBelow: -16 });
+    ctx.setTerrainHeight((x, z, fromY) => midnightHeight(x, z, fromY));
 
-    ctx.setCollider(createStationCollider(sanctuary.solids.boxes, sanctuary.solids.cylinders, {
+    const isNearTrolleyCabin = (px: number, py: number, pz: number) =>
+      Math.abs(py) < 1.6 && Math.abs(px - trolleyState.x) < 4.2 && Math.abs(pz - TROLLEY_TRACK_Z) < 1.5;
+
+    ctx.setCollider(createStationCollider(world.solids.boxes, world.solids.cylinders, {
       onBoundaryTeleport: () => {
         dematFlash = 1.0;
         ridingTrolley = false;
-        seatedBench = null;
-        activeAudio?.playDematerializeWarp();
-        activeHud?.showToast('⬡ BLOCK 32 BOUNDARY — Dissolved to polygons & re-centered in the Zen Sanctuary.');
+        activeAudio?.playWarp();
+        activeHud?.showToast('⬡ BLOCK 32 BOUNDARY — Dissolved into polygons & reset to Sector 9.');
       },
       overrideMove: (from, to) => {
-        const stepDist = Math.hypot(to[0] - from[0], to[2] - from[2]);
-        if (seatedBench) {
-          if (sitGrace <= 0 && stepDist > 0.14) {
-            seatedBench = null;
-            return null;
-          }
-          return [seatedBench.x, seatedBench.z];
-        }
         if (ridingTrolley) {
           if (trolleyState.phase === 'OFFSCREEN' || trolleyState.x <= -31.5) {
             ridingTrolley = false;
             dematFlash = 1.0;
-            activeAudio?.playDematerializeWarp();
-            activeHud?.showToast('⚡ TROLLEY CROSSED BLOCK 32 — Dissolved into starlight polygons & returned to center.');
+            activeAudio?.playWarp();
+            activeHud?.showToast('⚡ STREETCAR CROSSED BLOCK 32 — Returned to the midnight crosswalk.');
             return [BOUNDARY_RESPAWN_POS[0], BOUNDARY_RESPAWN_POS[1]];
           }
           const carriedX = from[0] + (trolleyState.x - prevTrolleyX) + (to[0] - from[0]);
@@ -186,109 +410,55 @@ export default defineRoom('doug-cassette-station', {
       },
     }));
 
-    const findNearestInteractable = (px: number, pz: number): ZenInteractable | null => {
-      let best: ZenInteractable | null = null;
-      let bestD = 3.8;
-      for (const item of sanctuary.interactables) {
-        const d = Math.hypot(px - item.x, pz - item.z);
-        if (d < bestD) {
-          bestD = d;
-          best = item;
-        }
-      }
-      return best;
+    const openCabinet = (cab: ArcadeCabinetSpec) => {
+      activeAudio?.unlock();
+      activeAudio?.playArcadeBleep(520);
+      activeArcade?.open(cab.id, cab.title, cab.accent);
     };
 
-    const handleTalk = () => {
+    const handleAction = () => {
       activeAudio?.unlock();
-      const p = ctx.player?.position;
-      if (!p) return;
-      const near = findNearestInteractable(p.x, p.z);
-      if (near) {
-        activeHud?.showToast(near.getLine());
-        activeAudio?.playStarBells();
-      } else {
-        activeHud?.showToast('🌙 Walk up to the Origami Tea Pavilion, B-612 Rose, Golden Fox, or Meditation Benches.');
-      }
-    };
-
-    const handleInteract = () => {
-      activeAudio?.unlock();
+      if (activeArcade?.isOpen()) return;
       const p = ctx.player?.position;
       if (!p) return;
 
-      if (seatedBench) {
-        seatedBench = null;
-        activeHud?.showToast('Stood up from the meditation bench.');
+      const cab = findNearestArcadeCabinet(p.x, p.y, p.z);
+      if (cab) {
+        openCabinet(cab);
         return;
       }
       if (ridingTrolley) {
         ridingTrolley = false;
-        activeHud?.showToast('Stepped off the Electro-Trolley.');
+        activeHud?.showToast('Stepped off the midnight streetcar.');
         return;
       }
-      if (trolleyState.phase === 'BOARDING' && isNearTrolleyCabin(p.x, p.z)) {
+      if (trolleyState.phase === 'BOARDING' && isNearTrolleyCabin(p.x, p.y, p.z)) {
         ridingTrolley = true;
         activeAudio?.playTrolleyBell();
-        activeHud?.showToast('🚋 Boarded the silent Electro-Trolley — riding West toward Block 32!');
-        return;
-      }
-
-      const near = findNearestInteractable(p.x, p.z);
-      if (!near) {
-        activeHud?.showToast('✨ Approach a meditation bench, the Origami Tea Pavilion, or the B-612 Rose to interact.');
-        return;
-      }
-      if (near.isSitSpot) {
-        seatedBench = near;
-        sitGrace = 0.5;
-        activeAudio?.playStarBells();
-        activeHud?.showToast(near.getLine());
-      } else if (near.id === 'origami-tea') {
-        activeAudio?.playNoodleOrder();
-        activeHud?.showToast(sanctuary.sipTea());
-      } else if (near.id === 'golden-fox') {
-        activeAudio?.playStarBells();
-        activeHud?.showToast(sanctuary.tameFox());
-      } else {
-        activeAudio?.playStarBells();
-        activeHud?.showToast(sanctuary.tendRose());
+        activeHud?.showToast('🚋 Boarded the midnight streetcar — gliding West.');
       }
     };
 
     ctx.onActivate(() => {
-      activeAudio = createNeoTokyoAudio();
-      activeHud = createNeoTokyoHud({
-        iphoneMode: perf.isIPhone,
-        touchControls: perf.enableTouchControls,
-        onTalk: handleTalk,
-        onToggleWeather: () => {
-          activeAudio?.unlock();
-          weatherOverride = weatherOverride === 'auto' ? 'static' : weatherOverride === 'static' ? 'downpour' : 'auto';
-          const label = weatherOverride === 'static' ? '✨ Starlight' : weatherOverride === 'downpour' ? '🌧️ Rain' : '🌧️ Auto';
-          activeHud?.showToast(
-            weatherOverride === 'static'
-              ? '✨ Rain cleared — starlight sky revealed.'
-              : weatherOverride === 'downpour'
-                ? '🌧️ Gentle rain resumed across the mirror sanctuary.'
-                : '🌧️ Auto Zen weather cycle active.',
-          );
-          return label;
-        },
-        onShiftTime: () => {
-          activeAudio?.unlock();
-          timeOffsetSec += 40;
-          const snap = sampleWorldCycle(timeOffsetSec);
-          activeHud?.showToast(`🌙 Sky shifted to ${snap.period.replace('_', ' ')} (${snap.clockLabel})`);
-          return `🕒 ${snap.clockLabel}`;
-        },
+      activeAudio = createLofiAudio();
+      activeArcade = createArcadeModal(freq => activeAudio?.playArcadeBleep(freq));
+      activeHud = createMinimalLofiHud(() => {
+        activeAudio?.unlock();
+        if (activeAudio) {
+          const isMuted = activeAudio.toggleMute();
+          activeHud?.setMuteState(isMuted);
+        }
       });
 
       const onKeyDown = (e: KeyboardEvent) => {
         if (e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement) return;
         const k = e.key.toLowerCase();
-        if (k === 'f') handleTalk();
-        else if (k === 't') handleInteract();
+        if (k === 'm' && !activeArcade?.isOpen()) {
+          activeAudio?.unlock();
+          if (activeAudio) activeHud?.setMuteState(activeAudio.toggleMute());
+        } else if ((k === 'e' || k === 't') && !activeArcade?.isOpen()) {
+          handleAction();
+        }
       };
       const onPointerUnlock = () => activeAudio?.unlock();
       window.addEventListener('keydown', onKeyDown);
@@ -297,6 +467,8 @@ export default defineRoom('doug-cassette-station', {
       return () => {
         window.removeEventListener('keydown', onKeyDown);
         window.removeEventListener('pointerdown', onPointerUnlock);
+        activeArcade?.dispose();
+        activeArcade = null;
         activeAudio?.dispose();
         activeAudio = null;
         activeHud?.dispose();
@@ -312,72 +484,70 @@ export default defineRoom('doug-cassette-station', {
       const isPreview = !playerPos;
       frameTick++;
 
-      // Throttle completely while sitting in the background room window (near-0% CPU/GPU!)
-      sanctuary.setActiveMode(!isPreview);
+      // Throttle 4x while sitting in the background room window (near-0% GPU/CPU!)
       if (isPreview && frameTick % 4 !== 0) {
         rainMesh.visible = false;
         return;
       }
 
-      const rawCycle = sampleWorldCycle(elapsed + timeOffsetSec);
-      const cycle = weatherOverride === 'auto'
-        ? rawCycle
-        : weatherOverride === 'static'
-          ? { ...rawCycle, weather: 'STATIC_BREAK' as const, rainIntensity: 0.04, staticReveal: 0.96 }
-          : { ...rawCycle, weather: 'DOWNPOUR' as const, rainIntensity: 0.92, staticReveal: 0.3 };
+      const simDt = isPreview ? Math.min(safeDt * 4, 0.1) : safeDt;
 
-      sky.uDaylight.value = cycle.daylight;
-      sky.uRain.value = cycle.rainIntensity;
-      sky.uStaticReveal.value = cycle.staticReveal;
-      ground.uRain.value = cycle.rainIntensity;
-      ground.uDaylight.value = cycle.daylight;
+      // Step Tokyo Underground Subway Train (East -> West along Z = -18.2, Y = -4.2)
+      stepSubwayTrain(subwayState, simDt);
+      if (subwayState.arrivedEvent && playerPos && playerPos.y < 1.5) {
+        activeAudio?.playSubwayChime();
+      }
 
-      fogColorTmp.copy(fogColorNight).lerp(fogColorDay, cycle.daylight * 0.65);
-      fog.color.copy(fogColorTmp);
-      fog.density = 0.0135 + perf.fogDensityBoost + cycle.rainIntensity * 0.0055;
-      hemi.intensity = 0.48 + cycle.daylight * 0.25;
-      keyLight.intensity = 0.62 + cycle.daylight * 0.32;
-      activeAudio?.setRainLevel(cycle.rainIntensity * 0.65);
-
-      // Step silent Electro-Trolley + polygon dissolve
+      // Step Street-Level Electro-Streetcar (East -> West along Z = -3.2, Y = 0)
       prevTrolleyX = trolleyState.x;
-      if (sitGrace > 0) sitGrace = Math.max(0, sitGrace - safeDt);
-      stepTrolley(trolleyState, isPreview ? Math.min(safeDt * 4, 0.1) : safeDt);
-      sanctuary.trolleyGroup.position.set(trolleyState.x, 0, TROLLEY_TRACK_Z);
-      sanctuary.applyTrolleyDissolve(
+      stepTrolley(trolleyState, simDt);
+      world.trolleyGroup.position.set(trolleyState.x, 0, TROLLEY_TRACK_Z);
+      world.applyTrolleyDissolve(
         trolleyState.phase === 'OFFSCREEN'
           ? { solidOpacity: 0, wireOpacity: 0, visible: false }
           : computeDissolveFactors(trolleyState.x),
       );
       if (trolleyState.phase !== 'OFFSCREEN') {
-        ground.uVehiclePos.value.set(trolleyState.x, 0, TROLLEY_TRACK_Z);
+        street.uVehiclePos.value.set(trolleyState.x, 0, TROLLEY_TRACK_Z);
       } else {
-        ground.uVehiclePos.value.set(999, 0, 999);
+        street.uVehiclePos.value.set(999, 0, 999);
       }
-      if (trolleyState.departedEvent && playerPos && isNearTrolleyCabin(playerPos.x, playerPos.z)) {
+      if (trolleyState.arrivedEvent && playerPos && playerPos.y > -1.0) {
+        activeAudio?.playTrolleyBell();
+      }
+      if (trolleyState.departedEvent && playerPos && isNearTrolleyCabin(playerPos.x, playerPos.y, playerPos.z)) {
         ridingTrolley = true;
         activeAudio?.playTrolleyBell();
       }
       if (trolleyState.phase === 'OFFSCREEN') ridingTrolley = false;
 
-      // Update meditative architectural sculptures, biplane, fox, walker & starlight motes
-      sanctuary.update(safeDt, elapsed, cycle, isPreview);
+      // Update elevation-gated PointLights, Subway train, vinyl turntable, 8 hidden cats & CRT flicker
+      const pY = playerPos ? playerPos.y : 0;
+      const inSubway = pY < MIDNIGHT_SUB_Y + 2.8;
+      world.setLightingElevation(pY, isPreview);
+      world.update(simDt, elapsed, subwayState, isPreview);
 
-      // Calm minimal rainfall (hidden in preview mode, InstancedMesh.count skips inactive drops)
-      rainMesh.visible = !isPreview && cycle.rainIntensity > 0.06;
+      // Subtle atmospheric shift underground vs open rain alleys
+      fog.color.copy(inSubway ? subwayFogColor : midnightFogColor);
+      fog.density = (inSubway ? 0.011 : 0.0155) + perf.fogDensityBoost;
+      activeAudio?.setMix(0.88, inSubway);
+
+      // Steady midnight rain (hidden when underground or in preview mode!)
+      rainMesh.visible = !isPreview && !inSubway;
       if (rainMesh.visible) {
-        const activeDrops = Math.floor(RAIN_COUNT * cycle.rainIntensity);
-        rainMesh.count = activeDrops;
-        rainMat.opacity = 0.1 + cycle.rainIntensity * 0.22;
-        for (let i = 0; i < activeDrops; i++) {
+        rainMesh.count = RAIN_COUNT;
+        const rainTopY = Math.max(18.5, pY + 12);
+        const rainFloorY = Math.max(0.05, pY - 6);
+        for (let i = 0; i < RAIN_COUNT; i++) {
           const r = rainDrops[i];
           r.y -= r.speed * safeDt;
-          if (r.y < 0.05) {
-            r.y = 15.5 + rand() * 1.5;
-            r.x = (rand() - 0.5) * 44;
+          if (r.y < rainFloorY) {
+            r.y = rainTopY + rand() * 2.0;
+            r.x = (playerPos ? playerPos.x : 0) + (rand() - 0.5) * 38;
+            r.z = (playerPos ? playerPos.z : 0) + (rand() - 0.5) * 44;
           }
           dummy.position.set(r.x, r.y, r.z);
-          dummy.rotation.set(0, 0, -0.06);
+          dummy.rotation.set(0, 0, -0.05);
           dummy.scale.set(1, 1, 1);
           dummy.updateMatrix();
           rainMesh.setMatrixAt(i, dummy.matrix);
@@ -385,9 +555,16 @@ export default defineRoom('doug-cassette-station', {
         rainMesh.instanceMatrix.needsUpdate = true;
       }
 
-      // Player footstep glow, Block 32 polygon glitch shell & minimalist HUD prompt
+      // Footstep puddle ripples, Block 32 polygon-glitch reset & minimal contextual HUD
       if (playerPos) {
-        ground.uPlayerPos.value.copy(playerPos);
+        street.uPlayerPos.value.copy(playerPos);
+        street.uRippleAge.value = Math.min(10, street.uRippleAge.value + safeDt);
+        if (Math.abs(playerPos.y) < 0.4 && Math.hypot(playerPos.x - lastFootX, playerPos.z - lastFootZ) > 1.35) {
+          lastFootX = playerPos.x;
+          lastFootZ = playerPos.z;
+          street.uRippleOrigin.value.set(playerPos.x, playerPos.z);
+          street.uRippleAge.value = 0;
+        }
 
         if (dematFlash > 0) dematFlash = Math.max(0, dematFlash - safeDt * 1.35);
         const bound = computePlayerBoundaryFactor(playerPos.x, playerPos.z);
@@ -402,30 +579,31 @@ export default defineRoom('doug-cassette-station', {
           dematInnerMat.opacity = shellOp;
           dematOuterMat.opacity = shellOp * 0.7;
         }
-        activeHud?.setDematerializeOverlay(effDemat, dematFlash);
+        activeHud?.setGlitchOverlay(effDemat, dematFlash);
+        activeHud?.setElevationAndTrains(playerPos.y, subwayState.phase, trolleyState.phase);
 
-        const near = findNearestInteractable(playerPos.x, playerPos.z);
-        activeHud?.setNearbyInteractLabel(
-          seatedBench
-            ? `${seatedBench.name} • Move or [T] stand`
-            : ridingTrolley
-              ? 'Riding Electro-Trolley West • [T] step off'
-              : trolleyState.phase === 'BOARDING' && isNearTrolleyCabin(playerPos.x, playerPos.z)
-                ? 'Silent Electro-Trolley • [T] ride'
-                : near
-                  ? near.isSitSpot
-                    ? `${near.name} • [T] sit`
-                    : `${near.name} • [F] talk • [T] interact`
-                  : null,
-        );
-        activeHud?.updateStatus(cycle, trolleyState, 0, 0);
+        if (activeArcade?.isOpen()) {
+          activeHud?.setPrompt(null);
+        } else {
+          const cab = findNearestArcadeCabinet(playerPos.x, playerPos.y, playerPos.z);
+          if (cab) {
+            activeHud?.setPrompt(`🕹️ [E] PLAY ${cab.title} — ${cab.subtitle}`, () => openCabinet(cab));
+          } else if (ridingTrolley) {
+            activeHud?.setPrompt('🚋 RIDING STREETCAR WEST • [E] STEP OFF', handleAction);
+          } else if (trolleyState.phase === 'BOARDING' && isNearTrolleyCabin(playerPos.x, playerPos.y, playerPos.z)) {
+            activeHud?.setPrompt('🚋 [E] BOARD MIDNIGHT STREETCAR', handleAction);
+          } else {
+            activeHud?.setPrompt(null);
+          }
+        }
       }
     });
 
     ctx.onDispose(() => {
+      activeArcade?.dispose();
       activeAudio?.dispose();
       activeHud?.dispose();
-      disposeZenAssets(zenAssets);
+      disposeMidnightAssets(assets);
       res.dispose();
       ctx.scene.environment = null;
       ctx.scene.fog = null;
